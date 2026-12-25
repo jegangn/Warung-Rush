@@ -46,7 +46,7 @@ export function mount(root, params, app) {
       el('figcaption', null, 'Priya, Uncle Lim, Tok Wan, Makcik Ros and Gurdeep')),
     el('section', { class: 'paper career' },
       el('h2', null, 'Your time at the stall'),
-      row('Customers served', served), row('Happy customers', happy), row('Perfect plates', perfect), row('Rush hours worked', rushes),
+      ...(served ? [row('Customers served', served), row('Happy customers', happy), row('Perfect plates', perfect), row('Rush hours worked', rushes)] : []),
       row('Medal points', `${medalPoints(save)} of ${DAYS.length * 3}`)),
     el('section', { class: 'paper sticky credits' },
       el('p', null, 'Design and code: made for you with love'),

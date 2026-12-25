@@ -652,12 +652,13 @@ export function createService({ day, venue, menu, kitchen, mode = 'normal', seed
       const grade = orderGrade(tk);
       const pay = payFor(DISHES[tk.dishId].price + modPrice(DISHES[tk.dishId], tk.mods), grade, tk.vip);
       const tip = tipFor(pay, grade, tk.patience / tk.patienceMax, stats.streak, kitchen.tipMul, hintsOff);
-      const mood = serveMood(grade);
+      const counted = tk.vip && grade !== 'sempurna' ? 'gagal' : grade; // the critic accepts nothing less than perfect
+      const mood = serveMood(counted);
       stats.served++;
       stats[mood === 'delighted' ? 'happy' : mood]++;
       rushServed++;
-      if (grade === 'gagal') rushClean = false;
-      stats[tk.vip && grade !== 'sempurna' ? 'gagal' : grade]++;
+      if (counted === 'gagal') rushClean = false;
+      stats[counted]++;
       stats.earnings = sen(stats.earnings + pay);
       stats.tips = sen(stats.tips + tip);
       stats.streak = grade === 'sempurna' ? stats.streak + 1 : 0;

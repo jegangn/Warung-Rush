@@ -81,6 +81,16 @@ export function drawSprite(ctx, id, x, y, s, o = {}, pad = 1.4) {
   ctx.restore();
 }
 
+/** Free the cached pictures of one painter whose options contain `text`. */
+export function forgetSprites(id, text) {
+  for (const [k, c] of cache) {
+    if (!k.startsWith(`${id}|`) || !k.includes(text)) continue;
+    cache.delete(k);
+    bytes -= c.width * c.height * 4;
+    c.width = 0;
+  }
+}
+
 export function clearSprites() {
   cache.clear();
   bytes = 0;

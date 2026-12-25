@@ -1,6 +1,6 @@
 // The people at the serving hatch: one per order in front, the queue and the rush crowd behind.
 // Core drops a ticket the moment it is served or lost; its customer stays here until they have walked out of sight.
-import { drawSprite, sprite } from '../../art/registry.js';
+import { drawSprite, forgetSprites, sprite } from '../../art/registry.js';
 import { clamp } from '../../art/paint.js';
 import { waitMood } from '../../core/mood.js';
 import { CUSTOMERS, LOOKS } from '../../data/customers.js';
@@ -66,9 +66,11 @@ export function createCrowd(state, { night }) {
     const g = row.find((r) => r.id === id);
     if (g) Object.assign(g, { mood, stay, done: 1e-6 });
   }
+  // Six faces per person add up over a day; nobody else wears this look while they are here (lookOf).
+  const forget = (g) => forgetSprites('person', JSON.stringify(g.who));
   function walkOut(g) {
     row.splice(row.indexOf(g), 1);
-    if (still.matches) return;
+    if (still.matches) return forget(g);
     leaving.push(Object.assign(g, { to: nearSide(g.x), speed: g.mood === 'angry' ? 1300 : 760 }));
   }
 
@@ -202,6 +204,7 @@ export function createCrowd(state, { night }) {
         g.walking = true;
         g.x = towards(g.x, g.to, g.speed * dt);
       }
+      for (const g of leaving) if (g.x === g.to) forget(g);
       leaving = leaving.filter((g) => g.x !== g.to);
       moveFar(dt);
       dim = towards(dim, chosen ? 1 : 0, dt * 5);

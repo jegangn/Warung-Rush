@@ -84,7 +84,7 @@ export function createHud(root, service, { onPause, onFinish }) {
 export function createNotes(root, labels = []) {
   const recent = new Map(), GAP = 10;
   const taken = new Map(); // note on screen -> its rectangle
-  let sign = null;
+  let signUntil = 0;
   /** The free height nearest to y for a w x h paper centred on x. */
   function place(x, y, w, h) {
     const walls = [...taken.values(), ...labels].filter((o) => x - w / 2 < o.r + GAP && x + w / 2 > o.l - GAP);
@@ -114,9 +114,10 @@ export function createNotes(root, labels = []) {
     /** A sign hung in the hatch; `big` hangs in the middle of the kitchen. */
     banner(text, sub, big) {
       const node = el('div', { class: `k-banner${big ? ' big' : ''}`, role: 'status' }, el('b', null, text), sub ? el('span', null, sub) : '');
-      sign?.remove(); // one at a time: they hang in the same place
-      root.append(sign = node);
-      setTimeout(() => node.remove(), 2200);
+      // One at a time: they hang in the same place. The big one hangs elsewhere and never waits.
+      const now = performance.now(), wait = big ? 0 : Math.max(0, signUntil - now);
+      if (!big) signUntil = now + wait + 2200;
+      setTimeout(() => { root.append(node); setTimeout(() => node.remove(), 2200); }, wait);
     },
   };
 }

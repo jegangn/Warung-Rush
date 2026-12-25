@@ -583,7 +583,7 @@ describe('twists', () => {
     sv.addItem('telur');
     for (const i of [...vips[0].need]) sv.addItem(i);
     expect(sv.serve()).toMatchObject({ grade: 'sedap', pay: 12 });
-    expect(sv.state.stats).toMatchObject({ served: 1, sedap: 0, gagal: 1 });
+    expect(sv.state.stats).toMatchObject({ served: 1, sedap: 0, gagal: 1, happy: 0, angry: 1 }); // the critic leaves angry
   });
   test('inspector fines a full bin every 10 s', () => {
     const sv = start('nasi_lemak', { mode: 'santai', day: { twist: 'inspector' } });
