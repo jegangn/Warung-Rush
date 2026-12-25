@@ -55,14 +55,25 @@ export function setBackdrop(next) {
   showBackdrop();
 }
 
+let fitted = '';
 function fit() {
-  const { clientWidth: vw, clientHeight: vh } = document.getElementById('viewport');
-  scale = Math.min(vw / W, vh / H) || 1;
+  if (window.scrollX || window.scrollY) window.scrollTo(0, 0); // iOS can leave the page scrolled after a turn
+  const r = document.getElementById('viewport').getBoundingClientRect(), vv = window.visualViewport;
+  // Fit what is really on screen. After a turn or a stray pinch, iOS can leave the page zoomed or shifted;
+  // the visible part is then smaller than the page, and only visualViewport says where it is.
+  const x = Math.max(r.left, vv ? vv.offsetLeft : r.left), y = Math.max(r.top, vv ? vv.offsetTop : r.top);
+  const vw = Math.min(r.right, vv ? vv.offsetLeft + vv.width : r.right) - x;
+  const vh = Math.min(r.bottom, vv ? vv.offsetTop + vv.height : r.bottom) - y;
+  if (vw <= 0 || vh <= 0) return; // mid-turn: a later measure fits it
+  const key = [x - r.left, y - r.top, vw, vh].map((n) => n.toFixed(1)).join();
+  if (key === fitted) return;
+  fitted = key;
+  scale = Math.min(vw / W, vh / H);
   // Sprites match the pixels on screen, in quarter steps: a new density repaints them all, so small resizes must not
   // change it, nor the rotate notice, which covers the game anyway. Above 1.5 a day no longer fits the sprite cache.
-  if (vw >= vh) setSpriteDensity(Math.min(1.5, Math.max(1, Math.ceil(devicePixelRatio * scale * 4) / 4)));
+  if (vw >= vh) setSpriteDensity(Math.min(1.5, Math.max(1, Math.ceil(devicePixelRatio * (vv?.scale || 1) * scale * 4) / 4)));
   document.getElementById('stage').style.transform =
-    `translate(${(vw - W * scale) / 2}px, ${(vh - H * scale) / 2}px) scale(${scale})`;
+    `translate(${x - r.left + (vw - W * scale) / 2}px, ${y - r.top + (vh - H * scale) / 2}px) scale(${scale})`;
   const had = bars;
   bars = vw - W * scale > 3 || vh - H * scale > 3;
   if (bars !== had) showBackdrop();
@@ -70,11 +81,26 @@ function fit() {
 }
 
 export function initStage() {
-  window.addEventListener('resize', fit);
-  window.addEventListener('orientationchange', fit);
+  // After a turn iOS reports the new size late, and not always with an event: measure again while it settles.
+  let later = [];
+  const refit = () => {
+    fit();
+    later.forEach(clearTimeout);
+    later = [60, 250, 600, 1200].map((ms) => setTimeout(fit, ms));
+  };
+  for (const type of ['resize', 'orientationchange', 'pageshow']) window.addEventListener(type, refit);
+  document.addEventListener('visibilitychange', refit);
+  window.visualViewport?.addEventListener('resize', refit);
+  window.visualViewport?.addEventListener('scroll', refit);
+  new ResizeObserver(refit).observe(document.getElementById('viewport')); // the notch insets change without an event
+  // iOS ignores user-scalable=no: two fingers down in a busy kitchen must not zoom the page.
+  for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+    document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+  }
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
   // A long press must reach hold buttons, not open the browser menu.
   window.addEventListener('contextmenu', (e) => e.preventDefault());
-  fit();
+  refit();
 }
 
 export function stageScale() {
