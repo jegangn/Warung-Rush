@@ -51,7 +51,7 @@ export function onTap(node, fn) {
 }
 
 export function rm(n) {
-  return `RM ${n.toFixed(2)}`;
+  return `RM ${n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
 }
 
 // Drawing uses logical w x h; the bitmap matches the real screen pixels, capped at 2x.

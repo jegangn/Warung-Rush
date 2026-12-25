@@ -1,3 +1,75 @@
-import { stub } from './_stub.js';
+import { el, onTap, rm, canvasEl } from '../widgets.js';
+import { DISHES } from '../../data/index.js';
+import { medalPoints } from '../../core/progress.js';
+import { dishIcon } from '../../art/compose.js';
+import { drawSteam } from '../../art/fx.js';
+import { paint } from '../../art/registry.js';
+import { begin, nav, surface } from '../meta/kit.js';
 
-export const mount = stub('title');
+// [dish, centre x, centre y, size]
+const SPREAD = [
+  ['nasi_lemak', 250, 505, 350],
+  ['satay', 590, 440, 270],
+  ['roti_canai', 870, 505, 290],
+  ['mee_goreng', 520, 730, 310],
+  ['teh_tarik', 800, 755, 225],
+];
+
+function counter(ctx) {
+  // The tiled wall behind the counter, with the shadow it drops on the wood.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, 1600, 270);
+  ctx.clip();
+  paint(ctx, 'tile_wall', 800, 135, 1600, { w: 1600, h: 270, tile: 54 });
+  ctx.fillStyle = 'rgba(40,22,8,.35)';
+  ctx.fillRect(0, 0, 1600, 270);
+  ctx.restore();
+  const g = ctx.createLinearGradient(0, 262, 0, 330);
+  g.addColorStop(0, 'rgba(15,8,3,.85)');
+  g.addColorStop(1, 'rgba(15,8,3,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 262, 1600, 70);
+  for (const [id, x, y, s] of SPREAD) ctx.drawImage(dishIcon(DISHES[id], s), x - s / 2, y - s / 2, s, s);
+}
+
+function steam() {
+  const { canvas, ctx } = canvasEl(260, 330);
+  canvas.className = 'title-steam';
+  let frame;
+  const draw = (ms) => {
+    ctx.clearRect(0, 0, 260, 330);
+    drawSteam(ctx, 130, 230, 85, ms / 1000, 1.5);
+    frame = requestAnimationFrame(draw);
+  };
+  draw(0);
+  return { canvas, stop: () => cancelAnimationFrame(frame) };
+}
+
+export function mount(root, params, app) {
+  begin(root, app);
+  const { save } = app;
+  const vapour = steam();
+  const line = (label, note, name) => onTap(
+    el('button', { class: 'chalk-line' }, el('b', null, label), el('small', null, note)),
+    () => nav(app, name, { from: 'title' }));
+  const points = medalPoints(save);
+
+  root.append(
+    surface('counter_wood', 1600, 900, counter),
+    vapour.canvas,
+    el('div', { class: 'lamp' }),
+    el('header', { class: 'signboard' },
+      el('i', { class: 'screw' }), el('i', { class: 'screw' }), el('i', { class: 'screw' }), el('i', { class: 'screw' }),
+      el('h1', null, 'WARUNG RUSH'),
+      el('p', null, 'Dapur sebenar. Pesanan sebenar.')),
+    el('nav', { class: 'chalkboard' },
+      line('MULA', 'open the stall', 'map'),
+      line('BUKU RESIPI', 'how every dish is made', 'recipes'),
+      line('TETAPAN', 'sound and controls', 'settings')),
+    ...(points > 0 || save.rm > 0 ? [el('div', { class: 'paper title-tally' },
+      el('span', null, 'Pingat', el('b', null, `${points} mata`)),
+      el('span', null, 'Tunai', el('b', null, rm(save.rm))))] : []),
+  );
+  return vapour.stop;
+}

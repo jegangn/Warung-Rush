@@ -1,3 +1,449 @@
-import { stub } from './_stub.js';
+// The kitchen: runs one service and connects it to the picture, the dockets, the controls and the sound.
+import { createService } from '../../core/service.js';
+import { dishAvailable, kitchenConfig } from '../../core/progress.js';
+import { appliancesOf } from '../../core/recipe.js';
+import { botStep } from '../../core/bot.js';
+import * as data from '../../data/index.js';
+import '../../art/painters/index.js';
+import { el, rm } from '../widgets.js';
+import { choreNeeds, createScene, makeLayout } from '../kitchen/scene.js';
+import { createTickets } from '../kitchen/tickets.js';
+import { createTrays } from '../kitchen/trays.js';
+import { createBoard } from '../kitchen/board.js';
+import { createHud, createNotes, openPause } from '../kitchen/hud.js';
+import { createPrep, menuBatches, openWellMenu } from '../kitchen/wells.js';
+import { bindKeys, hold, press } from '../kitchen/input.js';
 
-export const mount = stub('kitchen');
+const { APPLIANCES, BATCHES, DAYS, DISHES, INGREDIENTS, VENUES } = data;
+const GRADE_NAMES = { sempurna: 'SEMPURNA', sedap: 'SEDAP', bolehlah: 'BOLEH LAH', gagal: 'GAGAL' };
+const POUR_WORDS = { perfect: ['Tepat!', 'good'], ok: ['Boleh lah', ''], bad: ['Lari garisan', 'bad'] };
+const HIT_WORDS = { perfect: ['Cantik!', 'good'], ok: ['Boleh lah', ''], bad: ['Tersasar', 'bad'] };
+
+/** What to play, from the router params. */
+function plan({ dayId, menu, practice, endless }, save) {
+  if (practice) {
+    const dish = DISHES[practice], venue = VENUES.find((v) => v.id === dish.venue);
+    const kitchen = kitchenConfig(save, venue), batches = menuBatches({ menu: [practice], kitchen: { bays: Object.keys(APPLIANCES) } });
+    // A practised dish always gets every pan and well it needs.
+    const needs = new Set([...appliancesOf(dish, BATCHES), ...batches.map((b) => BATCHES[b].cookAt).filter((a) => a !== 'well')]);
+    kitchen.bays = [...kitchen.bays, ...[...needs].filter((a) => !kitchen.bays.includes(a))].slice(-6);
+    kitchen.wells = Math.max(kitchen.wells, batches.length);
+    return { mode: 'practice', venue, kitchen, day: { modChance: 0.25 }, menu: [practice], title: `Latihan: ${dish.name}` };
+  }
+  const day = DAYS.find((d) => d.id === dayId);
+  const venue = VENUES.find((v) => v.id === (endless ? +endless : day.venue)), kitchen = kitchenConfig(save, venue);
+  const open = Object.values(DISHES).filter((d) => dishAvailable(save, d, venue, data));
+  if (endless) {
+    const own = [...open.filter((d) => d.venue === venue.id), ...open.filter((d) => d.venue !== venue.id)];
+    const drink = own.find((d) => d.category === 'drink');
+    const last = DAYS.filter((d) => d.venue === venue.id).at(-1);
+    return {
+      mode: 'endless', venue, kitchen, title: `Buka Sampai Lewat: ${venue.name}`, resultId: venue.id,
+      day: { ...last, twist: null, rushes: [] }, menu: [...new Set([drink?.id, ...own.map((d) => d.id)])].filter(Boolean).slice(0, 6),
+    };
+  }
+  return {
+    mode: save.settings.santai ? 'santai' : 'normal', day, venue, kitchen, title: `Hari ${day.n}: ${day.title}`, resultId: day.id,
+    menu: menu?.length ? menu : [...new Set([...day.required, ...open.map((d) => d.id)])].slice(0, day.slots),
+  };
+}
+
+export function mount(root, params, app) {
+  const { save, audio } = app;
+  const { mode, day, venue, kitchen, menu, title, resultId } = plan(params, save);
+  const hints = save.settings.hints;
+  const service = createService({ day, venue, menu, kitchen, mode, data, hintsOff: !hints, seed: params.seed ?? (Math.random() * 2 ** 31) | 0 });
+  const { state } = service;
+  const L = makeLayout(state.bays.length, state.wells.length, save.settings.lefty);
+
+  const scene = createScene({ root, service, layout: L, venue, save });
+  const light = root.appendChild(el('div', { class: `k-light ${venue.ambience}` }));
+  root.classList.toggle('no-keys', !matchMedia('(pointer: fine)').matches);
+
+  const known = new Map(); // tickets stay here for one frame after core drops them
+  let lastItems = [], cueKinds = [];
+  let frame = 0, last = 0, clock = 0, paused = null, robot = null, over = false;
+  let addFrom = null, closeMenu = null;
+  const later = new Set();
+  const after = (ms, fn) => { const t = setTimeout(() => { later.delete(t); fn(); }, ms); later.add(t); };
+
+  const selected = () => state.tickets.find((t) => t.id === state.selected);
+  const portionsOf = (id) => state.wells.reduce((n, w) => n + (w.batchId === id && w.state === 'ready' ? w.portions : 0), 0);
+  const live = () => !paused && (state.phase === 'open' || state.phase === 'closing');
+  const wellSpot = (i) => L.wells[i];
+
+  // ---------- actions ----------
+
+  function addItem(id, from) {
+    if (!live()) return;
+    addFrom = from;
+    const r = service.addItem(id);
+    if (r.ok) return pump();
+    addFrom = null;
+    pump(); // shows wrong_item and plates_out at once
+    const tk = selected(), y = from.y - 76;
+    const say = (text) => { audio.play('wrong'); notes.note(text, from.x, y); };
+    if (r.reason === 'no_ticket') say('Pilih tiket dulu');
+    if (r.reason === 'not_add') say(tk.status === 'ready' ? 'Dah siap: tekan loceng' : 'Bukan sekarang');
+    if (r.reason === 'no_bay') say(`Tiada ${APPLIANCES[tk.stages[tk.stageIndex].appliance].name.toLowerCase()} kosong`);
+    if (r.reason === 'no_portion') {
+      const cooking = state.wells.some((w) => w.batchId === id && w.state === 'cooking');
+      say(cooking ? `${BATCHES[id].name} belum siap` : `${BATCHES[id].name} habis: masak lagi`);
+    }
+  }
+
+  function tapBay(i) {
+    if (!live()) return;
+    const { item } = state.bays[i], spot = L.bays[i];
+    const r = service.tapBay(i);
+    if (r.what === 'pull' && item.ticketId) service.selectTicket(item.ticketId);
+    if (r.what === 'too_early') { audio.play('tap'); notes.note('Belum masak', spot.x, spot.y - 110); }
+    if (r.what === 'none') { audio.play('tap'); scene.animateBay(i, 'nudge'); }
+    if (item?.state === 'loading' && item.ticketId) service.selectTicket(item.ticketId);
+    pump();
+  }
+
+  function tapWell(i) {
+    const w = state.wells[i], spot = wellSpot(i);
+    if (paused || state.phase === 'done') return;
+    audio.play('tap');
+    if (state.phase !== 'prep') {
+      if (w.state === 'ready' && selected()?.need.includes(w.batchId)) return addItem(w.batchId, spot);
+      if (w.state === 'cooking') {
+        const at = APPLIANCES[BATCHES[w.batchId].cookAt];
+        return notes.note(at ? `Masih dalam ${at.name.toLowerCase()}` : 'Masih masak', spot.x + 60, spot.top);
+      }
+    }
+    closeMenu?.();
+    closeMenu = openWellMenu(root, service, L, i, {
+      batches: menuBatches(service.config),
+      onPick: (id) => state.phase === 'prep' ? setWell(i, id) : cookBatch(i, id),
+      onBin: () => { if (state.phase === 'prep') setWell(i, null); else { service.binWell(i); pump(); } },
+    });
+  }
+  function setWell(i, id) {
+    if (service.setWellBatch(i, id).ok) audio.play('add');
+  }
+  function cookBatch(i, id) {
+    const r = service.startBatch(i, id), spot = wellSpot(i);
+    pump();
+    if (r.ok) { if (BATCHES[id].cookAt === 'well') audio.play('ignite'); return; }
+    if (r.reason === 'no_bay') { audio.play('wrong'); notes.note(`Tiada ${APPLIANCES[BATCHES[id].cookAt].name.toLowerCase()} kosong`, spot.x + 70, spot.top); }
+  }
+
+  const act = {
+    contextDown() {
+      if (!live()) return;
+      const tk = selected(), type = tk?.stages[tk.stageIndex]?.type;
+      if (type === 'fill') {
+        if (service.fillStart().ok) audio.play('pour', { duration: 1.4 });
+      } else if (type === 'taps') {
+        const { action } = tk.stages[tk.stageIndex];
+        if (service.tap().ok) {
+          scene.tapped();
+          audio.play({ potong: 'chop', tumbuk: 'chop', kacau: 'pour', kisar: 'pour', tepuk: 'flip' }[action] ?? 'add', action === 'kacau' ? { gain: 0.5 } : undefined);
+        }
+      } else if (type === 'timing') {
+        const { action } = tk.stages[tk.stageIndex], r = service.hit();
+        if (r.ok) {
+          scene.tapped();
+          scene.pulled();
+          audio.play(action === 'tarik' ? 'tarik' : 'flip');
+          notes.note(HIT_WORDS[r.grade][0], L.vessel.x + 70, L.vessel.y - 170, HIT_WORDS[r.grade][1], 900);
+        }
+      } else if (type === 'cook' && tk.status === 'needs_bay') {
+        // Space or a tap on the food sends it to the first free pan.
+        const { appliance } = tk.stages[tk.stageIndex], i = state.bays.findIndex((b) => b.type === appliance && !b.item);
+        if (i >= 0) return tapBay(i);
+        audio.play('wrong');
+        notes.note(`Tiada ${APPLIANCES[appliance].name.toLowerCase()} kosong`, L.vessel.x, L.vessel.y - 150);
+      }
+      pump();
+    },
+    contextUp() {
+      service.fillStop();
+      pump();
+    },
+    serve() {
+      if (!live()) return;
+      if (!service.serve().ok) { audio.play('wrong', { gain: 0.6 }); return; }
+      scene.rang();
+      pump();
+    },
+    bin() {
+      if (!live()) return;
+      service.binWork();
+      pump();
+    },
+    pause: () => (paused ? resume() : pause()),
+    ticket(i) { if (live() && state.tickets[i]) select(state.tickets[i].id); },
+    tray(i) { const id = trays.idAt(i); if (id) addItem(id, L.trays[i]); },
+  };
+  function select(id) {
+    if (!live()) return;
+    service.selectTicket(id);
+    audio.play('page', { gain: 0.6 });
+  }
+  // Something is always on the board: the most pressing order that hands can work on.
+  function autoSelect() {
+    if (state.selected !== null || !state.tickets.length || robot) return;
+    const busy = (t) => (t.status === 'cooking' ? 1 : 0);
+    service.selectTicket([...state.tickets].sort((a, b) => busy(a) - busy(b) || a.patience - b.patience)[0].id);
+  }
+
+  // ---------- controls ----------
+
+  const area = (x, y, w, h, attrs) => el('button', { class: 'k-hit', style: `left:${x}px;top:${y}px;width:${w}px;height:${h}px`, ...attrs });
+  L.bays.forEach((b, i) => root.append(press(area(b.x - b.w / 2, b.top, b.w, b.h, { 'data-bay': i, 'aria-label': `${APPLIANCES[state.bays[i].type].name} ${i + 1}` }), () => tapBay(i))));
+  L.wells.forEach((w, i) => root.append(press(area(w.left, w.top, w.w, w.h, { 'data-well': i, 'aria-label': `Holding well ${i + 1}` }), () => tapWell(i))));
+  for (const [kind, name, sound] of [['plates', 'Wash plates', 'wash'], ['gas', 'Swap gas', 'gas'], ['bin', 'Empty the bin', 'bin']]) {
+    const c = L.chores[kind];
+    root.append(hold(area(c.x - 64, c.y - 57, 128, 118, { 'data-chore': kind, 'aria-label': `${name}, hold` }), () => {
+      if (!live()) return;
+      if (service.choreStart(kind).ok) audio.play(sound);
+      else if (!state.chores.active) { audio.play('tap'); notes.note({ plates: 'Tiada pinggan kotor', gas: 'Gas masih penuh', bin: 'Tong kosong' }[kind], c.x, c.y - 74); }
+    }, () => service.choreStop()));
+  }
+  const board = createBoard(root, L, { hints, act });
+  const trays = createTrays(root, L, { onTray: (id, i) => addItem(id, L.trays[i]) });
+  const tickets = createTickets(root, { onSelect: select });
+  const notes = createNotes(root);
+  const hud = createHud(root, service, { onPause: () => pause(), onFinish: () => app.go('recipes') });
+  const unbindKeys = bindKeys(act);
+
+  let prep = null;
+  if (mode === 'practice') {
+    menuBatches(service.config).forEach((id, i) => service.setWellBatch(i, id));
+    service.open();
+  } else {
+    root.classList.add('prepping');
+    prep = createPrep(root, service, L, {
+      title,
+      onPick(id) {
+        const set = state.wells.findIndex((w) => w.batchId === id);
+        if (set >= 0) return setWell(set, null);
+        const free = state.wells.findIndex((w) => !w.batchId);
+        if (free >= 0) setWell(free, id);
+        else notes.note('Semua bekas dah penuh', wellSpot(0).x + 130, wellSpot(0).top);
+      },
+      onOpen() { service.open(); },
+    });
+  }
+
+  // ---------- what the kitchen says back ----------
+
+  function react(e) {
+    const spot = e.bay != null ? L.bays[e.bay] : null, well = e.well != null ? wellSpot(e.well) : null;
+    const tk = known.get(e.id);
+    switch (e.type) {
+      case 'ticket_new':
+        audio.play('docket');
+        if (e.vip) notes.banner('PENGKRITIK DAH SAMPAI', 'This one must be perfect');
+        break;
+      case 'ticket_expired':
+        audio.play('expire');
+        notes.note([`#${e.id} dah balik`, 'Lambat sangat'], 700, 220, 'bad', 1900);
+        break;
+      case 'served':
+        audio.play(`serve_${e.grade}`);
+        if (e.pay) after(260, () => audio.play('coin'));
+        if (tk) scene.sendOff(tk);
+        notes.note([GRADE_NAMES[e.grade], `+${rm(e.pay)}${e.tip ? `  tip ${rm(e.tip)}` : ''}`], L.vessel.x, 532, `grade ${e.grade}`, 1800);
+        break;
+      case 'item_added':
+        audio.play('add');
+        if (tk) {
+          const i = DISHES[tk.dishId].trays.indexOf(e.item);
+          if (!addFrom || addFrom === L.trays[i]) scene.dipTray(i);
+          scene.flyItem(addFrom ?? L.trays[i], tk, e.item, e.bay);
+        }
+        break;
+      case 'wrong_item':
+        audio.play('wrong');
+        if (tk) scene.shakeTray(DISHES[tk.dishId].trays.indexOf(e.item));
+        break;
+      case 'stage_done': {
+        const done = tk?.stages[tk.stageIndex - 1];
+        if (done?.type === 'fill') notes.note(POUR_WORDS[e.grade][0], L.vessel.x, L.vessel.y - 165, POUR_WORDS[e.grade][1], 1000);
+        break;
+      }
+      case 'cook_start':
+        audio.play('sizzle_in');
+        if (APPLIANCES[state.bays[e.bay].type].gas) audio.play('ignite', { gain: 0.6 });
+        scene.fx.steam(spot.x, spot.y, 0.8);
+        break;
+      case 'cue':
+        cueKinds[e.bay] = e.kind;
+        audio.play('tap', { rate: 1.5 });
+        break;
+      case 'cue_hit': {
+        const kind = cueKinds[e.bay];
+        audio.play(kind === 'toss' ? 'toss' : 'flip');
+        scene.animateBay(e.bay, kind);
+        scene.fx.splash(spot.x, spot.y);
+        scene.fx.steam(spot.x, spot.y - 10, 0.9);
+        if (e.grade === 'perfect') scene.fx.spark(spot.x, spot.y);
+        break;
+      }
+      case 'cue_missed': notes.note('Terlepas!', spot.x, spot.y - 110, 'bad', 1000); break;
+      case 'pulled':
+        audio.play('pull');
+        if (lastItems[e.bay]) scene.flyPulled(e.bay, lastItems[e.bay]);
+        break;
+      case 'burnt':
+        audio.play('burnt');
+        scene.fx.smoke(spot.x, spot.y, 1.4);
+        notes.note('Hangus!', spot.x, spot.y - 110, 'bad');
+        break;
+      case 'binned': audio.play('bin'); break;
+      case 'bin_full': audio.play('wrong'); notes.note('Tong sampah penuh', L.chores.bin.x, L.chores.bin.y - 80, 'bad'); break;
+      case 'batch_ready': audio.play('bell', { gain: 0.4 }); notes.note(`${BATCHES[state.wells[e.well].batchId].name} siap`, well.x + 40, well.top, 'good', 1200); break;
+      case 'batch_stale': notes.note(`${BATCHES[state.wells[e.well].batchId].name} dah basi`, well.x + 40, well.top, 'bad'); break;
+      case 'well_empty': notes.note(`${BATCHES[state.wells[e.well].batchId].name} habis`, well.x + 40, well.top); break;
+      case 'plates_out': audio.play('wrong'); notes.note('Pinggan habis: basuh dulu', L.chores.plates.x + 60, L.chores.plates.y - 80, 'bad'); break;
+      case 'gas_low': notes.note('Gas nak habis', L.chores.gas.x, L.chores.gas.y - 80); break;
+      case 'gas_out': audio.play('wrong'); notes.note('Gas habis: tukar tong', L.chores.gas.x, L.chores.gas.y - 80, 'bad', 2400); break;
+      case 'chore_done': if (e.helper) audio.play(e.kind === 'plates' ? 'wash' : e.kind, { gain: 0.4 }); break;
+      case 'fine': audio.play('wrong'); notes.note(['Kompaun!', `-${rm(e.amount)}`], 1420, 230, 'bad', 2200); break;
+      case 'rush_start': audio.play('rush'); notes.banner('WAKTU SIBUK', 'Orders come faster now'); break;
+      case 'closing': notes.banner('TUTUP PINTU', 'Finish what is on the rail'); break;
+      case 'day_end': finishDay(e.result); break;
+    }
+  }
+
+  /** Answer everything core has reported since the last call. */
+  function pump() {
+    for (const tk of state.tickets) known.set(tk.id, tk);
+    for (const e of service.drainEvents()) react(e);
+    addFrom = null;
+    lastItems = state.bays.map((b) => b.item);
+    for (const id of known.keys()) if (!state.tickets.some((t) => t.id === id)) known.delete(id);
+  }
+
+  function finishDay(result) {
+    over = true;
+    robot?.resolve(result);
+    notes.banner('KEDAI TUTUP', mode === 'endless' ? 'Three orders lost' : 'Time to count the till');
+    after(1700, () => app.go('receipt', { dayId: resultId, result, mode }));
+  }
+
+  // ---------- sound from state ----------
+
+  const step = (v) => Math.round(Math.min(1, v) * 20) / 20;
+  function ambience() {
+    const gas = state.chores.gas.level > 0;
+    const lit = (...types) => state.bays.filter((b) => types.includes(b.type) && b.item && (gas || !APPLIANCES[b.type].gas)).reduce((n, b) => n + (b.item.state === 'loading' ? 0.35 : 1), 0);
+    const simmering = state.wells.filter((w) => w.state === 'cooking' && BATCHES[w.batchId].cookAt === 'well').length;
+    audio.music(save.settings.music > 0);
+    audio.loop('sizzle', step(lit('wok', 'griddle') * 0.5));
+    audio.loop('fry', step(lit('fryer') * 0.6));
+    audio.loop('boil', step(lit('pot', 'steamer') * 0.5 + simmering * 0.25));
+    audio.loop('grill', step(lit('grill') * 0.6));
+    audio.loop('crowd', mode === 'practice' ? 0 : step(0.1 + state.tickets.length * 0.08));
+    audio.loop('rain', state.twist === 'rain' ? 0.6 : 0);
+    audio.loop('fan', 0.15);
+  }
+
+  // ---------- loop ----------
+
+  function wellHints() {
+    const hints = new Set(), add = (test) => state.wells.forEach((w, i) => { if (test(w)) hints.add(i); });
+    if (prep) { if (prep.missing().length) add((w) => !w.batchId); return hints; }
+    const wanted = state.tickets.some((t) => t.need.some((id) => INGREDIENTS[id].source === 'batch' && !portionsOf(id) && !state.wells.some((w) => w.batchId === id && w.state === 'cooking')));
+    if (wanted) add((w) => w.state === 'empty' || w.state === 'stale');
+    return hints;
+  }
+
+  function render(dt) {
+    const tk = selected();
+    scene.draw(dt, { selected: tk, portionsOf, wellHints: wellHints() });
+    tickets.update(state);
+    trays.update(tk, portionsOf);
+    board.update(tk);
+    hud.update();
+    prep?.update();
+    light.classList.toggle('rush', state.rush);
+  }
+
+  function tick(now) {
+    frame = requestAnimationFrame(tick);
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+    last = now;
+    clock += dt;
+    if (robot && !over) {
+      for (robot.due += dt * robot.speed; robot.due >= 0.05 && state.phase !== 'done'; robot.due -= 0.05) {
+        botStep(service, robot.mind, robot.opts);
+        service.update(0.05);
+      }
+    } else service.update(dt);
+    if (prep && state.phase !== 'prep') {
+      prep.remove();
+      prep = null;
+      closeMenu?.();
+      root.classList.remove('prepping');
+      audio.play('bell');
+    }
+    pump();
+    autoSelect();
+    render(dt);
+    ambience();
+  }
+  const run = () => { last = performance.now(); frame = requestAnimationFrame(tick); };
+
+  function pause() {
+    if (paused || over) return;
+    cancelAnimationFrame(frame);
+    // Hands come off everything.
+    service.fillStop();
+    service.choreStop();
+    audio.stopAll();
+    paused = openPause(root, title, [
+      ['Resume', 'resume', resume],
+      mode === 'practice' ? null : ['Restart day', 'restart', () => app.go('kitchen', params)],
+      [mode === 'practice' ? 'Back to recipes' : 'Quit to map', 'quit', () => app.go(mode === 'practice' ? 'recipes' : 'map')],
+    ].filter(Boolean));
+  }
+  function resume() {
+    if (!paused || document.hidden || portrait.matches) return;
+    paused();
+    paused = null;
+    run();
+  }
+
+  const portrait = matchMedia('(orientation: portrait)');
+  const onHidden = () => { if (document.hidden) pause(); };
+  const onTurn = () => { if (portrait.matches) pause(); };
+  const onResize = () => {
+    scene.resize();
+    hud.resize();
+    render(0);
+    onTurn();
+  };
+  document.addEventListener('visibilitychange', onHidden);
+  portrait.addEventListener('change', onTurn);
+  window.addEventListener('stage:resize', onResize);
+
+  const debug = window.__kitchen = {
+    service,
+    get paused() { return !!paused; },
+    get clock() { return clock; },
+    /** Let the headless player play this service. Resolves with the result when the day ends. */
+    bot: (opts = {}) => new Promise((resolve) => { robot = { speed: opts.speed ?? 1, opts, mind: {}, due: 0, resolve }; }),
+  };
+
+  render(0);
+  run();
+  onHidden();
+  onTurn();
+
+  return () => {
+    cancelAnimationFrame(frame);
+    for (const t of later) clearTimeout(t);
+    document.removeEventListener('visibilitychange', onHidden);
+    portrait.removeEventListener('change', onTurn);
+    window.removeEventListener('stage:resize', onResize);
+    unbindKeys();
+    audio.stopAll();
+    if (window.__kitchen === debug) delete window.__kitchen;
+  };
+}

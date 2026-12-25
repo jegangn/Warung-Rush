@@ -1,3 +1,151 @@
-import { stub } from './_stub.js';
+import { el, onTap, rm, canvasEl } from '../widgets.js';
+import { DAYS, DISHES, VENUES } from '../../data/index.js';
+import { dayUnlocked, medalPoints, venueUnlocked } from '../../core/progress.js';
+import { dishIcon } from '../../art/compose.js';
+import { paint } from '../../art/registry.js';
+import { noiseTex, rng, texture } from '../../art/paint.js';
+import { begin, medal, nav, paintSoon, tag } from '../meta/kit.js';
+import { peninsulaSvg } from '../meta/peninsula.js';
 
-export const mount = stub('map');
+const MAP = { x: 268, y: 66, w: 640, h: 757 };
+// Where each photo card is pinned (left, top), its tilt, and the two dishes in the photo.
+const CARDS = {
+  5: [28, 44, -2, ['asam_laksa', 'ikan_bakar']],
+  3: [40, 250, 1.4, ['char_kuey_teow', 'cham']],
+  4: [26, 456, -1.2, ['teh_tarik', 'roti_canai']],
+  1: [42, 662, 1.8, ['nasi_lemak', 'mee_goreng']],
+  2: [782, 40, 2, ['satay', 'apam_balik']],
+};
+const TWIST = { rain: 'HUJAN', kenduri: 'KENDURI', critic: 'PENGKRITIK', inspector: 'PEMERIKSA', gas: 'GAS KURANG', festival: 'PESTA' };
+
+function cork() {
+  const { canvas, ctx } = canvasEl(1600, 900);
+  canvas.className = 'surface';
+  const rnd = rng(7);
+  ctx.fillStyle = '#bd8c56';
+  ctx.fillRect(0, 0, 1600, 900);
+  texture(ctx, 0, 0, 1600, 900, noiseTex(512, 71, 60, 60, 1.2), 0.3, 'soft-light');
+  for (let i = 0; i < 7000; i++) {
+    ctx.fillStyle = ['rgba(92,54,24,.42)', 'rgba(238,200,148,.4)', 'rgba(140,92,48,.5)', 'rgba(64,36,16,.35)'][(rnd() * 4) | 0];
+    ctx.beginPath();
+    ctx.ellipse(rnd() * 1600, rnd() * 900, 1 + rnd() * 5, 1 + rnd() * 2.6, rnd() * 3.2, 0, 7);
+    ctx.fill();
+  }
+  // Wooden frame, shadow falling inwards from the top-left light.
+  for (const [x, y, w, h] of [[0, 0, 1600, 18], [0, 882, 1600, 18], [0, 0, 18, 900], [1582, 0, 18, 900]]) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(30,14,4,.7)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetX = 4;
+    ctx.shadowOffsetY = 6;
+    ctx.fillStyle = '#6d4526';
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+    texture(ctx, x, y, w, h, w > h ? noiseTex(512, 21, 256, 5, 1.3) : noiseTex(512, 24, 5, 256, 1.3), 0.5, 'overlay');
+  }
+  return canvas;
+}
+
+function photo(venue, dishes) {
+  const { canvas, ctx } = canvasEl(188, 92);
+  paintSoon(canvas, () => {
+    paint(ctx, venue.counter, 94, 46, 240, { w: 188, h: 92 });
+    ctx.drawImage(dishIcon(DISHES[dishes[0]], 220), 2, -8, 112, 112);
+    ctx.drawImage(dishIcon(DISHES[dishes[1]], 220), 88, 0, 100, 100);
+    const light = ctx.createLinearGradient(0, 0, 188, 92);
+    const night = venue.ambience === 'night' || venue.ambience === 'mamak';
+    light.addColorStop(0, night ? 'rgba(255,190,90,.28)' : 'rgba(255,246,214,.25)');
+    light.addColorStop(1, night ? 'rgba(12,16,50,.6)' : 'rgba(40,24,10,.25)');
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, 188, 92);
+  });
+  return canvas;
+}
+
+export function mount(root, params, app) {
+  begin(root, app);
+  const { save } = app;
+  const points = medalPoints(save);
+  const daysOf = (v) => DAYS.filter((d) => d.venue === v.id);
+  const tally = (v) => daysOf(v).reduce((sum, d) => sum + (save.medals[d.id]?.medal ?? 0), 0);
+  const missing = (v) => `perlu ${v.unlockPoints - points} mata lagi`;
+  const asked = VENUES.find((v) => v.id === +params.venue);
+  // Open on the venue being played: the latest one unlocked.
+  let chosen = asked ?? VENUES.findLast((v) => venueUnlocked(save, v));
+
+  const list = el('section', { class: 'paper day-list', 'aria-live': 'polite' });
+  const cards = {}, pins = {};
+
+  function dayRow(day) {
+    const open = dayUnlocked(save, day);
+    const best = save.medals[day.id];
+    return onTap(el('button', { class: `day ${open ? '' : 'locked'}`, disabled: !open, 'aria-label': `Day ${day.n}, ${day.title}${open ? '' : ', locked'}` },
+      el('b', { class: 'day-n' }, day.n),
+      el('span', { class: 'day-title' }, day.title),
+      day.twist && el('span', { class: 'day-twist' }, TWIST[day.twist]),
+      open ? medal(best?.medal ?? 0) : el('i', { class: 'padlock' }),
+      best?.santai && best.medal > 0 && el('span', { class: 'day-santai' }, 'santai'),
+    ), () => nav(app, 'briefing', { dayId: day.id }));
+  }
+
+  function choose(venue) {
+    chosen = venue;
+    for (const v of VENUES) {
+      cards[v.id].classList.toggle('chosen', v === venue);
+      cards[v.id].setAttribute('aria-pressed', v === venue);
+      pins[v.id].classList.toggle('chosen', v === venue);
+    }
+    const open = venueUnlocked(save, venue);
+    const late = save.medals[`v${venue.id}d8`]?.medal > 0;
+    const score = save.endless[venue.id];
+    list.replaceChildren(
+      el('header', null,
+        el('div', null, el('h2', null, venue.name), el('p', null, venue.place)),
+        el('b', { class: 'list-tally' }, open ? `${tally(venue)}/24` : missing(venue))),
+      el('div', { class: 'days' }, daysOf(venue).map(dayRow)),
+      late
+        ? onTap(el('button', { class: 'endless' },
+          el('b', null, 'BUKA SAMPAI LEWAT'),
+          el('span', null, score == null ? 'No closing time' : `Best: ${score} orders`)),
+        () => nav(app, 'kitchen', { endless: venue.id }))
+        : el('p', { class: 'endless shut' }, open ? 'A medal on day 8 opens the late shift.' : venue.blurb),
+    );
+  }
+
+  const strings = [];
+  for (const v of VENUES) {
+    const [x, y, tilt, dishes] = CARDS[v.id];
+    const open = venueUnlocked(save, v);
+    const px = MAP.x + v.mapPos[0] * MAP.w, py = MAP.y + v.mapPos[1] * MAP.h;
+    // The card's pin sits on the side nearest the map, so the thread does not run over the text.
+    const nail = x < MAP.x ? 184 : 28;
+    strings.push(`M${x + nail} ${y + 12}Q${(x + nail + px) / 2} ${(y + py) / 2 + 26} ${px} ${py - 14}`);
+    cards[v.id] = onTap(el('button', { class: `photo ${open ? '' : 'locked'}`, style: `left:${x}px;top:${y}px;rotate:${tilt}deg` },
+      photo(v, dishes),
+      el('b', null, v.name),
+      el('span', null, open ? `${v.place.split(', ').pop()}` : missing(v), open && el('strong', null, `${tally(v)}/24`)),
+      el('i', { class: 'pin', style: `left:${nail - 13}px` }),
+    ), () => { if (chosen !== v) choose(v); });
+    pins[v.id] = onTap(el('button', { class: `map-pin ${open ? '' : 'locked'}`, style: `left:${px}px;top:${py}px`, 'aria-label': v.name }, el('i', { class: 'pin' })), () => choose(v));
+  }
+
+  const sheet = el('div', { class: 'road-map', style: `left:${MAP.x}px;top:${MAP.y}px;width:${MAP.w}px;height:${MAP.h}px` });
+  sheet.innerHTML = peninsulaSvg();
+  const thread = el('div', { class: 'thread' });
+  thread.innerHTML = `<svg width="1600" height="900" aria-hidden="true"><path class="thread-shadow" d="${strings.join('')}"/><path d="${strings.join('')}"/></svg>`;
+
+  root.append(
+    cork(),
+    el('div', { class: 'map-sheet' }, sheet),
+    ...Object.values(cards), thread, ...Object.values(pins),
+    el('div', { class: 'paper sticky map-purse' },
+      el('span', null, 'Pingat'), el('b', null, `${points} mata`),
+      el('span', null, 'Tunai'), el('b', null, rm(save.rm))),
+    list,
+    el('nav', { class: 'map-tags' },
+      tag('KELUAR', () => nav(app, 'title'), 'back'),
+      tag('BUKU RESIPI', () => nav(app, 'recipes', { from: 'map' })),
+      tag('KEDAI', () => nav(app, 'shop', { from: 'map' }))),
+  );
+  choose(chosen);
+}

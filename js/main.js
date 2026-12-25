@@ -44,6 +44,7 @@ for (const type of ['pointerdown', 'pointerup', 'keydown']) {
   window.addEventListener(type, () => app.audio.unlock(), { capture: true });
 }
 
+window.__app = app; // dev tools (tools/shot.mjs --eval)
 initRouter(app);
 for (const [name, screen] of Object.entries({ title, map, briefing, kitchen, receipt, shop, recipes, settings })) {
   registerScreen(name, screen);

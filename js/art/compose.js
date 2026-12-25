@@ -154,15 +154,17 @@ export function drawTray(ctx, ingredientId, x, y, s, { empty = false } = {}) {
 // What is on the vessel when the order is done with no special requests.
 function finishedItems(dish) {
   if (!dish.stages) return Object.keys(dish.plating);
-  let out = [], prev = null;
+  let out = [], prev = null, prevPan = false;
   for (const st of dish.stages) {
     if (st.type === 'add' && st.target === 'vessel') out.push(...st.items);
-    else if (st.type === 'cook') out = [st.result];
+    // A cook after a pan add lands on the plate beside what is there; otherwise the plate's food went into the pan.
+    else if (st.type === 'cook') { if (prevPan) out.push(st.result); else out = [st.result]; }
     else if (st.type === 'taps' && st.result) {
       if ((prev === 'cook' || prev === 'taps') && out.length) out.pop();
       out.push(st.result);
     }
     prev = st.type;
+    prevPan = st.type === 'add' && st.target === 'pan';
   }
   return out;
 }
