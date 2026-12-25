@@ -55,6 +55,7 @@ export function mount(root, params, app) {
     el('button', { class: 'chalk-line' }, el('b', null, label), el('small', null, note)),
     () => nav(app, name, { from: 'title' }));
   const points = medalPoints(save);
+  const { served } = save.totals;
 
   const top = surface('counter_wood', 1600, 900, counter);
   setBackdrop({ base: 'counter_wood', wall: { id: 'tile_wall', h: 270 } });
@@ -66,13 +67,15 @@ export function mount(root, params, app) {
       el('i', { class: 'screw' }), el('i', { class: 'screw' }), el('i', { class: 'screw' }), el('i', { class: 'screw' }),
       el('h1', null, 'WARUNG RUSH'),
       el('p', null, 'Real kitchen. Real orders.')),
-    el('nav', { class: 'chalkboard' },
+    el('nav', { class: `chalkboard ${save.ended ? 'full' : ''}` },
       line('START', 'open the stall', 'map'),
       line('RECIPE BOOK', 'how every dish is made', 'recipes'),
-      line('SETTINGS', 'sound and controls', 'settings')),
-    ...(points > 0 || save.rm > 0 ? [el('div', { class: 'paper title-tally' },
+      line('SETTINGS', 'sound and controls', 'settings'),
+      save.ended && line("TOK WAN'S LETTER", 'read it again', 'ending')),
+    ...(points > 0 || save.rm > 0 || served > 0 ? [el('div', { class: 'paper title-tally' },
       el('span', null, 'Medals', el('b', null, `${points} points`)),
-      el('span', null, 'Cash', el('b', null, rm(save.rm))))] : []),
+      el('span', null, 'Cash', el('b', null, rm(save.rm))),
+      served > 0 && el('span', null, 'Customers served', el('b', null, served.toLocaleString('en'))))] : []),
   );
   return vapour.stop;
 }

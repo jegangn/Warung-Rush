@@ -158,7 +158,10 @@
 .chalk-line b { display: block; font: 600 54px/1 var(--font-head); letter-spacing: .04em; }
 .chalk-line:first-child b { font-size: 76px; color: #ffd977; }
 .chalk-line small { font: 500 26px/1.3 var(--font-body); color: #c9cdc4; }
-.title-tally { left: 1130px; top: 792px; display: flex; gap: 34px; padding: 14px 28px; rotate: -1.4deg; font: 400 24px/1.2 var(--font-docket); }
+.chalkboard.full { top: 306px; padding-block: 12px; }
+.full .chalk-line { min-height: 98px; padding-bottom: 6px; }
+.full .chalk-line:not(:first-child) b { font-size: 46px; }
+.title-tally { right: 44px; top: 792px; display: flex; gap: 34px; padding: 14px 28px; rotate: -1.4deg; font: 400 24px/1.2 var(--font-docket); }
 .title-tally b { display: block; font-size: 30px; }
 
 /* ---- map ---- */
@@ -329,7 +332,7 @@
   background: var(--grain), linear-gradient(90deg, rgb(60 50 30 / .1), transparent 6% 92%, rgb(60 50 30 / .16)), linear-gradient(#e4e2da, #fbfaf5 9% 80%, #e8e6de);
   box-shadow: 3px 3px 4px rgb(10 4 0 / .35), 16px 18px 28px rgb(10 4 0 / .45);
   color: #26282b;
-  font: 400 26px/33px var(--font-docket);
+  font: 400 26px/30px var(--font-docket);
   animation: feed 1.25s steps(17) both;
 }
 .screen-receipt .slip h1 { font: 700 38px/42px var(--font-docket); text-align: center; text-transform: uppercase; }
@@ -337,14 +340,15 @@
 .screen-receipt .slip .mid:nth-child(2) { margin-bottom: 8px; font-size: 22px; line-height: 27px; }
 .screen-receipt .slip .day-name { font-weight: 700; line-height: 30px; }
 .row { display: flex; justify-content: space-between; }
+.row.sub { padding-left: 24px; font-size: 21px; line-height: 25px; }
 .row.total { margin-top: 4px; font-size: 38px; line-height: 44px; font-weight: 700; }
-.rule { height: 20px; background: repeating-linear-gradient(90deg, #26282b 0 9px, transparent 9px 16px) 0 9px / 100% 2px no-repeat; }
-.thanks { margin-top: 18px; font-size: 21px; }
-.barcode { height: 54px; margin: 6px 40px; background: repeating-linear-gradient(90deg, #26282b 0 3px, transparent 3px 5px, #26282b 5px 6px, transparent 6px 11px, #26282b 11px 15px, transparent 15px 18px, #26282b 18px 19px, transparent 19px 23px); }
+.rule { height: 18px; background: repeating-linear-gradient(90deg, #26282b 0 9px, transparent 9px 16px) 0 9px / 100% 2px no-repeat; }
+.thanks { margin-top: 12px; font-size: 21px; }
+.barcode { height: 48px; margin: 6px 40px; background: repeating-linear-gradient(90deg, #26282b 0 3px, transparent 3px 5px, #26282b 5px 6px, transparent 6px 11px, #26282b 11px 15px, transparent 15px 18px, #26282b 18px 19px, transparent 19px 23px); }
 .screen-receipt .slip > * { animation: ink-on .01s var(--at, 1.2s) both; }
 @keyframes feed { from { translate: 0 -78%; } }
 @keyframes ink-on { from { opacity: 0; } }
-.verdict { position: absolute; left: 850px; top: 560px; width: 280px; height: 280px; display: grid; place-items: center; pointer-events: none; visibility: hidden; }
+.verdict { position: absolute; left: 896px; top: 560px; width: 280px; height: 280px; display: grid; place-items: center; pointer-events: none; visibility: hidden; }
 .screen-receipt.printed .slip, .screen-receipt.printed .slip > * { animation: none; }
 .printed .verdict { visibility: visible; animation: thud .32s cubic-bezier(.3, 0, .6, 1) both; }
 @keyframes thud { 0% { scale: 2.4; opacity: 0; } 62% { scale: .94; opacity: 1; } 80% { scale: 1.04; } 100% { scale: 1; } }
@@ -359,6 +363,24 @@
 .torn b { display: block; font: 700 44px/1 var(--font-head); }
 .torn span { display: block; margin-top: 5px; color: var(--pencil); font-size: 24px; line-height: 1.15; }
 .torn.first::before { background: var(--grain), linear-gradient(140deg, #fbe88e, #efd163); }
+
+/* ---- ending ---- */
+/* The hand is whatever the device has: Bradley Hand on an iPad, Segoe Print on Windows. */
+.letter { left: 56px; top: 40px; width: 712px; height: 820px; padding: 46px 56px 0; rotate: -.8deg; color: #23406e; font: 400 28px/1.42 'Bradley Hand', 'Segoe Print', Noteworthy, cursive; }
+.letter .tape { left: 304px; top: -15px; }
+.letter h1 { font: inherit; font-size: 36px; }
+.letter p { margin-top: 16px; }
+.letter .signed { margin: 14px 24px 0 0; font-size: 48px; line-height: 1.2; text-align: right; rotate: -3deg; }
+.regulars { position: absolute; left: 812px; top: 40px; width: 744px; height: 402px; padding: 16px 16px 0; rotate: .7deg; background: linear-gradient(140deg, #fffefa, #ece7dc); box-shadow: 2px 3px 3px rgb(30 12 0 / .35), 9px 14px 22px rgb(30 12 0 / .45); }
+.regulars figcaption { margin-top: 12px; color: var(--ink); font: 600 27px/1.2 var(--font-head); text-align: center; }
+.career { left: 812px; top: 478px; width: 396px; height: 382px; padding: 24px 28px 0; rotate: -.6deg; }
+.career h2 { padding-bottom: 10px; border-bottom: 5px double var(--ink); font-size: 38px; }
+.career .row { align-items: baseline; padding: 6px 0; border-bottom: 2px dotted #a99c80; font-size: 26px; }
+.career .row:last-child { border: 0; }
+.career .row span:last-child { font: 700 34px/1.2 var(--font-head); }
+.credits { left: 1240px; top: 484px; width: 316px; padding: 22px 26px; rotate: .8deg; font-size: 24px; line-height: 1.3; }
+.credits p + p { margin-top: 12px; }
+.ending-go { position: absolute; left: 1240px; top: 752px; width: 316px; padding: 0; text-align: center; }
 
 /* ---- shop ---- */
 .catalogue { position: absolute; left: 44px; top: 26px; width: 1172px; height: 850px; }

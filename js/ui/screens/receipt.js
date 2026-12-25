@@ -20,7 +20,8 @@ export function mount(root, params, app) {
   const key = endless ? +(params.endless ?? params.venueId ?? params.dayId) : params.dayId;
   const day = endless ? null : DAYS.find((d) => d.id === key);
   const venue = VENUES.find((v) => v.id === (endless ? key : day.venue));
-  const { stats } = result;
+  // Results from before the moods and rushes existed lack these fields.
+  const stats = { happy: 0, sad: 0, angry: 0, rushes: 0, rushesClean: 0, rushBonus: 0, ...result.stats };
 
   const { save } = app;
   const score = stats.served - stats.gagal;
@@ -38,7 +39,12 @@ export function mount(root, params, app) {
     rule(),
     row('Perfect', stats.sempurna), row('Good', stats.sedap), row('Okay', stats.bolehlah), row('Failed', stats.gagal), row('Too late', stats.expired),
     rule(),
-    row('Sales', rm(result.earnings)), row('Tips', rm(result.tips)), row('Fines', `${result.fines ? '-' : ''}${rm(result.fines)}`),
+    row('Happy customers', stats.happy), row('Unhappy customers', stats.sad + stats.angry),
+    stats.rushes > 0 && row('Rush hours cleared', `${stats.rushesClean} of ${stats.rushes}`),
+    rule(),
+    row('Sales', rm(result.earnings)), row('Tips', rm(result.tips)),
+    stats.rushBonus > 0 && row('Rush bonus (in tips)', rm(stats.rushBonus), 'sub'),
+    row('Fines', `${result.fines ? '-' : ''}${rm(result.fines)}`),
     row('TOTAL', rm(result.total), 'total'),
     rule(),
     row('Best streak', stats.bestStreak),
@@ -65,6 +71,7 @@ export function mount(root, params, app) {
   root.addEventListener('pointerdown', stamp, { once: true });
 
   const next = !endless && DAYS[DAYS.indexOf(day) + 1];
+  const letter = save.ended && !save.seen.intro.includes('ending');
   const torn = (label, note, name, to, cls = '') =>
     onTap(el('button', { class: `torn ${cls}` }, el('b', null, label), note && el('span', null, note)), () => nav(app, name, to));
 
@@ -75,7 +82,8 @@ export function mount(root, params, app) {
     slip,
     el('div', { class: 'verdict' }, verdict, best && el('b', { class: 'new-best' }, 'NEW BEST')),
     el('nav', { class: 'torn-tabs' },
-      next && dayUnlocked(save, next) && torn(next.venue === day.venue ? 'NEXT DAY' : 'NEW PLACE', next.title, 'briefing', { dayId: next.id }, 'first'),
+      letter && torn('A LETTER FOR YOU', 'from Tok Wan', 'ending', {}, 'first'),
+      next && dayUnlocked(save, next) && torn(next.venue === day.venue ? 'NEXT DAY' : 'NEW PLACE', next.title, 'briefing', { dayId: next.id }, letter ? '' : 'first'),
       endless ? torn('TRY AGAIN', 'another late night', 'kitchen', { endless: key }) : torn('TRY AGAIN', day.title, 'briefing', { dayId: key }),
       torn('SHOP', `${rm(save.rm)} in the tin`, 'shop', { from: 'map' }),
       torn('MAP', 'back to the road map', 'map', { venue: venue.id })),

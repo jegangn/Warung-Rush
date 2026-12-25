@@ -7,6 +7,7 @@ import * as map from './ui/screens/map.js';
 import * as briefing from './ui/screens/briefing.js';
 import * as kitchen from './ui/screens/kitchen.js';
 import * as receipt from './ui/screens/receipt.js';
+import * as ending from './ui/screens/ending.js';
 import * as shop from './ui/screens/shop.js';
 import * as recipes from './ui/screens/recipes.js';
 import * as settings from './ui/screens/settings.js';
@@ -47,7 +48,7 @@ document.addEventListener('visibilitychange', () => app.audio.hide(document.hidd
 
 window.__app = app; // dev tools (tools/shot.mjs --eval)
 initRouter(app);
-for (const [name, screen] of Object.entries({ title, map, briefing, kitchen, receipt, shop, recipes, settings })) {
+for (const [name, screen] of Object.entries({ title, map, briefing, kitchen, receipt, ending, shop, recipes, settings })) {
   registerScreen(name, screen);
 }
 go('title');

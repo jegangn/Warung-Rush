@@ -2,6 +2,8 @@
 
 A Malaysian cooking game for the browser. You take over your grandfather's stall and cook through 5 venues and 40 days: read the dockets, build each dish the way it is really made, keep the batch food fresh and the kitchen clean. There is also a shop, a recipe book with practice mode, an endless mode per venue and a relaxed mode where customers never lose patience.
 
+Customers stand at the serving hatch and react to the wait and to the food: happy, sad or angry. Rush hours fill the queue behind them; clear one without losing or failing an order and it pays a bonus into the tips. A medal on the last day brings a letter from Tok Wan with your career totals. You can read it again from the title screen, and every day stays open for more cooking.
+
 It is made for an iPad held sideways, and works with a mouse, a keyboard or a phone in landscape. All pictures are made in code. Most sounds are public-domain recordings, listed in [CREDITS.md](CREDITS.md); the rest are made in code. There is no build step and nothing to install.
 
 ## Run it
