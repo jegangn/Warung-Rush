@@ -63,22 +63,6 @@ function blisters(g, n, rnd, rx, ry, s, d, size = 1, box = false) {
   });
 }
 
-// Crumbly batter: overlapping crumbs, each with its own shadow. Touches existing pixels only.
-function crumbs(g, n, rnd, rx, ry, r0, r1, c, amt = 0.16, cx = 0, cy = 0) {
-  g.save();
-  g.globalCompositeOperation = 'source-atop';
-  scatter(n, rnd, rx, ry, (x, y, rot) => {
-    const r = r0 + rnd() * rnd() * (r1 - r0);
-    ellipse(g, cx + x + r * 0.4, cy + y + r * 0.5, r, r * 0.78, rot);
-    g.fillStyle = col(tone(c, -0.42), 0.4);
-    g.fill();
-    ellipse(g, cx + x, cy + y, r, r * 0.78, rot);
-    g.fillStyle = col(vary(c, rnd, amt));
-    g.fill();
-  }, 0.6);
-  g.restore();
-}
-
 function line(g, pts, dx = 0, dy = 0) {
   g.beginPath();
   pts.forEach(([x, y], i) => (i ? g.lineTo(x + dx, y + dy) : g.moveTo(x + dx, y + dy)));
@@ -1018,9 +1002,18 @@ function prawn(ctx, s, r, o) {
 register('sambal_udang_petai', (ctx, s, o) => {
   const { d, rnd } = o, R = s * 0.37, red = cooked([214, 52, 28], [150, 24, 12], [34, 13, 9], d);
   layer(ctx, s, (g) => {
-    fillBlob(g, 0, 0, R * 1.07, R * 0.98, rnd, col(cooked([224, 96, 50], [226, 98, 18], [50, 24, 12], d), 0.72 * clamp(d + 0.25)), 0.05, 16);
-    blobPath(g, 0, 0, R * 1.0, R * 0.91, rnd, 0.055, 16);
-    g.fillStyle = rad(g, -R * 0.25, -R * 0.25, 0, 0, 0, R, [0, col(tone(red, 0.14))], [0.65, col(red)], [1, col(tone(red, -0.38))]);
+    // Oil seeps out unevenly: thin, bright, see-through
+    const oil = cooked([224, 96, 50], [236, 104, 14], [50, 24, 12], d);
+    blobPath(g, 0, 0, R * 1.04, R * 0.96, rnd, 0.07, 15);
+    g.fillStyle = rad(g, 0, 0, R * 0.7, 0, 0, R * 1.08, [0, col(tone(oil, -0.25), 0.95)], [0.7, col(oil, 0.85)], [1, col(oil, 0.45)]);
+    g.fill();
+    // Heaped paste with a broken, spoon-dropped edge
+    for (let i = 0; i < 34; i++) {
+      const a = (i / 34) * TAU + rnd() * 0.15, q = R * (0.07 + rnd() * 0.1);
+      fillBlob(g, Math.cos(a) * R * (0.86 + rnd() * 0.1), Math.sin(a) * R * (0.78 + rnd() * 0.09), q, q * 0.8, rnd, col(vary(tone(red, -0.2), rnd, 0.12)), 0.25, 9);
+    }
+    blobPath(g, 0, 0, R * 0.94, R * 0.85, rnd, 0.06, 16);
+    g.fillStyle = rad(g, -R * 0.25, -R * 0.25, 0, 0, 0, R, [0, col(tone(red, 0.14))], [0.65, col(red)], [1, col(tone(red, -0.3))]);
     g.fill();
     // Paste texture: pulp, seeds, cooked-down onion
     const paste = (n, rr) => scatter(n, rnd, R * rr, R * rr * 0.92, (x, y, rot) => {
@@ -1127,9 +1120,14 @@ register('telur_separuh', (ctx, s, o) => {
 register('rempah_tumbuk', (ctx, s, o) => {
   const { rnd } = o, R = s * 0.36, base = [146, 52, 26];
   layer(ctx, s, (g) => {
-    // Loose smear: a heap dragged down to the right by the pestle
-    const heap = [[-0.06, -0.04, 0.86, 0.72], [0.34, 0.2, 0.58, 0.5], [-0.42, 0.24, 0.46, 0.42], [0.72, 0.4, 0.24, 0.16], [0.1, -0.5, 0.46, 0.3]];
-    for (const [x, y, rx, ry] of heap) fillBlob(g, x * R, y * R, rx * R, ry * R, rnd, col(tone(base, -0.3)), 0.16, 13, 0);
+    // Loose smear: many small dabs, so the edge stays soft and broken
+    blobPath(g, 0, 0, R * 0.8, R * 0.68, rnd, 0.12, 13);
+    g.fillStyle = col(tone(base, -0.3));
+    g.fill();
+    for (let i = 0; i < 60; i++) {
+      const a = rnd() * TAU, e = Math.sqrt(rnd()), q = R * (0.12 + rnd() * 0.14);
+      fillBlob(g, Math.cos(a) * e * R * 0.84, Math.sin(a) * e * R * 0.7 + Math.cos(a) * R * 0.08, q, q * 0.75, rnd, col(tone(base, -0.3)), 0.25, 9);
+    }
     for (let i = 0; i < 90; i++) {
       const a = rnd() * TAU, r = s * (0.004 + rnd() * rnd() * 0.017);
       fillBlob(g, Math.cos(a) * R * (0.82 + rnd() * 0.26), Math.sin(a) * R * (0.7 + rnd() * 0.26), r, r * 0.75, rnd, col(vary(base, rnd, 0.2)), 0.3, 7);
@@ -1142,7 +1140,7 @@ register('rempah_tumbuk', (ctx, s, o) => {
     g.globalCompositeOperation = 'source-atop';
     // Coarse pulp, from dark belacan to red chilli
     scatter(520, rnd, R * 1.02, R * 0.86, (x, y) => {
-      const k = rnd(), c = k < 0.42 ? [112, 50, 34] : k < 0.85 ? [172, 48, 24] : [204, 74, 34];
+      const k = rnd(), c = k < 0.36 ? [138, 66, 42] : k < 0.8 ? [186, 62, 30] : [214, 92, 44];
       lump(x, y, s * (0.006 + rnd() * rnd() * 0.02), vary(c, rnd, 0.16));
     }, 0.6);
     // Torn chilli skin

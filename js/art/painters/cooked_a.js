@@ -47,7 +47,7 @@ function scorch(g, rnd, rx, ry, d) {
   g.save();
   g.globalCompositeOperation = 'source-atop';
   // Everything goes brown before it goes black
-  g.fillStyle = `rgba(104,56,16,${0.5 * Math.sin(k * Math.PI)})`;
+  g.fillStyle = `rgba(104,56,16,${0.2 * Math.sin(k * Math.PI)})`;
   g.fillRect(-rx * 2, -ry * 2, rx * 4, ry * 4);
   scatter(26, rnd, rx, ry, (x, y, rot) => {
     const r = rx * (0.1 + rnd() * 0.2);
@@ -196,14 +196,15 @@ function coil(g, x, y, r, sq, rot, a0, sweep, w, c, hi) {
 }
 
 // Flat rice ribbon that twists: the width swings along its length and the sheen follows it.
-function ribbon(g, x, y, rot, len, w, c, rnd, shine, char) {
-  const n = 16, k1 = (rnd() - 0.5) * len * 0.7, k2 = (rnd() - 0.5) * len * 0.35, ph = rnd() * TAU, tw = 1.5 + rnd() * 3.5;
+// wrap: bends round the middle of the pile.
+function ribbon(g, x, y, rot, len, w, c, rnd, shine, char, wrap) {
+  const n = 20, k1 = (wrap ? -0.25 - rnd() * 0.4 : (rnd() - 0.5) * 1.3) * len, k2 = (rnd() - 0.5) * len * 0.45, ph = rnd() * TAU, tw = 1.5 + rnd() * 3.5;
   const cx = Math.cos(rot), sy = Math.sin(rot), L = [], R = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n, u = (t - 0.5) * len;
     const v = k1 * (4 * t * (1 - t) - 0.6) + k2 * Math.sin(t * TAU);
     const dv = k1 * 4 * (1 - 2 * t) / len + (k2 * TAU * Math.cos(t * TAU)) / len;
-    const m = Math.hypot(1, dv), h = w * 0.5 * (0.66 + 0.34 * Math.cos(ph + t * tw));
+    const m = Math.hypot(1, dv), h = w * 0.5 * (0.72 + 0.28 * Math.cos(ph + t * tw)) * Math.min(1, 0.45 + 5 * Math.min(t, 1 - t));
     for (const [arr, sd] of [[L, -1], [R, 1]]) {
       const a = u - (dv / m) * h * sd, b = v + (1 / m) * h * sd;
       arr.push([x + a * cx - b * sy, y + a * sy + b * cx]);
@@ -220,8 +221,10 @@ function ribbon(g, x, y, rot, len, w, c, rnd, shine, char) {
   g.fillStyle = 'rgba(10,4,0,0.55)';
   g.fill();
   outline(0, 0);
-  const s = L[0], e = L[n], k = 0.12 + rnd() * 0.12;
-  g.fillStyle = lin(g, s[0], s[1], e[0], e[1], [0, col(tone(c, -0.35 - char * 0.4))], [0.2, col(tone(c, k))], [0.45, col(tone(c, -0.18))], [0.68, col(tone(c, k * 1.4))], [1, col(tone(c, -0.3 - char * 0.4))]);
+  // Shadows go warm brown, so white rice never turns to grey metal
+  const dim = (q) => col(mix(c, mix(tone(c, -0.75), [70, 38, 16], 0.4), q));
+  const s = L[0], e = L[n], k = 0.12 + rnd() * 0.12, i0 = 3 + Math.floor(rnd() * 6);
+  g.fillStyle = lin(g, s[0], s[1], e[0], e[1], [0, dim(0.3 + char * 0.5)], [0.2, col(tone(c, k))], [0.45, dim(0.14)], [0.68, col(tone(c, k * 1.4))], [1, dim(0.26 + char * 0.5)]);
   g.fill();
   // The edge facing the light catches it, the other one is dark
   const edge = (pts, style, lw) => {
@@ -231,13 +234,16 @@ function ribbon(g, x, y, rot, len, w, c, rnd, shine, char) {
     pts.forEach(([a, b]) => g.lineTo(a, b));
     g.stroke();
   };
-  const litL = L[8][0] + L[8][1] < R[8][0] + R[8][1];
-  edge(litL ? R : L, col(tone(c, -0.6), 0.7), w * 0.09);
-  edge(litL ? L : R, `rgba(255,226,190,${0.12 + 0.4 * shine})`, w * 0.09);
+  const litL = L[10][0] + L[10][1] < R[10][0] + R[10][1];
+  edge(litL ? R : L, dim(0.75), w * 0.08);
+  edge(litL ? L : R, `rgba(255,226,190,${0.08 + 0.24 * shine})`, w * 0.09);
   if (shine > 0.05) {
     const mid = (i, q) => [lerp(L[i][0], R[i][0], litL ? q : 1 - q), lerp(L[i][1], R[i][1], litL ? q : 1 - q)];
-    const i0 = 3 + Math.floor(rnd() * 6);
-    edge([0, 1, 2, 3, 4].map((i) => mid(i0 + i, 0.32)), `rgba(255,240,220,${0.42 * shine})`, w * 0.13);
+    g.lineCap = 'round';
+    const run = Array.from({ length: 9 }, (_, i) => mid(i0 + i, 0.36));
+    edge(run, `rgba(255,226,196,${0.16 * shine})`, w * 0.42);
+    edge(run.slice(1, 8), `rgba(255,236,214,${0.2 * shine})`, w * 0.24);
+    edge(run.slice(2, 6), `rgba(255,250,240,${0.6 * shine})`, w * 0.09);
   }
 }
 
@@ -396,60 +402,69 @@ register('ayam_potong', (ctx, s, o) => {
     g.rotate(-0.22);
     // Juice under the meat
     blobPath(g, s * 0.01, s * 0.03, s * 0.41, s * 0.27, rnd, 0.1, 14);
-    g.fillStyle = 'rgba(232,196,110,0.3)';
+    g.fillStyle = 'rgba(246,220,150,0.2)';
     g.fill();
-    const n = 6, step = s * 0.126;
-    const slab = (x, w, h, seed) => {
-      const q = rng(seed), j = () => (q() - 0.5) * s * 0.012;
-      g.beginPath();
-      g.moveTo(x - w, -h * 0.72 + j());
-      g.bezierCurveTo(x - w * 0.95, -h * 1.02, x + w * 0.6 + j(), -h * 1.06, x + w, -h * 0.76 + j());
-      g.bezierCurveTo(x + w * 1.05 + j(), -h * 0.3, x + w * 0.96 + j(), h * 0.3, x + w, h * 0.74 + j());
-      g.bezierCurveTo(x + w * 0.7, h * 1.05, x - w * 0.8 + j(), h * 1.04, x - w, h * 0.74 + j());
-      g.bezierCurveTo(x - w * 1.06 + j(), h * 0.3, x - w * 0.95 + j(), -h * 0.3, x - w, -h * 0.72);
-      g.closePath();
-    };
+    const n = 7, W = s * 0.66, gap = s * 0.022, fw = s * 0.03;
+    // Outline of the uncut breast, u = 0..1 along it
+    const top = (u) => -s * 0.27 * Math.pow(Math.sin(Math.PI * clamp(0.07 + u * 0.86)), 0.62) * (1 - 0.16 * u);
+    const bot = (u) => s * 0.25 * Math.pow(Math.sin(Math.PI * clamp(0.09 + u * 0.8)), 0.7) * (0.86 + 0.2 * u);
     for (let i = n - 1; i >= 0; i--) {
-      const t = i / (n - 1), x = (t - 0.5) * step * (n - 1), h = s * (0.13 + 0.15 * Math.sin((0.2 + t * 0.62) * Math.PI)) * (0.96 + rnd() * 0.08);
-      const w = step * 0.94, fw = step * 0.5;
+      const u0 = i / n, u1 = (i + 1) / n, lean = s * 0.03, sq = (rnd() - 0.5) * s * 0.012;
+      const at = (u) => (u - 0.5) * W;
+      // Strip of the breast between two cuts, dx/k shift and shrink it for the cut face
+      const strip = (dx, k) => {
+        g.beginPath();
+        for (let j = 0; j <= 8; j++) { const u = lerp(u0, u1, j / 8); g.lineTo(at(u) + dx + lean, top(u) * k); }
+        g.quadraticCurveTo(at(u1) + dx + s * 0.007, 0, at(u1) + dx - lean, bot(u1) * k);
+        for (let j = 8; j >= 0; j--) { const u = lerp(u0, u1, j / 8); g.lineTo(at(u) + dx - lean, bot(u) * k); }
+        g.quadraticCurveTo(at(u0) + dx + s * 0.007, 0, at(u0) + dx + lean, top(u0) * k);
+        g.closePath();
+      };
       g.save();
-      g.translate(x, (rnd() - 0.5) * s * 0.022);
-      g.rotate((rnd() - 0.5) * 0.09 + (t - 0.5) * 0.12);
-      // Cut face: white meat with fibres, seen beside the skin of the next slice
+      g.translate((i - (n - 1) / 2) * gap, sq);
+      g.rotate((u0 - 0.43) * 0.16);
+      g.lineJoin = 'round';
+      // Cut face: moist white meat
+      const x1 = at(u1);
       lift(g, s * 0.022, 0.5, () => {
-        slab(fw * 0.42, w * 0.56, h * 0.98, 20 + i);
-        g.fillStyle = lin(g, -w * 0.4, 0, w * 1.1, 0, [0, '#cbb79c'], [0.45, '#f0e4d0'], [1, '#fbf4e6']);
+        strip(fw, 0.965);
+        g.fillStyle = lin(g, x1 - s * 0.01, 0, x1 + fw + s * 0.01, 0, [0, '#cdb48e'], [0.4, '#f1e4cc'], [1, '#fcf6ea']);
         g.fill();
       });
       g.save();
       g.clip();
-      for (let k = 0; k < 44; k++) {
-        const y = (rnd() - 0.5) * 2 * h, x0 = w * (0.38 + rnd() * 0.25);
-        g.strokeStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.75)' : 'rgba(168,128,92,0.32)';
-        g.lineWidth = s * 0.0035;
+      for (let k = 0; k < 60; k++) {
+        const y = lerp(top(u1), bot(u1), rnd()), x = x1 - lean * (y / (s * 0.25)) + rnd() * fw;
+        g.strokeStyle = k % 2 ? 'rgba(255,255,255,0.7)' : 'rgba(176,136,96,0.3)';
+        g.lineWidth = s * 0.003;
         g.beginPath();
-        g.moveTo(x0, y);
-        g.quadraticCurveTo(x0 + w * 0.15, y + s * 0.006, x0 + w * (0.2 + rnd() * 0.3), y + (rnd() - 0.5) * s * 0.02);
+        g.moveTo(x, y);
+        g.lineTo(x + fw * (0.3 + rnd() * 0.4), y + (rnd() - 0.5) * s * 0.012);
         g.stroke();
       }
       g.restore();
-      // Skin on top: ivory, tight and shiny
-      const skin = () => slab(-w * 0.06, w * 0.47, h, 40 + i);
-      lift(g, s * 0.01, 0.3, () => {
-        skin();
-        g.fillStyle = lin(g, -w * 0.5, -h, w * 0.5, h, [0, '#fbf0cf'], [0.45, '#f1ddad'], [1, '#d6b478']);
+      // Skin, with the light running over the whole breast
+      lift(g, s * 0.008, 0.3, () => {
+        strip(0, 1);
+        g.fillStyle = lin(g, 0, -s * 0.27, 0, s * 0.27, [0, '#ecd29a'], [0.2, '#fbf0d0'], [0.55, '#f2dfb0'], [0.85, '#dfc084'], [1, '#bb9150']);
         g.fill();
       });
       g.save();
-      skin();
+      strip(0, 1);
       g.clip();
-      for (let k = 0; k < 34; k++) fillEl(g, (rnd() - 0.6) * w, (rnd() - 0.5) * 2 * h, s * 0.0035, s * 0.0028, 0, rnd() > 0.5 ? 'rgba(150,104,48,0.35)' : 'rgba(255,248,220,0.6)');
-      gloss(g, -w * 0.2, -h * (0.35 + rnd() * 0.2), w * 0.16, h * 0.42, 0.08, 0.85);
-      gloss(g, -w * 0.1, h * (0.35 + rnd() * 0.2), w * 0.1, h * 0.18, 0.08, 0.5);
+      texture(g, -s * 0.4, -s * 0.3, s * 0.8, s * 0.6, noiseTex(256, 91, 24, 18, 1.8), 0.4, 'soft-light');
+      const xm = at((u0 + u1) / 2);
+      for (let k = 0; k < 40; k++) {
+        const px = xm + (rnd() - 0.5) * s * 0.14, py = (rnd() - 0.5) * s * 0.54;
+        fillEl(g, px + s * 0.0015, py + s * 0.002, s * 0.0036, s * 0.003, 0, 'rgba(150,104,48,0.3)');
+        fillEl(g, px, py, s * 0.0028, s * 0.0022, 0, 'rgba(255,250,228,0.6)');
+      }
+      gloss(g, xm + lean * 0.4, -s * (0.11 + rnd() * 0.03), s * 0.035, s * 0.075, 0.1, 0.85);
+      gloss(g, xm - lean * 0.3, s * (0.06 + rnd() * 0.05), s * 0.016, s * 0.035, 0.1, 0.45);
       g.restore();
-      skin();
-      g.strokeStyle = 'rgba(150,100,44,0.4)';
-      g.lineWidth = s * 0.004;
+      strip(0, 1);
+      g.strokeStyle = 'rgba(158,110,52,0.35)';
+      g.lineWidth = s * 0.0035;
       g.stroke();
       g.restore();
     }
@@ -493,14 +508,16 @@ register('burger_telur', (ctx, s, o) => {
         const z = rng(seed + 1);
         const j = () => (z() - 0.5) * s * 0.06;
         g.beginPath();
-        g.moveTo(-H, -H * 0.92);
-        g.quadraticCurveTo(-H * 0.98, -H * 1.04, -H * 0.84, -H * 1.03);
-        g.quadraticCurveTo(0, -H * 1.09, H * 0.84, -H * 1.03);
-        g.quadraticCurveTo(H * 0.99, -H * 1.04, H, -H * 0.9);
-        g.quadraticCurveTo(H * 0.86 + j(), reach * 0.35 - H * 0.4, H * 0.62 + j(), reach * 0.8);
-        g.quadraticCurveTo(H * 0.4 + j(), reach * 1.25, j(), reach + j());
-        g.quadraticCurveTo(-H * 0.42 + j(), reach * 1.1 + j(), -H * 0.64 + j(), reach * 0.7);
-        g.quadraticCurveTo(-H * 0.9 + j(), reach * 0.3 - H * 0.4, -H, -H * 0.92);
+        g.moveTo(-H + j() * 0.3, reach);
+        g.quadraticCurveTo(-H * 1.08, -H * 0.3, -H * 0.99, -H * 0.66);
+        g.quadraticCurveTo(-H * 0.93, -H * 0.99, -H * 0.62, -H * 0.99);
+        g.quadraticCurveTo(-H * 0.1, -H * 1.12 + j() * 0.4, H * 0.58, -H * 1.0);
+        g.quadraticCurveTo(H * 0.95, -H * 0.97, H * 0.98, -H * 0.62);
+        g.quadraticCurveTo(H * 1.09, -H * 0.1, H + j() * 0.3, reach);
+        for (let i = 1; i <= 16; i++) {
+          const u = lerp(H, -H, i / 16);
+          g.quadraticCurveTo(u + H / 16, reach + j() * 1.1 + H * 0.08 * Math.sin(u * 9 / H), u, reach + j() * 0.5);
+        }
         g.closePath();
       };
       g.save();
@@ -542,13 +559,8 @@ register('burger_telur', (ctx, s, o) => {
       g.stroke();
       g.restore();
     };
-    roundRect(g, -H * 0.9, -H * 0.9, H * 1.8, H * 1.8, H * 0.2);
-    g.fillStyle = col(tone(egg, -0.2));
-    g.fill();
-    flap(Math.PI, -H * 0.1, 2);
-    flap(-Math.PI / 2, H * 0.05, 3);
-    flap(Math.PI / 2, -H * 0.05, 4);
-    flap(0, H * 0.2, 1);
+        flap(Math.PI / 2, H * 0.1, 4);
+    flap(-Math.PI / 2, H * 0.24, 1);
     volume(g, s * 0.42, d, 0.16, 0.26);
     glints(g, rnd, 7, s * 0.3, s * 0.3, s * 0.035, 0.5 * wet(d));
     scorch(g, rng(9), s * 0.4, s * 0.4, d);
@@ -557,14 +569,14 @@ register('burger_telur', (ctx, s, o) => {
 
 register('char_kuey_teow', (ctx, s, o) => {
   const { rnd, d } = o;
-  const rice = cooked([250, 244, 228], [156, 82, 34], [34, 22, 16], d);
+  const rice = cooked([250, 244, 228], [150, 76, 24], [32, 20, 14], d);
   const k = wet(d), charred = clamp((d - 0.5) * 0.7);
   layer(ctx, s, (g) => {
     const R = s * 0.38;
     blobPath(g, 0, 0, R * 0.94, R * 0.86, rnd, 0.12, 13);
     g.fillStyle = col(tone(rice, -0.5));
     g.fill();
-    const w = s * 0.07;
+    const w = s * 0.076;
     const chive = (x, y, rot) => {
       const len = s * (0.08 + rnd() * 0.05);
       strand(g, x, y, x + Math.cos(rot) * len, y + Math.sin(rot) * len, (rnd() - 0.5) * 0.5, s * 0.015, vary(cooked([92, 168, 66], [50, 112, 40], [26, 28, 18], d), rnd, 0.12), 0.35 * k);
@@ -589,12 +601,12 @@ register('char_kuey_teow', (ctx, s, o) => {
       gloss(g, x - r * 0.3, y - r * 0.28, r * 0.36, r * 0.18, -0.6, 0.85 * k);
     };
     for (let pass = 0; pass < 3; pass++) {
-      scatter(pass ? 21 : 34, rnd, R * 0.6, R * 0.54, (x, y, rot, _i, e) => {
-        const c = vary(tone(rice, -0.24 + pass * 0.14 - e * 0.06), rnd, 0.07);
-        ribbon(g, x, y, rot, R * (0.95 + rnd() * 0.55), w * (0.8 + rnd() * 0.35), c, rnd, k * (0.3 + pass * 0.35), charred * rnd());
+      scatter(pass ? 22 : 36, rnd, R * 0.74, R * 0.66, (x, y, rot, _i, e) => {
+        const c = vary(mix(rice, tone([84, 44, 18], -0.3 * clamp(d - 1)), 0.34 - pass * 0.16 + e * 0.04), rnd, 0.07);
+        ribbon(g, x, y, e > 0.5 ? Math.atan2(y, x) + Math.PI / 2 + (rot - Math.PI) * 0.13 : rot, R * (0.95 + rnd() * 0.55), w * (0.8 + rnd() * 0.35), c, rnd, k * (0.3 + pass * 0.35), charred * rnd(), e > 0.5);
       }, 0.75);
       if (pass === 1) {
-        scatter(12, rnd, R * 0.85, R * 0.78, (x, y, rot) => sprout(g, x, y, rot, s, d, rnd));
+        scatter(12, rnd, R * 0.68, R * 0.62, (x, y, rot) => sprout(g, x, y, rot, s, d, rnd));
         scatter(9, rnd, R * 0.85, R * 0.78, chive);
         scatter(6, rnd, R * 0.8, R * 0.7, curd);
       }
@@ -613,8 +625,8 @@ register('char_kuey_teow', (ctx, s, o) => {
 
 register('cucur_udang', (ctx, s, o) => {
   const { rnd, d } = o;
-  const crust = cooked([244, 226, 176], [208, 126, 42], [44, 25, 14], d);
-  const dark = cooked([226, 204, 150], [140, 68, 18], [22, 13, 8], d);
+  const crust = cooked([244, 226, 176], [226, 150, 58], [44, 25, 14], d);
+  const dark = cooked([226, 204, 150], [164, 86, 24], [22, 13, 8], d);
   const k = wet(d);
   layer(ctx, s, (g) => {
     const R = s * 0.35;
@@ -670,13 +682,13 @@ register('gunung_ais', (ctx, s, o) => {
   const { rnd } = o;
   layer(ctx, s, (g) => {
     const R = s * 0.4, px = -R * 0.16, py = -R * 0.2; // peak
-    blobPath(g, 0, 0, R, R * 0.96, rnd, 0.08, 20);
+    blobPath(g, -R * 0.03, -R * 0.03, R * 0.9, R * 0.86, rnd, 0.05, 20);
     g.fillStyle = '#cfdce8';
     g.fill();
     // Clumps from the rim up to the peak, each lit on its top-left
     const lit = (x, y) => clamp(0.62 - ((x - px) * 0.55 + (y - py) * 0.75) / (R * 1.9) + (rnd() - 0.5) * 0.3);
-    scatter(900, rnd, R * 0.99, R * 0.95, (x0, y0, rot, _i, e) => {
-      const t = 1 - e, x = x0 + px * t, y = y0 + py * t;
+    scatter(1000, rnd, R * 0.97, R * 0.94, (x0, y0, rot, _i, e) => {
+      const t = 1 - e * e, x = x0 + px * t, y = y0 + py * t;
       const r = s * (0.01 + rnd() * rnd() * 0.034), l = lit(x, y);
       const c = mix([178, 200, 222], [255, 255, 255], clamp(l * 1.25));
       blobPath(g, x + r * 0.25, y + r * 0.35, r * 1.05, r * 0.9, rnd, 0.35, 7, rot);
@@ -688,7 +700,7 @@ register('gunung_ais', (ctx, s, o) => {
     }, 0.62);
     // Shaved flakes: thin slivers, some clear, some bright
     scatter(2000, rnd, R * 1.02, R * 0.98, (x0, y0, rot, _i, e) => {
-      const x = x0 + px * (1 - e), y = y0 + py * (1 - e), len = s * (0.003 + rnd() * 0.009), v = rnd();
+      const x = x0 + px * (1 - e * e), y = y0 + py * (1 - e * e), len = s * (0.003 + rnd() * 0.009), v = rnd();
       g.save();
       g.translate(x, y);
       g.rotate(rot);
@@ -901,7 +913,7 @@ register('ikan_bakar', (ctx, s, o) => {
 
 register('jagung_bakar', (ctx, s, o) => {
   const { rnd, d } = o;
-  const yellow = cooked([248, 228, 138], [246, 178, 34], [74, 44, 18], d);
+  const yellow = cooked([248, 228, 138], [246, 178, 34], [40, 24, 13], d);
   const k = wet(d);
   layer(ctx, s, (g) => {
     g.rotate(-0.32);
@@ -920,7 +932,7 @@ register('jagung_bakar', (ctx, s, o) => {
     g.fillStyle = col(tone(yellow, -0.5));
     g.fill();
     // Char spots: position along the cob and around it
-    const spots = Array.from({ length: 19 }, () => [rnd(), (rnd() - 0.5) * 2.6, 0.03 + rnd() * 0.05, 0.45 + rnd() * 0.5]);
+    const spots = Array.from({ length: 19 }, () => [rnd(), (rnd() - 0.5) * 2.6, 0.022 + rnd() * 0.04, 0.4 + rnd() * 0.45]);
     const heat = clamp((d - 0.15) * 1.15) + clamp(d - 1) * 1.1;
     const rows = 9, cols = 25;
     for (let j = 0; j < rows; j++) {
@@ -1002,7 +1014,7 @@ register('kangkung_belacan', (ctx, s, o) => {
 
 register('keropok_goreng', (ctx, s, o) => {
   const { rnd, d } = o;
-  const skin = cooked([196, 182, 162], [186, 108, 42], [40, 24, 15], d);
+  const skin = cooked([196, 182, 162], [200, 128, 56], [40, 24, 15], d);
   const inside = cooked([206, 196, 182], [214, 194, 164], [66, 48, 36], d);
   const k = wet(d);
   // One slanted chunk lying along x, cut face on the right.
@@ -1119,7 +1131,7 @@ register('mi_celur', (ctx, s, o) => {
     g.fillStyle = col(cooked([140, 104, 40], [134, 88, 18], [18, 12, 8], d));
     g.fill();
     nest(g, s, o, R, s * lerp(0.024, 0.03, clamp(d)), c, [80, 54, 30], 0.7 * k * lerp(0.4, 1, clamp(d)));
-    scatter(17, rnd, R * 0.7, R * 0.66, (x, y, rot) => sprout(g, x, y, rot, s * 1.1, d, rnd));
+    scatter(17, rnd, R * 0.56, R * 0.52, (x, y, rot) => sprout(g, x, y, rot, s * 1.1, d, rnd));
     // Some noodles back over the sprouts
     for (let i = 0; i < 8; i++) coil(g, (rnd() - 0.5) * R * 0.7, (rnd() - 0.5) * R * 0.7, R * (0.25 + rnd() * 0.25), 0.7, rnd() * 6, rnd() * 6, 1.4 + rnd() * 1.6, s * 0.029, vary(c, rnd, 0.04), 0.7 * k);
     volume(g, R, d, 0.1, 0.26);
@@ -1134,7 +1146,18 @@ register('ayam_kukus', (ctx, s, o) => {
   const skinFill = (g, x, y, r) => rad(g, x - r * 0.4, y - r * 0.5, r * 0.05, x, y, r * 1.15, [0, '#fdf5dc'], [0.5, '#f4e3b8'], [0.85, '#e4c98f'], [1, '#c4a062']);
   // Pores and stretched skin sheen inside the current clip
   const detail = (g, x, y, rx, ry) => {
-    texture(g, x - rx, y - ry, rx * 2, ry * 2, noiseTex(256, 91, 30, 24, 1.6), 0.3, 'soft-light');
+    texture(g, x - rx, y - ry, rx * 2, ry * 2, noiseTex(256, 91, 30, 24, 2), 0.55, 'soft-light');
+    texture(g, x - rx, y - ry, rx * 2, ry * 2, noiseTex(256, 92, 6, 5, 1.6), 0.3, 'soft-light');
+    scatter(6, rnd, rx * 0.8, ry * 0.7, (a, b, rot) => {
+      g.save();
+      g.translate(x + a, y + b);
+      g.rotate(rot);
+      g.scale(1, 0.5);
+      g.fillStyle = rad(g, 0, 0, 0, 0, 0, s * 0.075, [0, 'rgba(232,176,72,0.38)'], [1, 'rgba(232,176,72,0)']);
+      ellipse(g, 0, 0, s * 0.075, s * 0.075);
+      g.fill();
+      g.restore();
+    });
     scatter(90, rnd, rx, ry, (a, b) => {
       fillEl(g, x + a + s * 0.002, y + b + s * 0.002, s * 0.0036, s * 0.003, 0, 'rgba(160,112,50,0.3)');
       fillEl(g, x + a, y + b, s * 0.003, s * 0.0025, 0, 'rgba(255,250,228,0.55)');
@@ -1144,12 +1167,14 @@ register('ayam_kukus', (ctx, s, o) => {
     // Thigh running into a drumstick with the bone showing
     const path = () => {
       g.beginPath();
-      g.moveTo(-s * 0.21, -s * 0.03);
-      g.bezierCurveTo(-s * 0.21, -s * 0.17, -s * 0.02, -s * 0.17, s * 0.06, -s * 0.1);
+      g.moveTo(-s * 0.215, -s * 0.05);
+      g.bezierCurveTo(-s * 0.2, -s * 0.13, -s * 0.13, -s * 0.15, -s * 0.05, -s * 0.135);
+      g.bezierCurveTo(s * 0.0, -s * 0.13, s * 0.03, -s * 0.115, s * 0.06, -s * 0.09);
       g.bezierCurveTo(s * 0.12, -s * 0.05, s * 0.18, -s * 0.05, s * 0.235, -s * 0.032);
       g.quadraticCurveTo(s * 0.26, 0, s * 0.23, s * 0.03);
       g.bezierCurveTo(s * 0.14, s * 0.05, s * 0.1, s * 0.085, s * 0.03, s * 0.115);
-      g.bezierCurveTo(-s * 0.08, s * 0.16, -s * 0.21, s * 0.1, -s * 0.21, -s * 0.03);
+      g.bezierCurveTo(-s * 0.06, s * 0.15, -s * 0.15, s * 0.135, -s * 0.19, s * 0.09);
+      g.quadraticCurveTo(-s * 0.225, s * 0.02, -s * 0.215, -s * 0.05);
       g.closePath();
     };
     lift(g, s * 0.03, 0.45, () => {
@@ -1170,6 +1195,16 @@ register('ayam_kukus', (ctx, s, o) => {
     path();
     g.clip();
     detail(g, 0, 0, s * 0.24, s * 0.15);
+    // Cut end where the thigh left the body: white meat, bone in the middle
+    blobPath(g, -s * 0.205, s * 0.015, s * 0.034, s * 0.092, rng(4), 0.12, 11, 0.12);
+    g.fillStyle = 'rgba(150,104,56,0.5)';
+    g.fill();
+    blobPath(g, -s * 0.21, s * 0.015, s * 0.031, s * 0.086, rng(4), 0.12, 11, 0.12);
+    g.fillStyle = lin(g, -s * 0.23, 0, -s * 0.175, 0, [0, '#e2cba8'], [1, '#fbf2e2']);
+    g.fill();
+    for (let i = 0; i < 14; i++) strand(g, -s * 0.22, s * (-0.055 + i * 0.011), -s * (0.185 + rnd() * 0.01), s * (-0.055 + i * 0.011), 0.1, s * 0.003, [226, 200, 166], 0.3);
+    fillEl(g, -s * 0.2, s * 0.012, s * 0.011, s * 0.017, 0.1, '#d9a58c');
+    fillEl(g, -s * 0.201, s * 0.01, s * 0.007, s * 0.012, 0.1, '#f3e6d0');
     // Crease between thigh and drumstick, pink at the joint
     shade(g, s * 0.05, 0, s * 0.026, s * 0.12, 0.13, 0.1);
     g.strokeStyle = 'rgba(150,96,44,0.16)';
@@ -1178,11 +1213,11 @@ register('ayam_kukus', (ctx, s, o) => {
     g.moveTo(s * 0.055, -s * 0.12);
     g.quadraticCurveTo(s * 0.015, -s * 0.01, s * 0.07, s * 0.1);
     g.stroke();
-    // Loose skin gathers in small folds near the bone
-    for (let i = 0; i < 6; i++) {
-      const fx = s * (0.15 + i * 0.014);
-      g.strokeStyle = i % 2 ? 'rgba(255,250,226,0.5)' : 'rgba(150,104,48,0.32)';
-      g.lineWidth = s * 0.005;
+    // Loose skin gathers in faint folds near the bone
+    for (let i = 0; i < 4; i++) {
+      const fx = s * (0.18 + i * 0.013 + rnd() * 0.006);
+      g.strokeStyle = i % 2 ? 'rgba(255,250,226,0.4)' : 'rgba(150,104,48,0.2)';
+      g.lineWidth = s * 0.004;
       g.beginPath();
       g.moveTo(fx, -s * 0.05);
       g.quadraticCurveTo(fx + s * 0.014, 0, fx - s * 0.004, s * 0.05);
@@ -1194,37 +1229,51 @@ register('ayam_kukus', (ctx, s, o) => {
     g.restore();
   };
   const breast = (g) => {
-    const path = () => blobPath(g, 0, 0, s * 0.2, s * 0.135, rng(63), 0.09, 13);
+    const path = () => {
+      g.beginPath();
+      g.moveTo(-s * 0.22, s * 0.02);
+      g.bezierCurveTo(-s * 0.2, -s * 0.1, -s * 0.06, -s * 0.155, s * 0.06, -s * 0.13);
+      g.bezierCurveTo(s * 0.17, -s * 0.105, s * 0.21, -s * 0.03, s * 0.195, s * 0.04);
+      g.bezierCurveTo(s * 0.17, s * 0.125, s * 0.04, s * 0.14, -s * 0.05, s * 0.115);
+      g.bezierCurveTo(-s * 0.13, s * 0.095, -s * 0.2, s * 0.08, -s * 0.22, s * 0.02);
+      g.closePath();
+    };
     lift(g, s * 0.03, 0.45, () => {
       path();
-      g.fillStyle = skinFill(g, 0, 0, s * 0.19);
+      g.fillStyle = skinFill(g, 0, 0, s * 0.22);
       g.fill();
     });
     g.save();
     path();
     g.clip();
-    detail(g, 0, 0, s * 0.2, s * 0.14);
-    // Cut side: white meat with fine grain
-    blobPath(g, s * 0.175, s * 0.03, s * 0.055, s * 0.13, rng(3), 0.08, 12, 0.2);
-    g.fillStyle = lin(g, s * 0.12, 0, s * 0.2, 0, [0, '#d9c19a'], [0.25, '#f7ecd8'], [1, '#efe0c6']);
-    g.fill();
-    for (let i = 0; i < 24; i++) {
-      const fy = s * (-0.09 + rnd() * 0.23);
-      g.strokeStyle = i % 2 ? 'rgba(255,255,255,0.7)' : 'rgba(180,140,100,0.3)';
-      g.lineWidth = s * 0.0025;
-      g.beginPath();
-      g.moveTo(s * (0.135 + rnd() * 0.02), fy);
-      g.lineTo(s * (0.17 + rnd() * 0.03), fy + s * 0.006);
-      g.stroke();
-    }
-    gloss(g, -s * 0.075, -s * 0.055, s * 0.08, s * 0.024, -0.35, 0.95);
-    gloss(g, s * 0.03, s * 0.035, s * 0.04, s * 0.013, -0.3, 0.55);
+    detail(g, 0, 0, s * 0.22, s * 0.15);
+    // Breastbone ridge
+    shade(g, -s * 0.02, -s * 0.03, s * 0.17, s * 0.022, 0.1, -0.12);
+    gloss(g, -s * 0.06, -s * 0.075, s * 0.09, s * 0.02, -0.25, 0.9);
     g.restore();
+    // Folded wing: two joints and a tip, each a tapered roll of skin
+    const joint = (x0, y0, x1, y1, w0, w1) => {
+      const a = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(a), ny = Math.cos(a);
+      lift(g, s * 0.018, 0.4, () => {
+        g.beginPath();
+        g.arc(x0, y0, w0, a + Math.PI / 2, a - Math.PI / 2);
+        g.quadraticCurveTo((x0 + x1) / 2 - nx * w1 * 0.9, (y0 + y1) / 2 - ny * w1 * 0.9, x1 - nx * w1, y1 - ny * w1);
+        g.arc(x1, y1, w1, a - Math.PI / 2, a + Math.PI / 2);
+        g.closePath();
+        g.fillStyle = lin(g, x0 - w0, y0 - w0, x0 + w0, y0 + w0, [0, '#fdf4d8'], [0.5, '#f1dcaa'], [1, '#c9a462']);
+        g.fill();
+      });
+      for (let i = 0; i < 16; i++) { const q = rnd(); fillEl(g, lerp(x0, x1, q) + (rnd() - 0.5) * w1, lerp(y0, y1, q) + (rnd() - 0.5) * w1, s * 0.0032, s * 0.0026, 0, 'rgba(150,104,48,0.35)'); }
+      gloss(g, lerp(x0, x1, 0.4) - w0 * 0.35, lerp(y0, y1, 0.4) - w0 * 0.4, w0 * 0.9, w0 * 0.24, a, 0.75);
+    };
+    joint(s * 0.17, s * 0.09, s * 0.215, s * 0.13, s * 0.02, s * 0.012);
+    joint(s * 0.02, s * 0.105, s * 0.165, s * 0.09, s * 0.034, s * 0.026);
+    joint(s * 0.13, -s * 0.0, s * 0.03, s * 0.1, s * 0.046, s * 0.032);
   };
   layer(ctx, s, (g) => {
     const J = lerp(0.7, 1, amount);
     blobPath(g, s * 0.01, s * 0.02, s * 0.36 * J, s * 0.29 * J, rnd, 0.06, 15);
-    g.fillStyle = 'rgba(240,206,120,0.3)';
+    g.fillStyle = 'rgba(246,220,150,0.16)';
     g.fill();
     bevel(g, s * 0.006, s * 0.35, 0.6, 0.25);
     const n = amount < 0.34 ? 1 : amount < 0.75 ? 2 : 3;
@@ -1238,9 +1287,9 @@ register('ayam_kukus', (ctx, s, o) => {
     };
     if (n === 1) put(-0.03, 0, -0.35, 1.05, leg);
     else {
-      if (n === 3) put(0.13, -0.15, 0.35, 1, breast);
-      put(-0.13, -0.09, -0.75, 1, breast);
-      put(0.04, 0.1, -0.12, 1.05, leg);
+      if (n === 3) put(0.12, -0.15, 0.3, 0.95, leg);
+      put(0.08, 0.14, -0.1, 0.98, leg);
+      put(-0.1, -0.03, -0.3, 1.02, breast);
     }
     glints(g, rnd, 5, s * 0.3, s * 0.26, s * 0.016, 0.6);
   }, SOFT);
@@ -1336,7 +1385,7 @@ register('kuah_kari', (ctx, s, o) => {
         const a = rnd() * TAU, r = R * (0.2 + rnd() * 0.65);
         g.lineCap = 'round';
         g.lineWidth = s * (0.012 + rnd() * 0.026);
-        g.strokeStyle = i % 3 ? 'rgba(240,178,104,0.2)' : 'rgba(110,40,6,0.22)';
+        g.strokeStyle = i % 3 ? 'rgba(240,178,104,0.13)' : 'rgba(110,40,6,0.12)';
         g.beginPath();
         g.ellipse((rnd() - 0.5) * R * 0.3, (rnd() - 0.5) * R * 0.3, r, r * 0.85, rnd(), a, a + 1 + rnd() * 1.8);
         g.stroke();
@@ -1395,16 +1444,18 @@ register('kuah_laksa', (ctx, s, o) => {
         const v = rnd();
         fillEl(g, x, y, s * (0.002 + v * 0.005), s * 0.0024, rot, v > 0.7 ? 'rgba(180,36,16,0.6)' : v > 0.35 ? 'rgba(236,190,146,0.55)' : 'rgba(70,26,10,0.5)');
       });
-      // Flaked mackerel: ragged shreds in loose clusters, stained by the broth
-      scatter(24, rnd, R * 0.82, R * 0.78, (x, y, rot) => {
-        const c = vary([188, 138, 102], rnd, 0.14);
+      // Flaked mackerel: short parallel fibres in loose tufts, stained by the broth
+      scatter(30, rnd, R * 0.84, R * 0.8, (x, y, rot) => {
+        const c = vary([190, 122, 80], rnd, 0.12), cx = Math.cos(rot), sy = Math.sin(rot);
+        shade(g, x + s * 0.004, y + s * 0.007, s * 0.04, s * 0.022, 0.32, rot);
         for (let i = 0; i < 9; i++) {
-          const r = s * (0.006 + rnd() * 0.013), px = x + (rnd() - 0.5) * s * 0.06, py = y + (rnd() - 0.5) * s * 0.045, a = rot + (rnd() - 0.5) * 1.6;
-          blobPath(g, px + r * 0.2, py + r * 0.35, r * 1.35, r * 0.62, rnd, 0.4, 7, 0);
-          g.fillStyle = 'rgba(60,20,6,0.4)';
-          g.fill();
-          crumb(g, px, py, r, a, vary(c, rnd, 0.14), rnd);
+          const v = (i / 8 - 0.5) * s * 0.028 + (rnd() - 0.5) * s * 0.01, u = (rnd() - 0.5) * s * 0.028, len = s * (0.007 + rnd() * 0.014);
+          const px = x + cx * u - sy * v, py = y + sy * u + cx * v, q = rot + (rnd() - 0.5) * 1.1;
+          strand(g, px - Math.cos(q) * len, py - Math.sin(q) * len, px + Math.cos(q) * len, py + Math.sin(q) * len, (rnd() - 0.5) * 0.5, s * (0.006 + rnd() * 0.006), vary(c, rnd, 0.18), 0.06);
         }
+        blobPath(g, x, y + s * 0.006, s * 0.036, s * 0.02, rnd, 0.35, 9, rot);
+        g.fillStyle = 'rgba(166,86,48,0.42)';
+        g.fill();
       }, 0.6);
       scatter(12, rnd, R * 0.8, R * 0.8, (x, y, rot) => { blobPath(g, x, y, s * 0.045, s * 0.016, rnd, 0.3, 9, rot); g.fillStyle = 'rgba(158,82,44,0.5)'; g.fill(); });
       // Chilli skin and shallot shreds
@@ -1424,7 +1475,7 @@ register('nasi_minyak', (ctx, s, o) => {
     blobPath(g, 0, 0, R * 0.95, R * 0.89, rnd, 0.09, 14);
     g.fillStyle = '#d2a650';
     g.fill();
-    const base = [248, 220, 142];
+    const base = [253, 218, 136];
     scatter(Math.round(1500 * (0.35 + 0.65 * k * k)), rnd, R, R * 0.94, (x, y, rot, _i, e) => {
       const len = s * 0.021 * (0.8 + rnd() * 0.5), w = len * 0.36, c = vary(tone(base, -e * 0.1), rnd, 0.1);
       fillEl(g, x + s * 0.003, y + s * 0.004, len, w * 1.05, rot, 'rgba(120,74,10,0.26)');
@@ -1455,10 +1506,16 @@ register('rendang', (ctx, s, o) => {
     g.fill();
     bevel(g, s * 0.008, R, 0.45, 0.2);
     for (let i = 0; i < 12; i++) { const a = rnd() * TAU; gloss(g, Math.cos(a) * R * 0.96, Math.sin(a) * R * 0.88, s * 0.022, s * 0.007, a + Math.PI / 2, 0.75); }
-    blobPath(g, 0, 0, R * 0.93, R * 0.85, rng(19), 0.1, 19);
-    g.fillStyle = '#4a2411';
+    blobPath(g, 0, 0, R * 0.96, R * 0.88, rng(18), 0.09, 17);
+    g.fillStyle = '#5c3018';
     g.fill();
-    paste(g, Math.round(560 * k * k), R * 0.93, R * 0.86);
+    // Paste is heaped: dark hollows and lit ridges under the grain
+    scatter(Math.round(70 * k * k), rnd, R * 0.88, R * 0.8, (x, y, rot, i) => {
+      blobPath(g, x, y, s * (0.03 + rnd() * 0.03), s * (0.016 + rnd() * 0.018), rnd, 0.35, 8, rot);
+      g.fillStyle = i % 2 ? 'rgba(142,84,42,0.55)' : 'rgba(44,20,9,0.5)';
+      g.fill();
+    });
+    paste(g, Math.round(1900 * k * k), R * 0.94, R * 0.87, 0, 0, 0.003, 0.009);
     // Beef chunks
     const spots = [[-0.42, -0.4], [0.32, -0.5], [0.6, 0.02], [-0.62, 0.14], [0.34, 0.5], [-0.2, 0.54], [0.02, -0.02]];
     const n = amount < 0.34 ? 2 : amount < 0.75 ? 5 : 7;
@@ -1467,10 +1524,10 @@ register('rendang', (ctx, s, o) => {
       const x = n === 2 ? (i ? 0.3 : -0.42) * R : px * R, y = n === 2 ? (i ? -0.12 : 0.15) * R : py * R;
       g.save();
       g.translate(x, y);
-      const path = (q) => blobPath(g, 0, 0, r * 1.12 * q, r * 0.86 * q, rng(seed), 0.17, 8, rot);
+      const path = (q) => blobPath(g, 0, 0, r * 1.16 * q, r * 0.9 * q, rng(seed), 0.27, 7, rot);
       lift(g, s * 0.028, 0.65, () => {
         path(1);
-        g.fillStyle = rad(g, -r * 0.45, -r * 0.5, 0, 0, 0, r * 1.25, [0, '#a8683c'], [0.45, '#7a4222'], [1, '#33170b']);
+        g.fillStyle = lin(g, -r * 0.8, -r * 0.9, r * 0.7, r * 0.9, [0, '#a4633a'], [0.4, '#7d4623'], [0.75, '#4c2611'], [1, '#2b1208']);
         g.fill();
       });
       g.save();
@@ -1481,7 +1538,7 @@ register('rendang', (ctx, s, o) => {
       g.rotate(fr);
       for (let j = 0; j < 34; j++) {
         const fy = (rnd() - 0.5) * 2 * r, fx = (rnd() - 0.5) * r, len = r * (0.4 + rnd() * 0.7);
-        g.strokeStyle = rnd() > 0.5 ? 'rgba(30,12,5,0.28)' : 'rgba(190,124,78,0.22)';
+        g.strokeStyle = rnd() > 0.5 ? 'rgba(30,12,5,0.22)' : 'rgba(190,124,78,0.16)';
         g.lineWidth = s * (0.002 + rnd() * 0.004);
         g.beginPath();
         g.moveTo(fx - len, fy);
@@ -1491,9 +1548,8 @@ register('rendang', (ctx, s, o) => {
       g.rotate(-fr);
       g.restore();
       // Paste clinging to the lower side
-      paste(g, 85, r * 0.98, r * 0.78, r * 0.1, r * 0.14, 0.003, 0.009);
-      gloss(g, -r * 0.35, -r * 0.4, r * 0.4, r * 0.15, -0.5, 0.5);
-      gloss(g, r * 0.25, -r * 0.1, r * 0.16, r * 0.07, -0.5, 0.45);
+      paste(g, 130, r * 1.0, r * 0.8, r * 0.1, r * 0.16, 0.0025, 0.008);
+      for (let j = 0; j < 7; j++) gloss(g, (rnd() - 0.65) * r * 1.2, (rnd() - 0.65) * r, r * (0.08 + rnd() * 0.12), r * 0.05, -0.5 + rnd(), 0.55);
       g.restore();
     });
     // Shredded lime leaf and a cut chilli
