@@ -73,10 +73,14 @@ if (q.get('scene')) {
       tile(`${id}  (d 0 → 2)`, size * ds.length, size, (g) => ds.forEach((d, i) => paint(g, id, size * (i + 0.5), size / 2, size * 0.9, { d })));
     } else if (m.level) {
       const ls = [0, 0.33, 0.66, 1];
-      tile(`${id}  (level 0 → 1, last with foam)`, size * (ls.length + 1), size, (g) => {
+      tile(`${id}  (level 0 → 1, then foam, then ice)`, size * (ls.length + 2), size, (g) => {
         ls.forEach((level, i) => paint(g, id, size * (i + 0.5), size / 2, size * 0.9, { level }));
         paint(g, id, size * (ls.length + 0.5), size / 2, size * 0.9, { level: 1, foam: 1 });
+        paint(g, id, size * (ls.length + 1.5), size / 2, size * 0.9, { level: 0.9, ice: true, liquid: [186, 92, 34] });
       });
+    } else if (m.steps) {
+      // steps: list of options, one tile each (plate sets, fill amounts)
+      tile(`${id}  ${m.steps.map((o) => Object.values(o)[0]).join(' / ')}`, size * m.steps.length, size, (g) => m.steps.forEach((o, i) => paint(g, id, size * (i + 0.5), size / 2, size * 0.9, o)));
     } else {
       tile(id, size, size, (g) => paint(g, id, size / 2, size / 2, size * 0.9));
     }

@@ -1,0 +1,55 @@
+import { initStage } from './app/stage.js';
+import { loadSave, writeSave } from './app/save.js';
+import { go, initRouter, registerScreen } from './app/router.js';
+import { setTapSound } from './ui/widgets.js';
+import * as title from './ui/screens/title.js';
+import * as map from './ui/screens/map.js';
+import * as briefing from './ui/screens/briefing.js';
+import * as kitchen from './ui/screens/kitchen.js';
+import * as receipt from './ui/screens/receipt.js';
+import * as shop from './ui/screens/shop.js';
+import * as recipes from './ui/screens/recipes.js';
+import * as settings from './ui/screens/settings.js';
+
+async function loadAudio() {
+  try {
+    return (await import('./audio/audio.js')).createAudio();
+  } catch (e) {
+    console.warn('Playing without sound', e);
+    const off = () => {};
+    return { unlock: off, setVolumes: off, play: off, loop: off, music: off, stopAll: off };
+  }
+}
+
+// WebKit can run modules before the stylesheets apply, and the stage would then be measured wrongly.
+if (document.readyState !== 'complete') {
+  await new Promise((done) => window.addEventListener('load', done, { once: true }));
+}
+initStage();
+
+const app = {
+  go,
+  save: loadSave(),
+  commit(save) {
+    app.save = save;
+    writeSave(save);
+  },
+  audio: await loadAudio(),
+};
+
+app.audio.setVolumes(app.save.settings);
+setTapSound(() => app.audio.play('tap'));
+// Not once: iOS suspends audio again whenever the app goes to the background.
+for (const type of ['pointerdown', 'pointerup', 'keydown']) {
+  window.addEventListener(type, () => app.audio.unlock(), { capture: true });
+}
+
+initRouter(app);
+for (const [name, screen] of Object.entries({ title, map, briefing, kitchen, receipt, shop, recipes, settings })) {
+  registerScreen(name, screen);
+}
+go('title');
+
+if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Offline play unavailable', e));
+}

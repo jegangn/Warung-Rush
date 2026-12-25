@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "css/base.css"
+        ],
+        "createdAt": "2026-12-25T04:46:26.980Z",
+        "reason": "agent decided: the flagged rule draws a phone icon (rounded outline with a bezel) for the rotate-device prompt, not a card accent"
+      }
+    ]
+  }
+}

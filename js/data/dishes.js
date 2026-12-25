@@ -1,0 +1,706 @@
+// Every recipe. Plating is [x, y, size] from the vessel centre; key order = draw order.
+// In drinks, items plated exactly at [0, 0] are liquids or sugar that dissolve once the glass is filled.
+
+const pan = (appliance, ...items) => ({ type: 'add', target: 'pan', appliance, items });
+const put = (...items) => ({ type: 'add', target: 'vessel', items });
+const cook = (appliance, time, result, ...cues) =>
+  ({ type: 'cook', appliance, time, actions: cues.map(([kind, at]) => ({ kind, at })), result });
+const fill = (liquid, label, target, rate = 0.45, tol = 0.05) => ({ type: 'fill', liquid, label, target, tol, rate });
+const taps = (action, label, count, result) => ({ type: 'taps', action, label, count, ...(result && { result }) });
+const timing = (action, label, hits, speed, zone) => ({ type: 'timing', action, label, hits, speed, zone });
+
+const add = (id, label, stage, item, price = 0) => ({ id, label, kind: 'add', stage, item, price });
+const remove = (id, label, stage, item) => ({ id, label, kind: 'remove', stage, item });
+const swap = (id, label, stage, item, to, price = 0) => ({ id, label, kind: 'swap', stage, item, with: to, price });
+const double = (id, label, stage, item, price = 0) => ({ id, label, kind: 'double', stage, item, price });
+
+// Tray layout: items in the order they are added, then mod-only items, then decoys.
+function dish({ decoys = [], ...d }) {
+  const trays = new Set([
+    ...d.stages.flatMap((s) => s.items ?? []),
+    ...d.mods.flatMap((m) => (m.with ? [m.with] : [m.item])),
+    ...decoys,
+  ]);
+  return { premium: 0, hot: false, drink: null, ...d, trays: [...trays] };
+}
+
+const LIST = [
+  // ---------- Venue 1: Warung Tok Wan ----------
+  dish({
+    id: 'teh_tarik', name: 'Teh Tarik', short: 'TEH TARIK', desc: 'Strong tea and condensed milk, pulled until it froths.',
+    venue: 1, category: 'drink', hot: true, price: 2.5, difficulty: 1, patience: 40,
+    vessel: 'vessel_glass_mug', drink: { liquid: [190, 122, 68], foam: true, ice: false },
+    stages: [put('teh_pekat', 'susu_pekat'), fill('air_panas', 'Air panas', 0.8), timing('tarik', 'Tarik!', 2, 0.9, 0.16)],
+    plating: { teh_pekat: [0, 0, 0.5], susu_pekat: [0, 0, 0.38], susu_cair: [0, 0, 0.38], halia: [0.09, -0.1, 0.24] },
+    mods: [
+      swap('kurang_manis', 'KURANG MANIS', 0, 'susu_pekat', 'susu_cair'),
+      double('kaw', 'KAW', 0, 'teh_pekat', 0.3),
+      add('halia', 'TEH HALIA', 0, 'halia', 0.5),
+    ],
+    decoys: ['kopi_pekat', 'gula'],
+  }),
+  dish({
+    id: 'kopi_o', name: 'Kopi O', short: 'KOPI O', desc: 'Black kampung coffee with sugar, stirred hot.',
+    venue: 1, category: 'drink', hot: true, price: 2, difficulty: 1, patience: 38,
+    vessel: 'vessel_cup_saucer', drink: { liquid: [44, 26, 16], foam: false, ice: false },
+    stages: [put('kopi_pekat', 'gula'), fill('air_panas', 'Air panas', 0.8), taps('kacau', 'Kacau', 3)],
+    plating: { kopi_pekat: [0, 0, 0.42], gula: [0, 0, 0.26], susu_pekat: [0, 0, 0.3] },
+    mods: [
+      remove('kosong', 'KOSONG', 0, 'gula'),
+      double('kaw', 'KAW', 0, 'kopi_pekat', 0.3),
+      add('susu', 'TAMBAH SUSU', 0, 'susu_pekat', 0.5),
+    ],
+    decoys: ['teh_pekat', 'halia'],
+  }),
+  dish({
+    id: 'teh_o_ais_limau', name: 'Teh O Ais Limau', short: 'TEH O AIS LIMAU', desc: 'Black tea over ice with fresh limau kasturi.',
+    venue: 1, category: 'drink', price: 3, difficulty: 2, patience: 42,
+    vessel: 'vessel_tall_glass', drink: { liquid: [168, 84, 30], foam: false, ice: true },
+    stages: [put('teh_pekat', 'gula'), fill('air_panas', 'Air panas', 0.6), taps('kacau', 'Kacau', 3), put('ais', 'limau')],
+    plating: { teh_pekat: [0, 0, 0.48], gula: [0, 0, 0.28], ais: [-0.05, -0.05, 0.4], limau: [0.11, 0.1, 0.26], asam_boi: [-0.13, 0.12, 0.17] },
+    mods: [
+      remove('tak_nak_gula', 'TAK NAK GULA', 0, 'gula'),
+      double('limau_lebih', 'LIMAU LEBIH', 3, 'limau', 0.3),
+      remove('suam', 'SUAM, TAK NAK AIS', 3, 'ais'),
+      add('asam_boi', 'TAMBAH ASAM BOI', 3, 'asam_boi', 0.5),
+    ],
+    decoys: ['susu_pekat', 'halia'],
+  }),
+  dish({
+    id: 'nasi_lemak', name: 'Nasi Lemak', short: 'NASI LEMAK', desc: 'Coconut rice on banana leaf with sambal and all the trimmings.',
+    venue: 1, category: 'rice', price: 5, difficulty: 1, patience: 45,
+    vessel: 'vessel_leaf_plate',
+    stages: [put('nasi', 'sambal', 'telur_rebus', 'timun', 'kacang_bilis')],
+    plating: {
+      nasi: [-0.08, -0.05, 0.47], sambal: [0.18, -0.17, 0.28], ayam_goreng: [0.16, 0.14, 0.37],
+      telur_rebus: [-0.2, 0.2, 0.22], timun: [-0.24, -0.21, 0.25], kacang_bilis: [-0.02, -0.31, 0.25],
+    },
+    mods: [
+      add('tambah_ayam', 'TAMBAH AYAM', 0, 'ayam_goreng', 4),
+      double('sambal_lebih', 'SAMBAL LEBIH', 0, 'sambal', 0.5),
+      remove('tak_nak_timun', 'TAK NAK TIMUN', 0, 'timun'),
+      remove('tak_nak_kacang', 'TAK NAK KACANG', 0, 'kacang_bilis'),
+    ],
+    decoys: ['telur_mata', 'bawang_goreng'],
+  }),
+  dish({
+    id: 'mee_goreng', name: 'Mee Goreng Mamak', short: 'MEE GORENG', desc: 'Yellow noodles tossed over high heat in a sweet, spicy sauce.',
+    venue: 1, category: 'noodle', price: 7, difficulty: 2, patience: 55,
+    vessel: 'vessel_plate',
+    stages: [
+      pan('wok', 'bawang_putih', 'tauhu', 'mee_kuning', 'sos_mee', 'telur', 'taugeh'),
+      cook('wok', 8, 'mee_goreng', ['toss', 0.27], ['toss', 0.575]),
+      put('limau', 'bawang_goreng'),
+    ],
+    plating: { mee_goreng: [-0.02, 0, 0.7], telur_mata: [-0.1, -0.1, 0.36], bawang_goreng: [0.08, 0.08, 0.22], limau: [0.27, 0.17, 0.18] },
+    mods: [
+      add('pedas', 'PEDAS', 0, 'cili_padi'),
+      remove('tak_nak_taugeh', 'TAK NAK TAUGEH', 0, 'taugeh'),
+      add('telur_mata', 'TAMBAH TELUR MATA', 2, 'telur_mata', 1.5),
+    ],
+  }),
+  dish({
+    id: 'nasi_goreng_kampung', name: 'Nasi Goreng Kampung', short: 'NASI GORENG KAMPUNG', desc: 'Smoky fried rice with cili padi, ikan bilis and kangkung.',
+    venue: 1, category: 'rice', price: 7.5, difficulty: 3, patience: 55,
+    vessel: 'vessel_plate',
+    stages: [
+      pan('wok', 'bawang_merah', 'cili_padi', 'ikan_bilis', 'telur', 'nasi', 'kangkung'),
+      cook('wok', 8, 'nasi_goreng', ['toss', 0.27], ['toss', 0.575]),
+      put('timun', 'bawang_goreng'),
+    ],
+    plating: { nasi_goreng: [-0.04, 0.02, 0.62], timun: [0.25, -0.17, 0.23], ayam_goreng: [0.2, 0.15, 0.36], telur_mata: [-0.1, -0.08, 0.36], bawang_goreng: [-0.08, 0.17, 0.2] },
+    mods: [
+      remove('tak_pedas', 'TAK NAK PEDAS', 0, 'cili_padi'),
+      remove('tak_nak_kangkung', 'TAK NAK KANGKUNG', 0, 'kangkung'),
+      add('telur_mata', 'TAMBAH TELUR MATA', 2, 'telur_mata', 1.5),
+      add('tambah_ayam', 'TAMBAH AYAM', 2, 'ayam_goreng', 4),
+    ],
+  }),
+  dish({
+    id: 'pisang_goreng', name: 'Pisang Goreng', short: 'PISANG GORENG', desc: 'Ripe banana in crisp batter with a sambal kicap dip.',
+    venue: 1, category: 'snack', price: 4, difficulty: 1, patience: 45,
+    vessel: 'vessel_basket',
+    stages: [
+      pan('fryer', 'pisang', 'tepung_goreng'),
+      cook('fryer', 7, 'pisang_goreng', ['turn', 0.45]),
+      put('sambal_kicap'),
+    ],
+    plating: { pisang_goreng: [-0.05, -0.04, 0.6], susu_pekat: [-0.12, -0.04, 0.26], keju: [-0.02, -0.1, 0.3], sambal_kicap: [0.22, 0.2, 0.24] },
+    mods: [
+      double('pisang_lebih', 'PISANG LEBIH', 0, 'pisang', 1),
+      double('sambal_lebih', 'SAMBAL KICAP LEBIH', 2, 'sambal_kicap', 0.5),
+      add('keju', 'TABUR KEJU', 2, 'keju', 1.5),
+      add('susu', 'SIRAM SUSU', 2, 'susu_pekat', 0.5),
+    ],
+    decoys: ['sos_cili', 'gula'],
+  }),
+  dish({
+    id: 'cucur_udang', name: 'Cucur Udang', short: 'CUCUR UDANG', desc: 'Prawn and chive fritter, snipped into chunks and served hot.',
+    venue: 1, premium: 150, category: 'snack', price: 6.5, difficulty: 3, patience: 55,
+    vessel: 'vessel_plate',
+    stages: [
+      pan('fryer', 'tepung_goreng', 'udang', 'kucai', 'taugeh'),
+      cook('fryer', 8, 'cucur_udang', ['flip', 0.45]),
+      taps('potong', 'Potong cucur', 3),
+      put('sos_cili', 'timun'),
+    ],
+    plating: { cucur_udang: [-0.06, -0.03, 0.56], timun: [-0.17, 0.25, 0.22], sos_cili: [0.24, 0.12, 0.25] },
+    mods: [
+      double('udang_lebih', 'UDANG LEBIH', 0, 'udang', 2),
+      remove('tak_nak_kucai', 'TAK NAK KUCAI', 0, 'kucai'),
+      add('pedas', 'PEDAS', 0, 'cili_padi'),
+      double('sos_lebih', 'SOS LEBIH', 3, 'sos_cili'),
+    ],
+    decoys: ['bawang_merah'],
+  }),
+
+  // ---------- Venue 2: Pasar Malam ----------
+  dish({
+    id: 'satay', name: 'Satay', short: 'SATAY', desc: 'Skewers over charcoal, basted with serai oil, with kuah kacang.',
+    venue: 2, category: 'grill', price: 9, difficulty: 3, patience: 60,
+    vessel: 'vessel_leaf_plate',
+    stages: [
+      pan('grill', 'satay_ayam'),
+      cook('grill', 9, 'satay_masak', ['turn', 0.27], ['baste', 0.57]),
+      put('kuah_kacang', 'nasi_impit', 'timun', 'bawang_merah'),
+    ],
+    plating: { satay_masak: [-0.09, -0.05, 0.56], kuah_kacang: [0.23, -0.15, 0.27], nasi_impit: [0.2, 0.15, 0.26], timun: [-0.04, 0.28, 0.22], bawang_merah: [-0.23, 0.22, 0.18] },
+    mods: [
+      swap('daging', 'NAK DAGING', 0, 'satay_ayam', 'satay_daging', 1),
+      double('kuah_lebih', 'KUAH LEBIH', 2, 'kuah_kacang', 0.5),
+      remove('tak_nak_nasi', 'TAK NAK NASI IMPIT', 2, 'nasi_impit'),
+      remove('tak_nak_bawang', 'TAK NAK BAWANG', 2, 'bawang_merah'),
+    ],
+    decoys: ['sos_cili', 'kobis'],
+  }),
+  dish({
+    id: 'apam_balik', name: 'Apam Balik', short: 'APAM BALIK', desc: 'Crisp-edged pancake folded over peanuts, sugar and sweetcorn.',
+    venue: 2, category: 'dessert', price: 5, difficulty: 2, patience: 50,
+    vessel: 'vessel_paper',
+    stages: [
+      pan('griddle', 'adunan_apam', 'mentega', 'gula', 'kacang_tumbuk', 'jagung'),
+      cook('griddle', 6.5, 'apam_terbuka'),
+      taps('lipat', 'Lipat apam', 2, 'apam_balik'),
+    ],
+    plating: { apam_terbuka: [0, 0, 0.72], apam_balik: [0, 0, 0.72] },
+    mods: [
+      double('kacang_lebih', 'KACANG LEBIH', 0, 'kacang_tumbuk', 0.5),
+      double('jagung_lebih', 'JAGUNG LEBIH', 0, 'jagung', 0.5),
+      add('coklat', 'TAMBAH COKLAT', 0, 'coklat', 1),
+      add('keju', 'TAMBAH KEJU', 0, 'keju', 1.5),
+    ],
+    decoys: ['susu_pekat'],
+  }),
+  dish({
+    id: 'burger_jalanan', name: 'Burger Jalanan', short: 'BURGER', desc: 'Roadside burger: patty wrapped in egg, plenty of sauce.',
+    venue: 2, premium: 200, category: 'snack', price: 7.5, difficulty: 3, patience: 55,
+    vessel: 'vessel_paper',
+    stages: [
+      pan('griddle', 'mentega', 'daging_burger', 'telur'),
+      cook('griddle', 7.5, 'burger_telur', ['flip', 0.4]),
+      put('roti_burger', 'kobis', 'sos_cili', 'mayonis'),
+    ],
+    plating: { roti_burger: [0, 0, 0.78], kobis: [-0.18, 0.03, 0.34], burger_telur: [-0.18, 0.01, 0.36], keju: [-0.18, 0, 0.28], sos_cili: [-0.21, -0.03, 0.17], mayonis: [-0.13, 0.05, 0.17] },
+    mods: [
+      swap('ayam', 'BURGER AYAM', 0, 'daging_burger', 'ayam_burger'),
+      double('telur_lebih', 'DOUBLE TELUR', 0, 'telur', 1),
+      add('keju', 'TAMBAH KEJU', 2, 'keju', 1.5),
+      remove('tak_nak_mayonis', 'TAK NAK MAYONIS', 2, 'mayonis'),
+    ],
+  }),
+  dish({
+    id: 'keropok_lekor', name: 'Keropok Lekor', short: 'KEROPOK LEKOR', desc: 'Terengganu fish sausage, fried and cut on the spot.',
+    venue: 2, category: 'snack', price: 4.5, difficulty: 2, patience: 45,
+    vessel: 'vessel_paper',
+    stages: [
+      pan('fryer', 'keropok_lekor'),
+      cook('fryer', 6.5, 'keropok_goreng', ['turn', 0.4]),
+      taps('potong', 'Potong keropok', 3),
+      put('sos_cili'),
+    ],
+    plating: { keropok_goreng: [-0.06, -0.04, 0.6], sos_cili: [0.22, 0.18, 0.25], cili_padi: [0.23, -0.17, 0.17] },
+    mods: [
+      double('keropok_lebih', 'KEROPOK LEBIH', 0, 'keropok_lekor', 2),
+      double('sos_lebih', 'SOS LEBIH', 3, 'sos_cili'),
+      add('pedas', 'PEDAS', 3, 'cili_padi'),
+    ],
+    decoys: ['mayonis', 'timun'],
+  }),
+  dish({
+    id: 'ayam_berempah', name: 'Ayam Goreng Berempah', short: 'AYAM BEREMPAH', desc: 'Chicken rubbed with rempah and fried with daun kari.',
+    venue: 2, category: 'snack', price: 8, difficulty: 3, patience: 60,
+    vessel: 'vessel_basket',
+    stages: [
+      put('ayam_mentah', 'rempah', 'tepung_goreng'),
+      taps('kacau', 'Gaul rempah', 4),
+      cook('fryer', 9, 'ayam_goreng', ['turn', 0.28], ['turn', 0.56]),
+      put('daun_kari', 'sos_cili'),
+    ],
+    plating: {
+      ayam_mentah: [-0.05, 0, 0.5], tepung_goreng: [0.13, 0.15, 0.24], rempah: [-0.15, -0.12, 0.24], cili_padi: [0.14, -0.15, 0.17],
+      nasi: [0.2, -0.14, 0.34], ayam_goreng: [-0.08, 0, 0.54], daun_kari: [-0.13, -0.23, 0.22], sos_cili: [0.2, 0.2, 0.23],
+    },
+    mods: [
+      double('ayam_lebih', 'AYAM LEBIH', 0, 'ayam_mentah', 5),
+      add('pedas', 'PEDAS', 0, 'cili_padi'),
+      add('nasi', 'TAMBAH NASI', 3, 'nasi', 2),
+      remove('tak_nak_sos', 'TAK NAK SOS', 3, 'sos_cili'),
+    ],
+    decoys: ['kobis'],
+  }),
+  dish({
+    id: 'air_bandung', name: 'Air Bandung', short: 'BANDUNG', desc: 'Rose syrup and milk over ice, as pink as a kenduri.',
+    venue: 2, category: 'drink', price: 3, difficulty: 1, patience: 40,
+    vessel: 'vessel_tall_glass', drink: { liquid: [238, 146, 168], foam: false, ice: true },
+    stages: [put('sirap', 'susu_cair'), fill('air_sejuk', 'Air sejuk', 0.7, 0.5), taps('kacau', 'Kacau', 3), put('ais')],
+    plating: { sirap: [0, 0, 0.46], susu_cair: [0, 0, 0.32], cincau: [0.07, 0.09, 0.3], ais: [-0.05, -0.05, 0.4] },
+    mods: [
+      double('susu_lebih', 'SUSU LEBIH', 0, 'susu_cair', 0.5),
+      add('cincau', 'TAMBAH CINCAU', 3, 'cincau', 1),
+      double('ais_lebih', 'AIS LEBIH', 3, 'ais'),
+    ],
+    decoys: ['teh_pekat', 'limau'],
+  }),
+  dish({
+    id: 'jagung_bakar', name: 'Jagung Bakar', short: 'JAGUNG BAKAR', desc: 'Corn on the cob over charcoal, brushed with butter.',
+    venue: 2, category: 'grill', price: 5, difficulty: 2, patience: 55,
+    vessel: 'vessel_paper',
+    stages: [
+      pan('grill', 'jagung_tongkol'),
+      cook('grill', 8.5, 'jagung_bakar', ['turn', 0.24], ['baste', 0.56]),
+      put('mentega', 'susu_pekat'),
+    ],
+    plating: { jagung_bakar: [0, 0, 0.76], susu_pekat: [0.13, 0.03, 0.24], sos_cili: [-0.02, 0.05, 0.22], keju: [0.02, -0.02, 0.32], mentega: [-0.17, -0.03, 0.18] },
+    mods: [
+      add('pedas', 'SOS PEDAS', 2, 'sos_cili'),
+      add('keju', 'TABUR KEJU', 2, 'keju', 1.5),
+      remove('tak_nak_susu', 'TAK NAK SUSU', 2, 'susu_pekat'),
+    ],
+    decoys: ['gula', 'mayonis'],
+  }),
+
+  // ---------- Venue 3: Kopitiam ----------
+  dish({
+    id: 'roti_bakar', name: 'Roti Bakar & Telur Separuh Masak', short: 'ROTI BAKAR TELUR', desc: 'Charcoal toast with kaya and butter, soft eggs on the side.',
+    venue: 3, category: 'bread', price: 6.5, difficulty: 3, patience: 58,
+    vessel: 'vessel_plate',
+    stages: [
+      pan('grill', 'roti_putih'),
+      cook('grill', 5.5, 'roti_bakar', ['flip', 0.4]),
+      put('mentega', 'kaya'),
+      pan('pot', 'telur'),
+      cook('pot', 5, 'telur_separuh'),
+      put('kicap', 'lada_putih'),
+    ],
+    plating: { roti_bakar: [-0.14, -0.05, 0.5], kaya: [-0.17, 0, 0.28], mentega: [-0.11, -0.11, 0.18], telur_separuh: [0.2, 0.12, 0.34], kicap: [0.18, 0.14, 0.14], lada_putih: [0.24, 0.08, 0.12] },
+    mods: [
+      double('kaya_lebih', 'KAYA LEBIH', 2, 'kaya', 0.5),
+      remove('tak_nak_mentega', 'TAK NAK MENTEGA', 2, 'mentega'),
+      double('telur_lebih', 'TELUR LEBIH', 3, 'telur', 1.5),
+      remove('tak_nak_lada', 'TAK NAK LADA', 5, 'lada_putih'),
+    ],
+    decoys: ['susu_pekat', 'gula'],
+  }),
+  dish({
+    id: 'roti_kukus', name: 'Roti Kukus', short: 'ROTI KUKUS', desc: 'Thick bread steamed until fluffy, with kaya and butter.',
+    venue: 3, premium: 200, category: 'bread', price: 5, difficulty: 2, patience: 50,
+    vessel: 'vessel_plate',
+    stages: [
+      pan('steamer', 'roti_putih'),
+      cook('steamer', 6, 'roti_kukus'),
+      put('mentega', 'kaya'),
+      taps('potong', 'Potong roti', 2),
+    ],
+    plating: { roti_kukus: [0, 0, 0.6], kaya: [-0.09, 0.05, 0.32], kacang_tumbuk: [0.1, 0.09, 0.24], mentega: [0.08, -0.09, 0.2] },
+    mods: [
+      double('kaya_lebih', 'KAYA LEBIH', 2, 'kaya', 0.5),
+      remove('tak_nak_mentega', 'TAK NAK MENTEGA', 2, 'mentega'),
+      add('kacang', 'TABUR KACANG', 2, 'kacang_tumbuk', 0.5),
+    ],
+    decoys: ['susu_pekat', 'gula'],
+  }),
+  dish({
+    id: 'kopi_ais', name: 'Kopi Ais', short: 'KOPI AIS', desc: 'Thick kopitiam coffee with condensed milk, poured over ice.',
+    venue: 3, category: 'drink', price: 3.5, difficulty: 2, patience: 40,
+    vessel: 'vessel_tall_glass', drink: { liquid: [122, 78, 48], foam: false, ice: true },
+    stages: [put('kopi_pekat', 'susu_pekat'), fill('air_panas', 'Air panas', 0.6, 0.5), taps('kacau', 'Kacau', 3), put('ais')],
+    plating: { kopi_pekat: [0, 0, 0.48], susu_pekat: [0, 0, 0.34], susu_cair: [0, 0, 0.34], ais: [-0.04, -0.04, 0.42] },
+    mods: [
+      swap('kurang_manis', 'KURANG MANIS', 0, 'susu_pekat', 'susu_cair'),
+      double('kaw', 'KAW', 0, 'kopi_pekat', 0.5),
+      double('ais_lebih', 'AIS LEBIH', 3, 'ais'),
+    ],
+    decoys: ['teh_pekat', 'gula'],
+  }),
+  dish({
+    id: 'cham', name: 'Kopi Cham', short: 'CHAM', desc: 'Half coffee, half tea, pulled together with milk.',
+    venue: 3, category: 'drink', hot: true, price: 3.5, difficulty: 2, patience: 42,
+    vessel: 'vessel_cup_saucer', drink: { liquid: [142, 88, 52], foam: true, ice: false },
+    stages: [put('kopi_pekat', 'teh_pekat', 'susu_pekat'), fill('air_panas', 'Air panas', 0.75, 0.5), timing('tarik', 'Tarik!', 2, 1, 0.15)],
+    plating: { kopi_pekat: [0, 0, 0.42], teh_pekat: [0, 0, 0.36], susu_pekat: [0, 0, 0.28], susu_cair: [0, 0, 0.28] },
+    mods: [
+      swap('kurang_manis', 'KURANG MANIS', 0, 'susu_pekat', 'susu_cair'),
+      double('kopi_lebih', 'KOPI LEBIH', 0, 'kopi_pekat', 0.3),
+      double('teh_lebih', 'TEH LEBIH', 0, 'teh_pekat', 0.3),
+    ],
+    decoys: ['gula', 'ais'],
+  }),
+  dish({
+    id: 'char_kuey_teow', name: 'Char Kuey Teow', short: 'CHAR KUEY TEOW', desc: 'Flat noodles with prawns and cockles, all about the wok heat.',
+    venue: 3, category: 'noodle', price: 10, difficulty: 4, patience: 60,
+    vessel: 'vessel_oval_plate',
+    stages: [
+      pan('wok', 'bawang_putih', 'udang', 'kuey_teow', 'kicap', 'telur', 'taugeh', 'kerang', 'kucai'),
+      cook('wok', 8.5, 'char_kuey_teow', ['toss', 0.25], ['toss', 0.55]),
+    ],
+    plating: { char_kuey_teow: [0, 0, 0.7] },
+    mods: [
+      add('pedas', 'PEDAS', 0, 'cili_giling'),
+      remove('tak_nak_kerang', 'TAK NAK KERANG', 0, 'kerang'),
+      remove('tak_nak_taugeh', 'TAK NAK TAUGEH', 0, 'taugeh'),
+      double('telur_lebih', 'TELUR LEBIH', 0, 'telur', 1),
+    ],
+  }),
+  dish({
+    id: 'mi_kari', name: 'Mi Kari', short: 'MI KARI', desc: 'Yellow noodles in rich curry broth with tauhu that soaks it up.',
+    venue: 3, category: 'soup', price: 9, difficulty: 3, patience: 58,
+    vessel: 'vessel_bowl',
+    stages: [
+      pan('pot', 'mee_kuning', 'taugeh'),
+      cook('pot', 6, 'mi_celur', ['stir', 0.4]),
+      put('kuah_kari', 'tauhu', 'telur_rebus', 'daun_pudina'),
+    ],
+    plating: {
+      kuah_kari: [0, 0, 0.76], mi_celur: [-0.02, 0.03, 0.52], tauhu: [-0.17, -0.12, 0.26], kerang: [0.05, 0.2, 0.22],
+      telur_rebus: [0.17, 0.06, 0.23], cili_giling: [-0.17, 0.15, 0.17], daun_pudina: [0.07, -0.18, 0.2],
+    },
+    mods: [
+      remove('tak_nak_taugeh', 'TAK NAK TAUGEH', 0, 'taugeh'),
+      double('kuah_banjir', 'KUAH BANJIR', 2, 'kuah_kari', 0.5),
+      add('kerang', 'TAMBAH KERANG', 2, 'kerang', 2),
+      add('pedas', 'PEDAS', 2, 'cili_giling'),
+    ],
+    decoys: ['limau'],
+  }),
+  dish({
+    id: 'nasi_ayam', name: 'Nasi Ayam', short: 'NASI AYAM', desc: 'Steamed chicken chopped to order over fragrant rice.',
+    venue: 3, category: 'rice', price: 9, difficulty: 3, patience: 55,
+    vessel: 'vessel_plate',
+    stages: [
+      put('ayam_kukus'),
+      taps('potong', 'Potong ayam', 4, 'ayam_potong'),
+      put('nasi_minyak', 'timun', 'kicap', 'sos_cili'),
+    ],
+    plating: { nasi_minyak: [-0.18, -0.07, 0.4], timun: [0.02, 0.24, 0.24], ayam_kukus: [0.12, 0, 0.38], ayam_potong: [0.12, 0, 0.44], kicap: [0.13, 0.04, 0.16], halia: [0.22, -0.2, 0.16], sos_cili: [-0.21, 0.2, 0.2] },
+    mods: [
+      double('nasi_tambah', 'NASI TAMBAH', 2, 'nasi_minyak', 1.5),
+      remove('tak_nak_timun', 'TAK NAK TIMUN', 2, 'timun'),
+      double('sos_lebih', 'SOS CILI LEBIH', 2, 'sos_cili'),
+      add('halia', 'TAMBAH HALIA', 2, 'halia', 0.5),
+    ],
+    decoys: ['taugeh', 'telur_rebus'],
+  }),
+  dish({
+    id: 'pau', name: 'Pau Ayam', short: 'PAU AYAM', desc: 'Soft bun filled, pleated by hand and steamed.',
+    venue: 3, category: 'snack', price: 4.5, difficulty: 2, patience: 55,
+    vessel: 'vessel_basket',
+    stages: [
+      put('doh_pau', 'inti_ayam'),
+      taps('lipat', 'Kelim pau', 4, 'pau_mentah'),
+      cook('steamer', 7, 'pau_kukus'),
+    ],
+    plating: { doh_pau: [0, 0, 0.56], inti_ayam: [-0.02, 0, 0.28], kacang_merah: [-0.02, 0, 0.28], telur_rebus: [0.06, 0.05, 0.18], cili_giling: [-0.07, -0.08, 0.14], pau_mentah: [0, 0, 0.6], pau_kukus: [0, 0, 0.64] },
+    mods: [
+      swap('kacang_merah', 'INTI KACANG MERAH', 0, 'inti_ayam', 'kacang_merah'),
+      add('telur', 'TAMBAH TELUR', 0, 'telur_rebus', 1),
+      add('pedas', 'PEDAS', 0, 'cili_giling'),
+    ],
+    decoys: ['kaya', 'kucai'],
+  }),
+  dish({
+    id: 'cendol', name: 'Cendol', short: 'CENDOL', desc: 'Shaved ice, green cendol, santan and gula melaka.',
+    venue: 3, premium: 250, category: 'dessert', price: 6, difficulty: 2, patience: 45,
+    vessel: 'vessel_dessert_bowl', drink: { liquid: [240, 238, 230], foam: false, ice: true },
+    stages: [fill('ais_kisar', 'Ais kisar', 0.75, 0.5), put('cendol_hijau', 'kacang_merah', 'santan', 'gula_melaka')],
+    plating: { santan: [0.03, 0.05, 0.5], cendol_hijau: [-0.11, -0.07, 0.32], kacang_merah: [0.13, -0.09, 0.26], jagung: [0.11, 0.13, 0.22], cincau: [-0.12, 0.14, 0.24], gula_melaka: [0, 0.01, 0.26] },
+    mods: [
+      double('gula_lebih', 'GULA MELAKA LEBIH', 1, 'gula_melaka', 0.5),
+      remove('tak_nak_kacang', 'TAK NAK KACANG', 1, 'kacang_merah'),
+      add('jagung', 'TAMBAH JAGUNG', 1, 'jagung', 0.5),
+      add('cincau', 'TAMBAH CINCAU', 1, 'cincau', 0.5),
+    ],
+    decoys: ['susu_pekat', 'sirap'],
+  }),
+
+  // ---------- Venue 4: Mamak 24 Jam ----------
+  dish({
+    id: 'roti_canai', name: 'Roti Canai', short: 'ROTI CANAI', desc: 'Dough flung thin, fried flaky and clapped to open the layers.',
+    venue: 4, category: 'bread', price: 3.5, difficulty: 3, patience: 48,
+    vessel: 'vessel_steel_tray',
+    stages: [
+      taps('tebar', 'Tebar doh', 4, 'roti_doh'),
+      cook('griddle', 6, 'roti_canai', ['flip', 0.45]),
+      taps('tepuk', 'Tepuk roti', 2),
+      put('kuah_dal'),
+    ],
+    plating: { roti_doh: [-0.08, 0, 0.6], roti_canai: [-0.12, 0, 0.56], telur_mata: [-0.12, 0, 0.32], gula: [-0.12, 0, 0.26], kuah_dal: [0.26, 0.02, 0.27], kuah_kari: [0.26, 0.02, 0.27] },
+    mods: [
+      swap('kuah_kari', 'KUAH KARI', 3, 'kuah_dal', 'kuah_kari'),
+      add('telur_mata', 'TAMBAH TELUR MATA', 3, 'telur_mata', 1.5),
+      add('gula', 'TABUR GULA', 3, 'gula', 0.3),
+    ],
+    decoys: ['susu_pekat', 'bawang_merah'],
+  }),
+  dish({
+    id: 'roti_telur', name: 'Roti Telur', short: 'ROTI TELUR', desc: 'Roti folded over egg and onion, then griddled.',
+    venue: 4, category: 'bread', price: 5, difficulty: 3, patience: 55,
+    vessel: 'vessel_steel_tray',
+    stages: [
+      taps('tebar', 'Tebar doh', 4, 'roti_doh'),
+      put('telur', 'bawang_merah'),
+      taps('lipat', 'Lipat roti', 2),
+      cook('griddle', 7, 'roti_telur', ['flip', 0.42]),
+      put('kuah_dal', 'kuah_kari'),
+    ],
+    plating: { roti_doh: [-0.06, 0, 0.62], telur: [-0.1, -0.03, 0.26], bawang_merah: [0.01, 0.07, 0.2], cili_padi: [-0.05, 0.13, 0.15], roti_telur: [-0.13, 0, 0.54], kuah_dal: [0.25, -0.14, 0.24], kuah_kari: [0.25, 0.14, 0.24] },
+    mods: [
+      double('telur_lebih', 'DOUBLE TELUR', 1, 'telur', 1),
+      remove('tak_nak_bawang', 'TAK NAK BAWANG', 1, 'bawang_merah'),
+      add('pedas', 'PEDAS', 1, 'cili_padi'),
+      double('kuah_banjir', 'KUAH BANJIR', 4, 'kuah_kari'),
+    ],
+    decoys: ['gula', 'daun_kari'],
+  }),
+  dish({
+    id: 'murtabak', name: 'Murtabak Daging', short: 'MURTABAK', desc: 'Thick stuffed roti with minced meat and egg, cut in squares.',
+    venue: 4, category: 'bread', price: 10, difficulty: 5, patience: 72,
+    vessel: 'vessel_steel_tray',
+    stages: [
+      taps('tebar', 'Tebar doh', 4, 'roti_doh'),
+      put('daging_cincang', 'telur', 'bawang_merah'),
+      taps('lipat', 'Lipat murtabak', 4),
+      cook('griddle', 8.5, 'murtabak', ['flip', 0.28], ['flip', 0.565]),
+      taps('potong', 'Potong murtabak', 3),
+      put('kuah_kari', 'acar_bawang'),
+    ],
+    plating: {
+      roti_doh: [-0.06, 0, 0.64], daging_cincang: [-0.09, 0, 0.32], inti_ayam: [-0.09, 0, 0.32], telur: [0, -0.08, 0.22], bawang_merah: [0, 0.1, 0.19], keju: [-0.15, 0.08, 0.2],
+      murtabak: [-0.12, 0, 0.56], kuah_kari: [0.25, 0.13, 0.25], acar_bawang: [0.25, -0.14, 0.22],
+    },
+    mods: [
+      swap('ayam', 'NAK AYAM', 1, 'daging_cincang', 'inti_ayam'),
+      double('telur_lebih', 'TELUR LEBIH', 1, 'telur', 1),
+      add('keju', 'TAMBAH KEJU', 1, 'keju', 2),
+      remove('tak_nak_acar', 'TAK NAK ACAR', 5, 'acar_bawang'),
+    ],
+  }),
+  dish({
+    id: 'tosai', name: 'Tosai', short: 'TOSAI', desc: 'Thin sour rice pancake, crisp at the edge, with coconut chutney.',
+    venue: 4, category: 'bread', price: 4, difficulty: 2, patience: 50,
+    vessel: 'vessel_steel_tray',
+    stages: [
+      pan('griddle', 'adunan_tosai'),
+      cook('griddle', 6.5, 'tosai', ['baste', 0.4]),
+      taps('lipat', 'Lipat tosai', 2),
+      put('kuah_dal', 'chutney_kelapa'),
+    ],
+    plating: { tosai: [-0.12, 0, 0.58], kuah_dal: [0.25, 0.13, 0.24], kuah_kari: [0.25, 0.13, 0.24], chutney_kelapa: [0.25, -0.14, 0.22] },
+    mods: [
+      add('bawang', 'TOSAI BAWANG', 0, 'bawang_merah', 0.5),
+      add('telur', 'TOSAI TELUR', 0, 'telur', 1.5),
+      swap('kuah_kari', 'KUAH KARI', 3, 'kuah_dal', 'kuah_kari'),
+      double('chutney_lebih', 'CHUTNEY LEBIH', 3, 'chutney_kelapa', 0.5),
+    ],
+    decoys: ['cili_padi', 'gula'],
+  }),
+  dish({
+    id: 'teh_ais', name: 'Teh Ais', short: 'TEH AIS', desc: 'Pulled milk tea in a tall glass packed with ice.',
+    venue: 4, category: 'drink', price: 3.5, difficulty: 2, patience: 38,
+    vessel: 'vessel_tall_glass', drink: { liquid: [198, 130, 76], foam: true, ice: true },
+    stages: [put('teh_pekat', 'susu_pekat'), fill('air_panas', 'Air panas', 0.6, 0.55), timing('tarik', 'Tarik!', 2, 1.1, 0.14), put('ais')],
+    plating: { teh_pekat: [0, 0, 0.48], susu_pekat: [0, 0, 0.34], susu_cair: [0, 0, 0.34], ais: [-0.04, -0.04, 0.42] },
+    mods: [
+      swap('kurang_manis', 'KURANG MANIS', 0, 'susu_pekat', 'susu_cair'),
+      double('kaw', 'KAW', 0, 'teh_pekat', 0.5),
+      double('ais_lebih', 'AIS LEBIH', 3, 'ais'),
+    ],
+    decoys: ['gula', 'halia'],
+  }),
+  dish({
+    id: 'nasi_kandar', name: 'Nasi Kandar', short: 'NASI KANDAR', desc: 'Rice, fried chicken and sides, flooded with mixed curry.',
+    venue: 4, category: 'rice', price: 11, difficulty: 3, patience: 58,
+    vessel: 'vessel_plate',
+    stages: [
+      put('nasi', 'ayam_goreng'),
+      taps('potong', 'Potong ayam', 3),
+      put('bendi', 'kobis', 'telur_rebus'),
+      put('kuah_kari', 'kuah_dal'),
+    ],
+    plating: { nasi: [-0.08, 0, 0.48], kuah_dal: [-0.14, 0.09, 0.26], kuah_kari: [-0.03, 0.02, 0.32], ayam_goreng: [0.18, -0.08, 0.38], kobis: [-0.17, -0.22, 0.24], bendi: [0.2, 0.2, 0.24], telur_rebus: [0, 0.26, 0.2] },
+    mods: [
+      double('ayam_lebih', 'AYAM LEBIH', 0, 'ayam_goreng', 5),
+      remove('tak_nak_bendi', 'TAK NAK BENDI', 2, 'bendi'),
+      remove('tak_nak_telur', 'TAK NAK TELUR', 2, 'telur_rebus'),
+      double('kuah_banjir', 'KUAH BANJIR', 3, 'kuah_kari'),
+    ],
+    decoys: ['acar_bawang'],
+  }),
+  dish({
+    id: 'roti_tisu', name: 'Roti Tisu', short: 'ROTI TISU', desc: 'Paper-thin roti rolled into a tall, crackling cone.',
+    venue: 4, premium: 250, category: 'dessert', price: 7, difficulty: 4, patience: 58,
+    vessel: 'vessel_steel_tray',
+    stages: [
+      taps('tebar', 'Tebar nipis', 6, 'roti_doh'),
+      cook('griddle', 5.5, 'roti_tisu', ['flip', 0.42]),
+      timing('lipat', 'Gulung kon!', 2, 1.1, 0.14),
+      put('gula', 'susu_pekat'),
+    ],
+    plating: { roti_doh: [0, 0, 0.7], roti_tisu: [0, 0, 0.7], gula: [-0.08, 0.05, 0.26], coklat: [0.02, -0.12, 0.26], susu_pekat: [0.11, 0.08, 0.26] },
+    mods: [
+      add('coklat', 'SIRAM COKLAT', 3, 'coklat', 1),
+      double('gula_lebih', 'GULA LEBIH', 3, 'gula'),
+      remove('tak_nak_susu', 'TAK NAK SUSU', 3, 'susu_pekat'),
+    ],
+    decoys: ['kaya', 'mentega'],
+  }),
+
+  // ---------- Venue 5: Restoran Tepi Laut ----------
+  dish({
+    id: 'ikan_bakar', name: 'Ikan Bakar', short: 'IKAN BAKAR', desc: 'Whole fish in sambal, grilled on banana leaf over charcoal.',
+    venue: 5, category: 'grill', price: 16, difficulty: 4, patience: 70,
+    vessel: 'vessel_oval_plate',
+    stages: [
+      pan('grill', 'daun_pisang', 'ikan', 'sambal'),
+      cook('grill', 10, 'ikan_bakar', ['flip', 0.28], ['baste', 0.56]),
+      put('limau', 'bawang_merah', 'sambal_kicap'),
+    ],
+    plating: { nasi: [-0.25, 0.14, 0.28], ikan_bakar: [0, -0.03, 0.7], bawang_merah: [-0.03, 0.02, 0.18], cili_padi: [0.12, -0.04, 0.14], limau: [-0.24, -0.16, 0.16], sambal_kicap: [0.25, 0.16, 0.2] },
+    mods: [
+      double('sambal_lebih', 'SAMBAL LEBIH', 0, 'sambal', 1),
+      add('pedas', 'PEDAS', 2, 'cili_padi'),
+      remove('tak_nak_bawang', 'TAK NAK BAWANG', 2, 'bawang_merah'),
+      add('nasi', 'TAMBAH NASI', 2, 'nasi', 2),
+    ],
+    decoys: ['timun'],
+  }),
+  dish({
+    id: 'asam_laksa', name: 'Asam Laksa', short: 'ASAM LAKSA', desc: 'Penang laksa: sour fish broth, bunga kantan and petis.',
+    venue: 5, category: 'soup', price: 10, difficulty: 4, patience: 62,
+    vessel: 'vessel_bowl',
+    stages: [
+      pan('pot', 'mee_laksa'),
+      cook('pot', 6, 'laksa_rebus', ['stir', 0.4]),
+      put('kuah_laksa', 'timun', 'nanas', 'bawang_merah', 'bunga_kantan', 'daun_pudina', 'petis'),
+    ],
+    plating: {
+      kuah_laksa: [0, 0, 0.76], laksa_rebus: [0, 0.02, 0.5], timun: [-0.18, -0.08, 0.21], nanas: [0.17, -0.09, 0.2], bawang_merah: [-0.12, 0.15, 0.18],
+      telur_rebus: [0.03, 0.2, 0.19], bunga_kantan: [0, -0.17, 0.18], petis: [0.15, 0.1, 0.15], daun_pudina: [0, 0, 0.18],
+    },
+    mods: [
+      double('kuah_banjir', 'KUAH BANJIR', 2, 'kuah_laksa', 0.5),
+      remove('tak_nak_nanas', 'TAK NAK NANAS', 2, 'nanas'),
+      double('petis_lebih', 'PETIS LEBIH', 2, 'petis', 0.5),
+      add('telur', 'TAMBAH TELUR', 2, 'telur_rebus', 1),
+    ],
+  }),
+  dish({
+    id: 'sambal_udang_petai', name: 'Sambal Udang Petai', short: 'SAMBAL UDANG PETAI', desc: 'Prawns and petai in thick red sambal, with white rice.',
+    venue: 5, premium: 350, category: 'rice', price: 18, difficulty: 5, patience: 68,
+    vessel: 'vessel_oval_plate',
+    stages: [
+      pan('wok', 'bawang_merah', 'cili_giling', 'belacan', 'udang', 'petai'),
+      cook('wok', 8.5, 'sambal_udang_petai', ['stir', 0.27], ['toss', 0.56]),
+      put('nasi', 'timun'),
+    ],
+    plating: { nasi: [-0.2, 0, 0.38], telur_mata: [-0.2, -0.02, 0.27], sambal_udang_petai: [0.13, -0.02, 0.48], timun: [-0.02, 0.2, 0.19] },
+    mods: [
+      double('petai_lebih', 'PETAI LEBIH', 0, 'petai', 2),
+      swap('sotong', 'TUKAR SOTONG', 0, 'udang', 'sotong'),
+      remove('tak_nak_timun', 'TAK NAK TIMUN', 2, 'timun'),
+      add('telur_mata', 'TAMBAH TELUR MATA', 2, 'telur_mata', 1.5),
+    ],
+  }),
+  dish({
+    id: 'kangkung_belacan', name: 'Kangkung Belacan', short: 'KANGKUNG BELACAN', desc: 'Pounded chilli and belacan, then a very fast, very hot wok.',
+    venue: 5, category: 'snack', price: 9, difficulty: 4, patience: 58,
+    vessel: 'vessel_plate',
+    stages: [
+      put('belacan', 'cili_padi', 'bawang_putih'),
+      taps('tumbuk', 'Tumbuk belacan', 5, 'rempah_tumbuk'),
+      put('kangkung'),
+      cook('wok', 6, 'kangkung_belacan', ['toss', 0.4]),
+    ],
+    plating: {
+      belacan: [-0.13, -0.09, 0.22], cili_padi: [0.12, -0.1, 0.22], bawang_putih: [0, 0.13, 0.22], rempah_tumbuk: [0, 0, 0.46],
+      kangkung: [0.06, 0.05, 0.5], udang: [-0.18, 0.16, 0.26], kangkung_belacan: [0, 0, 0.68],
+    },
+    mods: [
+      double('pedas_lebih', 'PEDAS LEBIH', 0, 'cili_padi'),
+      remove('tak_nak_bawang', 'TAK NAK BAWANG PUTIH', 0, 'bawang_putih'),
+      add('udang', 'TAMBAH UDANG', 2, 'udang', 3),
+      double('sayur_lebih', 'SAYUR LEBIH', 2, 'kangkung', 2),
+    ],
+    decoys: ['bawang_merah', 'taugeh'],
+  }),
+  dish({
+    id: 'ais_kacang', name: 'Ais Kacang', short: 'AIS KACANG', desc: 'A mountain of shaved ice hiding beans, corn and cincau.',
+    venue: 5, premium: 250, category: 'dessert', price: 7.5, difficulty: 3, patience: 48,
+    vessel: 'vessel_dessert_bowl',
+    stages: [
+      put('kacang_merah', 'jagung', 'cincau', 'cendol_hijau'),
+      taps('kisar', 'Kisar ais', 5, 'gunung_ais'),
+      put('sirap', 'gula_melaka', 'susu_cair', 'kacang_tumbuk'),
+    ],
+    plating: {
+      kacang_merah: [-0.12, -0.1, 0.28], jagung: [0.13, -0.1, 0.28], cincau: [-0.11, 0.12, 0.28], cendol_hijau: [0.12, 0.12, 0.28], gunung_ais: [0, 0, 0.62],
+      sirap: [-0.1, -0.07, 0.28], gula_melaka: [0.12, 0, 0.26], susu_cair: [-0.03, 0.12, 0.24], kacang_tumbuk: [0.01, -0.03, 0.2],
+    },
+    mods: [
+      double('jagung_lebih', 'JAGUNG LEBIH', 0, 'jagung', 0.5),
+      remove('tak_nak_cincau', 'TAK NAK CINCAU', 0, 'cincau'),
+      double('sirap_lebih', 'SIRAP LEBIH', 2, 'sirap'),
+      remove('tak_nak_kacang_tumbuk', 'TAK NAK KACANG TUMBUK', 2, 'kacang_tumbuk'),
+    ],
+  }),
+  dish({
+    id: 'nasi_rendang', name: 'Nasi Rendang', short: 'NASI RENDANG', desc: 'Slow-cooked beef rendang and rice with a fresh crisp papadom.',
+    venue: 5, category: 'rice', price: 13, difficulty: 3, patience: 58,
+    vessel: 'vessel_leaf_plate',
+    stages: [
+      pan('fryer', 'papadom'),
+      cook('fryer', 5, 'papadom_goreng', ['turn', 0.4]),
+      put('nasi', 'rendang', 'sambal', 'timun'),
+    ],
+    plating: { papadom_goreng: [0.2, -0.21, 0.32], nasi: [-0.1, -0.05, 0.46], rendang: [0.15, 0.11, 0.38], sambal: [-0.19, 0.22, 0.21], timun: [-0.25, -0.22, 0.21], telur_rebus: [0, 0.3, 0.18] },
+    mods: [
+      double('rendang_lebih', 'RENDANG LEBIH', 2, 'rendang', 5),
+      double('sambal_lebih', 'SAMBAL LEBIH', 2, 'sambal', 0.5),
+      remove('tak_nak_timun', 'TAK NAK TIMUN', 2, 'timun'),
+      add('telur', 'TAMBAH TELUR', 2, 'telur_rebus', 1),
+    ],
+    decoys: ['bawang_goreng', 'kobis'],
+  }),
+  dish({
+    id: 'sotong_goreng_tepung', name: 'Sotong Goreng Tepung', short: 'SOTONG TEPUNG', desc: 'Squid rings in light batter, fried fast so they stay tender.',
+    venue: 5, category: 'snack', price: 13, difficulty: 3, patience: 58,
+    vessel: 'vessel_basket',
+    stages: [
+      put('sotong', 'telur', 'tepung_goreng'),
+      taps('kacau', 'Salut tepung', 4),
+      cook('fryer', 6.5, 'sotong_goreng', ['stir', 0.4]),
+      put('limau', 'daun_kari', 'sos_cili'),
+    ],
+    plating: {
+      sotong: [-0.05, -0.04, 0.48], telur: [0.15, -0.1, 0.24], tepung_goreng: [0.08, 0.15, 0.28], sotong_goreng: [-0.05, -0.02, 0.58],
+      daun_kari: [-0.13, -0.2, 0.2], cili_padi: [0.01, 0.05, 0.16], limau: [0.23, -0.17, 0.17], mayonis: [-0.2, 0.22, 0.2], sos_cili: [0.2, 0.2, 0.23],
+    },
+    mods: [
+      double('sos_lebih', 'SOS LEBIH', 3, 'sos_cili'),
+      remove('tak_nak_daun_kari', 'TAK NAK DAUN KARI', 3, 'daun_kari'),
+      add('pedas', 'PEDAS', 3, 'cili_padi'),
+      add('mayonis', 'TAMBAH MAYONIS', 3, 'mayonis', 0.5),
+    ],
+  }),
+];
+
+export const DISHES = Object.fromEntries(LIST.map((d) => [d.id, d]));

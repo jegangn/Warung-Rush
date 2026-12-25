@@ -1,0 +1,413 @@
+// Chore stations and small props. They must read at about 110 px, so shapes are bold and detail is secondary.
+import { register } from '../registry.js';
+import { TAU, col, tone, vary, clamp, lerp, blobPath, roundRect, ellipse, gloss, shade, layer, scatter, noiseTex, texture, lin, rad, bevel, ring, spin, creases } from '../paint.js';
+
+const diag = (g, k, ...stops) => lin(g, -k * 0.72, -k * 0.72, k * 0.72, k * 0.72, ...stops);
+const STEEL = [[0, '#eef0f1'], [0.35, '#b9bec2'], [0.6, '#9aa0a5'], [1, '#666c71']];
+
+// Small white plate seen from above, clean or with the remains of lunch.
+function miniPlate(g, x, y, r, rnd, dirty) {
+  shade(g, x + r * 0.1, y + r * 0.14, r * 1.13, r * 1.13, 0.6);
+  g.save();
+  g.translate(x, y);
+  ellipse(g, 0, 0, r, r);
+  g.fillStyle = diag(g, r, [0, '#d2d1cb'], [0.5, '#ecebe6'], [1, '#ffffff']);
+  g.fill();
+  ellipse(g, 0, 0, r * 0.93, r * 0.93);
+  g.lineWidth = r * 0.035;
+  g.strokeStyle = 'rgba(34,66,140,0.85)';
+  g.stroke();
+  ring(g, r * 0.97, r * 0.05, 0.95, 0.4);
+  ellipse(g, 0, 0, r * 0.68, r * 0.68);
+  g.fillStyle = diag(g, r * 0.68, [0, '#dcdbd6'], [0.4, '#f6f5f1'], [1, '#e6e5df']);
+  g.fill();
+  ring(g, r * 0.68, r * 0.06, 0.9, 0.25, true);
+  if (dirty) {
+    ellipse(g, 0, 0, r * 0.85, r * 0.85);
+    g.clip();
+    const a = rnd() * TAU;
+    for (let i = 0; i < 7; i++) {
+      blobPath(g, Math.cos(a + i * 0.4) * r * 0.3, Math.sin(a + i * 0.4) * r * 0.3, r * (0.1 + rnd() * 0.2), r * (0.06 + rnd() * 0.12), rnd, 0.3, 9, a + i * 0.4 + 1.5);
+      g.fillStyle = i % 2 ? 'rgba(150,48,16,0.6)' : 'rgba(176,104,28,0.5)';
+      g.fill();
+    }
+    for (let i = 0; i < 14; i++) {
+      ellipse(g, (rnd() - 0.5) * r * 1.1, (rnd() - 0.5) * r * 1.1, r * 0.05, r * 0.022, rnd() * 3);
+      g.fillStyle = i % 3 ? '#efe9d6' : '#4c7a34';
+      g.fill();
+    }
+  }
+  gloss(g, -r * 0.4, -r * 0.42, r * 0.28, r * 0.09, -0.78, 0.75);
+  g.restore();
+}
+
+// Steel sink. o.amount 0..1 = how many dirty plates wait in it.
+register('prop_sink', (ctx, s, o) => {
+  layer(ctx, s, (g) => {
+    const w = s * 0.96, b = s * 0.77, by = s * 0.065;
+    roundRect(g, -w / 2, -w / 2, w, w, s * 0.07);
+    g.fillStyle = diag(g, w / 2, ...STEEL);
+    g.fill();
+    g.save();
+    g.clip();
+    texture(g, -w / 2, -w / 2, w, w, noiseTex(512, 11, 256, 1.2, 1), 0.18, 'overlay');
+    g.restore();
+    roundRect(g, -w / 2 + s * 0.008, -w / 2 + s * 0.008, w - s * 0.016, w - s * 0.016, s * 0.07);
+    bevel(g, s * 0.018, w / 2, 0.95, 0.5);
+    // Basin
+    g.save();
+    g.translate(0, by);
+    roundRect(g, -b / 2, -b / 2, b, b, s * 0.12);
+    g.fillStyle = diag(g, b / 2, [0, '#4d5357'], [0.4, '#7e858a'], [1, '#d3d7da']);
+    g.fill();
+    g.save();
+    g.clip();
+    // Drain
+    ellipse(g, 0, 0, s * 0.075, s * 0.075);
+    g.fillStyle = diag(g, s * 0.075, ...STEEL);
+    g.fill();
+    ellipse(g, 0, 0, s * 0.052, s * 0.052);
+    g.fillStyle = '#1b1d1e';
+    g.fill();
+    // Soapy water, cloudy blue-grey
+    g.fillStyle = rad(g, -b * 0.1, -b * 0.1, 0, 0, 0, b * 0.7, [0, 'rgba(176,204,210,0.5)'], [1, 'rgba(96,126,134,0.62)']);
+    g.fillRect(-b / 2, -b / 2, b, b);
+    const n = Math.round(clamp(o.amount) * 6);
+    const spots = [[-0.1, 0.1], [0.13, -0.06], [-0.09, -0.12], [0.11, 0.14], [-0.02, 0.02], [0.05, -0.04]];
+    for (let i = 0; i < n; i++) miniPlate(g, spots[i][0] * s, spots[i][1] * s, s * 0.225, o.rnd, true);
+    // Suds gather along the edges
+    for (let i = 0; i < 130; i++) {
+      const a = o.rnd() * TAU, q = b * (0.36 + o.rnd() * 0.14), r = s * (0.008 + o.rnd() * 0.026);
+      const x = clamp(Math.cos(a) * q * 1.3, -b / 2, b / 2), y = clamp(Math.sin(a) * q * 1.3, -b / 2, b / 2);
+      if (Math.sin(a * 3 + 1) < -0.2) continue;
+      ellipse(g, x, y, r, r);
+      g.fillStyle = 'rgba(240,247,250,0.62)';
+      g.fill();
+      g.lineWidth = s * 0.003;
+      g.strokeStyle = 'rgba(110,140,155,0.45)';
+      g.stroke();
+      gloss(g, x - r * 0.3, y - r * 0.35, r * 0.5, r * 0.35, 0, 1);
+    }
+    roundRect(g, -b / 2, -b / 2, b, b, s * 0.12);
+    bevel(g, s * 0.1, b / 2, 0.2, 0.55, true);
+    g.restore();
+    roundRect(g, -b / 2, -b / 2, b, b, s * 0.12);
+    bevel(g, s * 0.018, b / 2, 1, 0.55, true);
+    g.restore();
+    // Swan-neck tap
+    layer(g, s, (q) => {
+      q.lineCap = 'round';
+      for (const [lw, c, dx] of [[0.085, '#5d6367', 0], [0.066, '#c4c9cd', -0.004], [0.018, '#ffffff', -0.02]]) {
+        q.lineWidth = s * lw;
+        q.strokeStyle = c;
+        q.beginPath();
+        q.moveTo(dx * s, -s * 0.4);
+        q.lineTo(dx * s, -s * 0.13);
+        q.stroke();
+      }
+      q.translate(0, -s * 0.4);
+      ellipse(q, 0, 0, s * 0.068, s * 0.068);
+      q.fillStyle = diag(q, s * 0.068, ...STEEL);
+      q.fill();
+      spin(q, s * 0.068, 0.5);
+      roundRect(q, s * 0.03, -s * 0.018, s * 0.15, s * 0.036, s * 0.016);
+      q.fillStyle = lin(q, 0, -s * 0.018, 0, s * 0.018, [0, '#ffffff'], [0.5, '#aab0b4'], [1, '#5b6165']);
+      q.fill();
+    }, { blur: 0.03, dx: 0.02, dy: 0.03, a: 0.55 }, 1.1);
+  }, { blur: 0.045, dx: 0.018, dy: 0.028, a: 0.45 });
+}, { group: 'prop', steps: [{ amount: 0 }, { amount: 0.5 }, { amount: 1 }] });
+
+// LPG cylinder from above. o.level 0..1 drives the regulator's gauge.
+register('prop_gas', (ctx, s, o) => {
+  const paintC = [196, 82, 34];
+  layer(ctx, s, (g) => {
+    const R = s * 0.45;
+    // Hose leaves to the lower right, under everything
+    g.lineCap = 'round';
+    for (const [lw, c] of [[0.062, '#8a3a08'], [0.046, '#e07a1c'], [0.012, 'rgba(255,225,180,0.85)']]) {
+      g.lineWidth = s * lw;
+      g.strokeStyle = c;
+      g.beginPath();
+      g.moveTo(s * 0.1, s * 0.12);
+      g.bezierCurveTo(s * 0.32, s * 0.2, s * 0.24, s * 0.44, s * 0.48, s * 0.47);
+      g.stroke();
+    }
+    layer(g, s, (b) => {
+      // Shoulder of the cylinder
+      ellipse(b, 0, 0, R, R);
+      b.fillStyle = rad(b, -R * 0.4, -R * 0.42, R * 0.05, 0, 0, R, [0, col(tone(paintC, 0.42))], [0.35, col(paintC)], [0.8, col(tone(paintC, -0.35))], [1, col(tone(paintC, -0.62))]);
+      b.fill();
+      b.save();
+      b.clip();
+      texture(b, -R, -R, R * 2, R * 2, noiseTex(512, 81, 32, 32, 1.6), 0.4, 'soft-light');
+      // Knocks and rust from the lorry
+      for (let i = 0; i < 26; i++) {
+        const a = o.rnd() * TAU, q = R * (0.62 + o.rnd() * 0.36), r = s * (0.004 + o.rnd() * 0.018);
+        blobPath(b, Math.cos(a) * q, Math.sin(a) * q, r * 1.7, r * 0.8, o.rnd, 0.4, 7, a + 1.57);
+        b.fillStyle = i % 3 ? 'rgba(84,44,24,0.6)' : 'rgba(210,205,196,0.5)';
+        b.fill();
+      }
+      b.restore();
+      gloss(b, -R * 0.58, -R * 0.6, R * 0.32, R * 0.12, -0.78, 0.65);
+      // Collar: a guard ring with three hand holes
+      const C = R * 0.66;
+      shade(b, R * 0.06, R * 0.09, C * 1.22, C * 1.22, 0.65);
+      ellipse(b, 0, 0, C, C);
+      b.fillStyle = diag(b, C, [0, col(tone(paintC, 0.45))], [0.5, col(tone(paintC, -0.08))], [1, col(tone(paintC, -0.5))]);
+      b.fill();
+      ring(b, C * 0.985, C * 0.035, 0.85, 0.4);
+      ellipse(b, 0, 0, C * 0.86, C * 0.86);
+      b.fillStyle = diag(b, C * 0.86, [0, '#2b120a'], [0.6, '#5a2815'], [1, '#8d4423']);
+      b.fill();
+      for (let i = 0; i < 3; i++) {
+        const a = -0.3 + (i * TAU) / 3;
+        b.lineWidth = C * 0.17;
+        b.strokeStyle = '#2a120a';
+        b.beginPath();
+        b.arc(0, 0, C * 0.93, a, a + 0.62);
+        b.stroke();
+      }
+    }, { blur: 0.02, dx: 0.008, dy: 0.012, a: 0.4 }, 1.1);
+    // Regulator body and dial
+    layer(g, s, (b) => {
+      roundRect(b, -s * 0.02, -s * 0.045, s * 0.27, s * 0.09, s * 0.03);
+      b.save();
+      b.rotate(0.78);
+      roundRect(b, 0, -s * 0.045, s * 0.25, s * 0.09, s * 0.03);
+      b.fillStyle = lin(b, 0, -s * 0.045, 0, s * 0.045, [0, '#f1d58e'], [0.4, '#c29038'], [1, '#6b4712']);
+      b.fill();
+      b.restore();
+      const D = s * 0.185;
+      ellipse(b, 0, 0, D, D);
+      b.fillStyle = diag(b, D, ...STEEL);
+      b.fill();
+      ring(b, D * 0.97, D * 0.07, 1, 0.5);
+      ellipse(b, 0, 0, D * 0.83, D * 0.83);
+      b.fillStyle = diag(b, D, [0, '#d9d6cb'], [0.5, '#fbf9f2'], [1, '#ffffff']);
+      b.fill();
+      const a0 = Math.PI * 0.75, sweep = Math.PI * 1.5;
+      for (const [f, t, c] of [[0, 0.2, '#c8102e'], [0.2, 0.45, '#e0a526'], [0.45, 1, '#3f8f4a']]) {
+        b.lineWidth = D * 0.17;
+        b.lineCap = 'butt';
+        b.strokeStyle = c;
+        b.beginPath();
+        b.arc(0, 0, D * 0.62, a0 + sweep * f, a0 + sweep * t);
+        b.stroke();
+      }
+      const a = a0 + sweep * clamp(o.level);
+      b.lineCap = 'round';
+      for (const [c, off] of [['rgba(0,0,0,0.3)', 0.05], ['#16171a', 0]]) {
+        b.strokeStyle = c;
+        b.lineWidth = D * 0.1;
+        b.beginPath();
+        b.moveTo(-Math.cos(a) * D * 0.18 + off * D, -Math.sin(a) * D * 0.18 + off * D);
+        b.lineTo(Math.cos(a) * D * 0.66 + off * D, Math.sin(a) * D * 0.66 + off * D);
+        b.stroke();
+      }
+      ellipse(b, 0, 0, D * 0.13, D * 0.13);
+      b.fillStyle = '#16171a';
+      b.fill();
+      gloss(b, -D * 0.3, -D * 0.4, D * 0.45, D * 0.16, -0.6, 0.85);
+    }, { blur: 0.035, dx: 0.02, dy: 0.03, a: 0.6 }, 1.1);
+  }, { blur: 0.06, dx: 0.028, dy: 0.04, a: 0.5 });
+}, { group: 'prop', steps: [{ level: 1 }, { level: 0.5 }, { level: 0.05 }] });
+
+// Pedal bin with a black liner. o.level 0..1 = how full of scraps.
+register('prop_bin', (ctx, s, o) => {
+  const level = clamp(o.level);
+  layer(ctx, s, (g) => {
+    const R = s * 0.47;
+    // Grey tub under the liner
+    ellipse(g, 0, 0, R, R);
+    g.fillStyle = diag(g, R, [0, '#9aa3a0'], [0.5, '#69716e'], [1, '#3a403e']);
+    g.fill();
+    ring(g, R * 0.98, R * 0.04, 0.8, 0.45);
+    // Liner folded over the rim
+    blobPath(g, 0, 0, R * 0.945, R * 0.945, o.rnd, 0.03, 26);
+    g.fillStyle = diag(g, R, [0, '#4b4d52'], [0.5, '#26272a'], [1, '#111214']);
+    g.fill();
+    g.save();
+    g.clip();
+    for (let i = 0; i < 46; i++) {
+      // Plastic pleats running over the edge, each with its own glint
+      const a = (i / 46) * TAU + o.rnd() * 0.1, lit = 0.5 + 0.5 * Math.cos(a + Math.PI * 0.75);
+      g.strokeStyle = i % 2 ? `rgba(235,240,250,${0.08 + lit * 0.5 * o.rnd()})` : 'rgba(0,0,0,0.5)';
+      g.lineWidth = s * (0.004 + o.rnd() * 0.009);
+      g.beginPath();
+      g.moveTo(Math.cos(a) * R * 0.74, Math.sin(a) * R * 0.74);
+      g.quadraticCurveTo(Math.cos(a + 0.07) * R * 0.86, Math.sin(a + 0.07) * R * 0.86, Math.cos(a + 0.02) * R * 0.95, Math.sin(a + 0.02) * R * 0.95);
+      g.stroke();
+    }
+    g.restore();
+    // Opening
+    const I = R * 0.77;
+    ellipse(g, 0, 0, I, I);
+    g.fillStyle = diag(g, I, [0, '#050506'], [0.6, '#131416'], [1, '#33353a']);
+    g.fill();
+    g.save();
+    g.clip();
+    creases(g, I * 1.8, I * 1.8, 16, o.rnd, 0.05);
+    if (level > 0.02) {
+      // Scraps rise and spread as the bin fills
+      const P = I * lerp(0.55, 1, level);
+      shade(g, P * 0.05, P * 0.08, P * 1.15, P * 1.15, 0.8);
+      scatter(Math.round(30 + 60 * level), o.rnd, P * 0.92, P * 0.92, (x, y, rot, i) => {
+        const k = i % 6, r = s * (0.03 + o.rnd() * 0.03);
+        shade(g, x + r * 0.2, y + r * 0.3, r * 1.3, r * 1.2, 0.5);
+        g.save();
+        g.translate(x, y);
+        g.rotate(rot);
+        if (k === 0) {
+          // Crumpled tissue
+          blobPath(g, 0, 0, r * 1.25, r, o.rnd, 0.28, 9);
+          g.fillStyle = '#ddd8cc';
+          g.fill();
+          g.clip();
+          creases(g, r * 2.4, r * 2, 7, o.rnd, 0.2);
+        } else if (k === 1) {
+          // Banana-leaf scrap
+          blobPath(g, 0, 0, r * 1.4, r * 0.6, o.rnd, 0.2, 9);
+          g.fillStyle = lin(g, 0, -r * 0.6, 0, r * 0.6, [0, '#6f9a45'], [1, '#33551f']);
+          g.fill();
+        } else if (k === 2) {
+          // Egg shell
+          ellipse(g, 0, 0, r * 0.8, r * 0.62);
+          g.fillStyle = rad(g, r * 0.1, r * 0.1, 0, 0, 0, r * 0.8, [0, '#a98668'], [0.75, '#d9b18c'], [1, '#f3dcc2']);
+          g.fill();
+        } else if (k === 3) {
+          // Burnt lump
+          blobPath(g, 0, 0, r, r * 0.8, o.rnd, 0.25, 9);
+          g.fillStyle = col(vary([52, 32, 20], o.rnd, 0.2));
+          g.fill();
+          gloss(g, -r * 0.3, -r * 0.3, r * 0.3, r * 0.15, 0, 0.35);
+        } else if (k === 4) {
+          // Onion skin
+          blobPath(g, 0, 0, r, r * 0.55, o.rnd, 0.3, 8);
+          g.fillStyle = 'rgba(168,84,74,0.9)';
+          g.fill();
+          gloss(g, 0, -r * 0.2, r * 0.6, r * 0.12, 0, 0.5);
+        } else {
+          // Chilli stub or orange peel
+          blobPath(g, 0, 0, r * 0.95, r * 0.35, o.rnd, 0.2, 8);
+          g.fillStyle = o.rnd() > 0.5 ? '#b5281a' : '#cf8420';
+          g.fill();
+          gloss(g, -r * 0.2, -r * 0.1, r * 0.4, r * 0.09, 0, 0.6);
+        }
+        g.restore();
+      }, 0.6);
+    }
+    ellipse(g, 0, 0, I, I);
+    bevel(g, I * lerp(0.42, 0.16, level), I, 0.05, 0.75, true);
+    g.restore();
+    ring(g, I, s * 0.012, 0.4, 0.7, true);
+    gloss(g, -R * 0.62, -R * 0.62, R * 0.22, R * 0.04, -0.78, 0.6);
+  }, { blur: 0.06, dx: 0.028, dy: 0.04, a: 0.5 });
+}, { group: 'prop', steps: [{ level: 0 }, { level: 0.5 }, { level: 1 }] });
+
+// Chrome service bell on a black base.
+register('prop_bell', (ctx, s) => {
+  layer(ctx, s, (g) => {
+    const B = s * 0.45, R = s * 0.37;
+    ellipse(g, 0, 0, B, B);
+    g.fillStyle = diag(g, B, [0, '#56585b'], [0.5, '#1f2022'], [1, '#08080a']);
+    g.fill();
+    ring(g, B * 0.97, B * 0.04, 0.7, 0.3);
+    layer(g, s * 0.8, (q) => {
+      // Dome: bright sky top-left, dark kitchen band, warm counter bounce at the bottom-right
+      ellipse(q, 0, 0, R, R);
+      q.fillStyle = rad(q, -R * 0.32, -R * 0.36, R * 0.04, 0, 0, R, [0, '#ffffff'], [0.22, '#e4e8eb'], [0.5, '#9da4aa'], [0.7, '#4e5358'], [0.84, '#888e93'], [0.95, '#d8d2c4'], [1, '#6b6a66']);
+      q.fill();
+      spin(q, R, 0.35);
+      ring(q, R * 0.97, R * 0.04, 0.9, 0.55);
+      ring(q, R * 0.72, R * 0.02, 0.35, 0.15, true);
+      // Window reflected in the chrome
+      q.save();
+      q.rotate(-0.78);
+      for (const x of [-0.13, 0.13]) {
+        roundRect(q, (x - 0.1) * R, -R * 0.74, R * 0.2, R * 0.24, R * 0.04);
+        q.fillStyle = lin(q, 0, -R * 0.74, 0, -R * 0.5, [0, 'rgba(255,255,255,0.95)'], [1, 'rgba(255,255,255,0.3)']);
+        q.fill();
+      }
+      q.restore();
+      gloss(q, R * 0.5, R * 0.56, R * 0.3, R * 0.07, -0.78, 0.75);
+      // Plunger
+      layer(q, s * 0.3, (p) => {
+        const k = s * 0.075;
+        ellipse(p, 0, 0, k * 1.35, k * 1.35);
+        p.fillStyle = diag(p, k * 1.35, [0, '#dfe2e4'], [1, '#4f5459']);
+        p.fill();
+        ellipse(p, 0, 0, k, k);
+        p.fillStyle = rad(p, -k * 0.35, -k * 0.4, k * 0.05, 0, 0, k, [0, '#ffffff'], [0.35, '#c9ced1'], [0.75, '#6d7377'], [1, '#a9aeb1']);
+        p.fill();
+        gloss(p, -k * 0.35, -k * 0.4, k * 0.35, k * 0.2, -0.7, 1);
+      }, { blur: 0.12, dx: 0.07, dy: 0.1, a: 0.65 }, 2);
+    }, { blur: 0.06, dx: 0.03, dy: 0.045, a: 0.7 }, 1.3);
+  }, { blur: 0.06, dx: 0.03, dy: 0.045, a: 0.5 });
+}, { group: 'prop' });
+
+// Stack of clean plates. o.amount 0..1 = how many are left; at 0 only the rack shows.
+register('prop_plates', (ctx, s, o) => {
+  layer(ctx, s, (g) => {
+    const n = Math.round(clamp(o.amount) * 8), r = s * 0.385, bx = s * 0.045, by = s * 0.05;
+    // Wire rack
+    g.lineCap = 'round';
+    for (const [lw, c, d] of [[0.026, '#54595d', 0.004], [0.017, '#c9ced1', 0], [0.005, '#ffffff', -0.004]]) {
+      g.lineWidth = s * lw;
+      g.strokeStyle = c;
+      g.beginPath();
+      for (let i = -3; i <= 3; i++) {
+        const y = i * s * 0.115 + d * s, hw = Math.sqrt(Math.max(0, (s * 0.42) ** 2 - y * y));
+        g.moveTo(-hw, y);
+        g.lineTo(hw, y);
+      }
+      g.stroke();
+      ellipse(g, d * s, d * s, s * 0.44, s * 0.44);
+      g.stroke();
+    }
+    // Each plate sits a little up-left of the one below, so the stack shows its height
+    for (let i = 0; i < n; i++) miniPlate(g, bx - i * s * 0.0125 + (o.rnd() - 0.5) * s * 0.006, by - i * s * 0.0145, r, o.rnd, false);
+  }, { blur: 0.045, dx: 0.02, dy: 0.03, a: 0.45 });
+}, { group: 'prop', steps: [{ amount: 0 }, { amount: 0.4 }, { amount: 1 }] });
+
+// Bulldog clip that holds a docket to the rail. Drawn about s wide, s * 0.6 tall.
+register('prop_docket_clip', (ctx, s) => {
+  layer(ctx, s, (g) => {
+    const w = s * 0.86;
+    // Sprung wire arms folded flat
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    for (const [lw, c, d] of [[0.05, '#5a5f63', 0], [0.034, '#cdd2d5', -0.004], [0.01, '#ffffff', -0.014]]) {
+      g.lineWidth = s * lw;
+      g.strokeStyle = c;
+      g.beginPath();
+      g.moveTo(-w * 0.2 + d * s, s * 0.02);
+      g.lineTo(-w * 0.13 + d * s, -s * 0.26);
+      g.quadraticCurveTo(0, -s * 0.36 + d * s, w * 0.13 + d * s, -s * 0.26);
+      g.lineTo(w * 0.2 + d * s, s * 0.02);
+      g.stroke();
+    }
+    // Folded steel jaw
+    layer(g, s, (q) => {
+      q.beginPath();
+      q.moveTo(-w * 0.42, -s * 0.07);
+      q.lineTo(w * 0.42, -s * 0.07);
+      q.quadraticCurveTo(w * 0.47, -s * 0.06, w * 0.48, 0);
+      q.lineTo(w * 0.5, s * 0.21);
+      q.lineTo(-w * 0.5, s * 0.21);
+      q.lineTo(-w * 0.48, 0);
+      q.quadraticCurveTo(-w * 0.47, -s * 0.06, -w * 0.42, -s * 0.07);
+      q.closePath();
+      q.fillStyle = lin(q, 0, -s * 0.07, 0, s * 0.21, [0, '#5b5e62'], [0.14, '#dfe3e6'], [0.3, '#8d9398'], [0.62, '#5b6065'], [0.85, '#3f4347'], [1, '#777c80']);
+      q.fill();
+      q.save();
+      q.clip();
+      texture(q, -w / 2, -s * 0.1, w, s * 0.35, noiseTex(512, 11, 256, 1.2, 1), 0.22, 'overlay');
+      gloss(q, -w * 0.22, -s * 0.012, w * 0.3, s * 0.02, 0, 0.9);
+      gloss(q, w * 0.25, s * 0.09, w * 0.16, s * 0.04, -0.5, 0.35);
+      // Lip that bites the paper
+      q.fillStyle = 'rgba(0,0,0,0.45)';
+      q.fillRect(-w / 2, s * 0.17, w, s * 0.012);
+      q.restore();
+    }, { blur: 0.03, dx: 0.01, dy: 0.02, a: 0.5 }, 1.1);
+  }, { blur: 0.05, dx: 0.02, dy: 0.04, a: 0.45 });
+}, { group: 'prop' });

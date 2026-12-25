@@ -1,0 +1,70 @@
+import { beforeEach, expect, test } from 'bun:test';
+import { defaultSave, loadSave, resetSave, writeSave } from '../js/app/save.js';
+
+const KEY = 'warung-rush-2-save';
+
+function fakeStorage() {
+  const map = new Map();
+  return {
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
+  };
+}
+
+beforeEach(() => { globalThis.localStorage = fakeStorage(); });
+
+test('no save gives the default', () => {
+  expect(loadSave()).toEqual(defaultSave());
+});
+
+test.each(['not json {', '', 'null', '7', '"text"', '[]', '{"v":0}', '{"v":0,"rm":500}', '{"rm":500}'])(
+  'unusable save %p gives the default',
+  (raw) => {
+    localStorage.setItem(KEY, raw);
+    expect(loadSave()).toEqual(defaultSave());
+  },
+);
+
+test('partial save keeps known fields and fills the rest', () => {
+  localStorage.setItem(KEY, JSON.stringify({
+    v: 1, rm: 42.5, medals: { v1d1: { medal: 3, rating: 0.95, santai: false } }, settings: { santai: true }, junk: 1,
+  }));
+  const want = defaultSave();
+  want.rm = 42.5;
+  want.medals = { v1d1: { medal: 3, rating: 0.95, santai: false } };
+  want.settings.santai = true;
+  expect(loadSave()).toEqual(want);
+});
+
+test('fields of the wrong type fall back to their default', () => {
+  localStorage.setItem(KEY, JSON.stringify({
+    v: 1, rm: null, medals: [], upgrades: 'x', dishes: {}, cosmetics: { owned: null }, settings: { sfx: '1' }, seen: 3,
+  }));
+  expect(loadSave()).toEqual(defaultSave());
+});
+
+test('writeSave then loadSave round-trips', () => {
+  const save = defaultSave();
+  save.rm = 120;
+  save.upgrades.bay = 2;
+  save.dishes.push('murtabak');
+  save.settings.music = 0;
+  save.seen.techniques.push('toss');
+  save.lastMenu.v1d1 = ['teh_tarik', 'nasi_lemak'];
+  writeSave(save);
+  expect(loadSave()).toEqual(save);
+});
+
+test('resetSave stores and returns a fresh save', () => {
+  writeSave({ ...defaultSave(), rm: 9 });
+  expect(resetSave()).toEqual(defaultSave());
+  expect(loadSave()).toEqual(defaultSave());
+});
+
+test('blocked or full storage does not throw', () => {
+  const fail = () => { throw new Error('blocked'); };
+  globalThis.localStorage = { getItem: fail, setItem: fail };
+  expect(loadSave()).toEqual(defaultSave());
+  expect(() => writeSave(defaultSave())).not.toThrow();
+});

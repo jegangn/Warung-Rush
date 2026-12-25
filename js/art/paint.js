@@ -283,3 +283,60 @@ export function curl(ctx, x, y, rot, len, w, c, rnd, hi = 0.3, wig = 0.25) {
     ctx.stroke();
   }
 }
+
+// ---- gradients and edges (used by the cookware painters) ----
+const ramp = (g, stops) => {
+  for (const [t, c] of stops) g.addColorStop(t, c);
+  return g;
+};
+export const lin = (ctx, x0, y0, x1, y1, ...stops) => ramp(ctx.createLinearGradient(x0, y0, x1, y1), stops);
+export const rad = (ctx, x0, y0, r0, x1, y1, r1, ...stops) => ramp(ctx.createRadialGradient(x0, y0, r0, x1, y1, r1), stops);
+
+// Stroke the current path as a soft edge lit from the top-left. k = half-size of the shape.
+// sunk: the edge steps down, so the top-left is in shadow and the bottom-right catches the light.
+export function bevel(ctx, w, k, light = 0.6, dark = 0.4, sunk = false) {
+  const L = (a) => `rgba(255,255,255,${a})`, D = (a) => `rgba(0,0,0,${a})`;
+  const d = k * 0.72;
+  ctx.lineWidth = w;
+  ctx.strokeStyle = sunk
+    ? lin(ctx, -d, -d, d, d, [0, D(dark)], [0.45, D(0)], [0.55, L(0)], [1, L(light)])
+    : lin(ctx, -d, -d, d, d, [0, L(light)], [0.45, L(0)], [0.55, D(0)], [1, D(dark)]);
+  ctx.stroke();
+}
+
+export function ring(ctx, r, w, light, dark, sunk) {
+  ellipse(ctx, 0, 0, r, r);
+  bevel(ctx, w, r, light, dark, sunk);
+}
+
+// Turned-metal sheen: bright and dark wedges around the centre. Skipped where conic gradients are missing.
+export function spin(ctx, r, a = 0.3) {
+  if (!ctx.createConicGradient) return;
+  const g = ctx.createConicGradient(0, 0, 0);
+  [[0, -0.4], [0.12, 0.6], [0.24, -0.5], [0.36, 0.1], [0.48, -0.45], [0.625, 1], [0.76, -0.5], [0.87, 0.2], [1, -0.4]].forEach(([t, k]) => {
+    g.addColorStop(t, k > 0 ? `rgba(255,255,255,${a * k})` : `rgba(0,0,0,${-a * k})`);
+  });
+  ctx.fillStyle = g;
+  ellipse(ctx, 0, 0, r, r);
+  ctx.fill();
+}
+
+// Paper folds: each crease is a thin fan, dark on one side and light on the other. Clip first.
+export function creases(ctx, w, h, n, rnd, a = 0.1) {
+  for (let i = 0; i < n; i++) {
+    const x = (rnd() - 0.5) * w, y = (rnd() - 0.5) * h, rot = rnd() * TAU;
+    const len = Math.min(w, h) * (0.2 + rnd() * 0.5), wid = len * (0.12 + rnd() * 0.25);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    for (const sd of [-1, 1]) {
+      ctx.fillStyle = lin(ctx, 0, 0, 0, sd * wid, [0, sd > 0 ? `rgba(40,30,20,${a})` : `rgba(255,255,255,${a * 2.4})`], [1, sd > 0 ? 'rgba(40,30,20,0)' : 'rgba(255,255,255,0)']);
+      ctx.beginPath();
+      ctx.moveTo(-len / 2, 0);
+      ctx.lineTo(len / 2, 0);
+      ctx.lineTo(len * (rnd() - 0.5) * 0.6, sd * wid);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}

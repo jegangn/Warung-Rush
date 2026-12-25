@@ -1,0 +1,119 @@
+:root {
+  --steel-900: #1b1d1f;
+  --steel-800: #2a2d30;
+  --steel-700: #3a3e42;
+  --paper: #f4efe4;
+  --ink: #22201c;
+  --red: #c8102e;
+  --turmeric: #e0a526;
+  --pandan: #3f8f4a;
+  --font-head: 'Barlow Condensed', sans-serif;
+  --font-body: 'Barlow', sans-serif;
+  --font-docket: 'Courier Prime', monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  background: var(--steel-900);
+  color: var(--paper);
+  font: 500 26px/1.35 var(--font-body);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+h1, h2, h3 { font-family: var(--font-head); font-weight: 700; line-height: 1.05; }
+button, input { font: inherit; color: inherit; }
+
+/* ---- stage: 1600x900, scaled by js/app/stage.js to fit #viewport ---- */
+#viewport {
+  position: fixed;
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+#stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1600px;
+  height: 900px;
+  transform-origin: 0 0;
+  overflow: hidden;
+  touch-action: none;
+}
+.screen { position: absolute; inset: 0; }
+
+/* The page never scrolls: a list that must scroll opts in with this class. */
+.scroll { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+
+/* ---- controls: 94 stage px is 60 px on a 1024-wide iPad ---- */
+.btn {
+  min-width: 94px;
+  min-height: 94px;
+  padding: 0 36px;
+  border: 0;
+  border-radius: 8px;
+  background: linear-gradient(#4a4f54, var(--steel-700));
+  color: var(--paper);
+  font: 600 34px/1 var(--font-head);
+  letter-spacing: .02em;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 4px 10px rgb(0 0 0 / .4);
+  transition: filter .12s, transform .08s;
+}
+.btn-primary { background: linear-gradient(#d92a45, var(--red)); }
+.btn:hover { filter: brightness(1.08); }
+.btn.pressed { transform: translateY(2px); filter: brightness(.88); }
+.btn:disabled { opacity: .45; cursor: default; filter: none; }
+:focus-visible { outline: 4px solid var(--turmeric); outline-offset: 3px; }
+
+.card {
+  padding: 40px;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 14px 34px rgb(0 0 0 / .45);
+}
+
+/* ---- rotate prompt ---- */
+#rotate { display: none; }
+@media (orientation: portrait) {
+  #rotate {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    padding: 24px;
+    background: var(--steel-900);
+    text-align: center;
+    font-size: 18px;
+  }
+  #rotate h2 { font-size: 34px; }
+  #rotate .phone {
+    width: 132px;
+    height: 74px;
+    border: 5px solid var(--paper);
+    border-radius: 12px;
+    box-shadow: inset -10px 0 0 var(--steel-700);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* ---- stub screens: goes with js/ui/screens/_stub.js ---- */
+.stub { position: absolute; inset: 120px 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 50px; }
+.stub h1 { font-size: 120px; text-transform: capitalize; }
+.stub nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; }

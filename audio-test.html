@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio test (dev page)</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; margin: 24px; background: #1b1d1f; color: #eee; }
+  h2 { font-size: 16px; margin: 24px 0 8px; }
+  button { font: inherit; padding: 12px 16px; margin: 0 6px 8px 0; background: #34383c; color: #fff; border: 1px solid #555; border-radius: 4px; }
+  label { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+  label span { width: 80px; }
+  input[type=range] { width: 320px; max-width: 60vw; }
+</style>
+</head>
+<body>
+<h1>Audio test</h1>
+<h2>One-shots</h2><div id="shots"></div>
+<h2>Loops</h2><div id="loops"></div>
+<h2>Music and volume</h2>
+<label><span>Music</span><input id="music" type="checkbox"></label>
+<div id="volumes"></div>
+<button id="stop">Stop all</button>
+<script type="module">
+import { createAudio } from './js/audio/audio.js';
+
+// Written out from Contract C4 on purpose, so a name missing from audio.js shows up in selfTest().
+const SHOTS = 'tap wrong add chop pour tarik toss flip sizzle_in pull burnt bell docket serve_sempurna serve_sedap serve_bolehlah serve_gagal expire coin buy wash gas bin rush medal page ignite'.split(' ');
+const LOOPS = 'sizzle fry boil grill rain crowd fan'.split(' ');
+
+const $ = (id) => document.getElementById(id);
+const audio = createAudio();
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => audio.unlock(), true);
+
+for (const name of SHOTS) {
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.onclick = () => { audio.unlock(); audio.play(name); };
+  $('shots').append(b);
+}
+function slider(parent, name, value, oninput) {
+  const label = document.createElement('label');
+  const input = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1, step: 0.01 });
+  input.value = value;
+  input.oninput = () => { audio.unlock(); oninput(+input.value); };
+  label.append(Object.assign(document.createElement('span'), { textContent: name }), input);
+  $(parent).append(label);
+  return input;
+}
+const loopInputs = LOOPS.map((name) => slider('loops', name, 0, (v) => audio.loop(name, v)));
+slider('volumes', 'sfx', 1, (sfx) => audio.setVolumes({ sfx }));
+slider('volumes', 'music', 1, (music) => audio.setVolumes({ music }));
+$('music').onchange = (e) => { audio.unlock(); audio.music(e.target.checked); };
+$('stop').onclick = () => { audio.stopAll(); $('music').checked = false; for (const i of loopInputs) i.value = 0; };
+
+// Returns the names that threw or that audio.js does not know. Expected: [].
+window.selfTest = async () => {
+  const failed = [];
+  const attempt = (name, fn) => { try { fn(); } catch (e) { failed.push(name); console.warn(name, e); } };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const warn = console.warn;
+  console.warn = (...a) => { if (String(a[0]).startsWith('audio: unknown')) failed.push(a[0]); warn(...a); };
+  const a = createAudio();
+  const everything = () => {
+    for (const n of SHOTS) attempt(n, () => a.play(n));
+    for (const n of LOOPS) attempt(n, () => a.loop(n, 0.5));
+    attempt('music on', () => a.music(true));
+    attempt('setVolumes', () => a.setVolumes({ sfx: 0.8, music: 0.5 }));
+  };
+  attempt('before unlock', () => { everything(); a.stopAll(); });
+  attempt('unlock', () => a.unlock());
+  everything();
+  await wait(200);
+  for (const n of LOOPS) attempt(n, () => a.loop(n, 0));
+  attempt('music off', () => a.music(false));
+  for (let i = 0; i < 100; i++) attempt('spam', () => { a.play('bell'); a.loop('sizzle', (i % 10) / 10); });
+  attempt('odd options', () => a.play('pour', { gain: NaN, rate: 99, duration: 2 }));
+  attempt('stopAll', () => a.stopAll());
+  await wait(700); // let the fade-out timers run
+  console.warn = warn;
+  return failed;
+};
+</script>
+</body>
+</html>
