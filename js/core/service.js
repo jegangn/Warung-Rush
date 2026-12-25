@@ -21,7 +21,7 @@ const QUEUE_STEP = 1.2;
 const RUSH_SPEED = 1 / 0.55; // how much faster orders come in a rush
 const RUSH_WARN = 8;
 const RUSH_PAY = 1.5;
-const RUSH_MIN_SERVED = 2;
+const RUSH_MIN_SERVED = 1;
 const ENDLESS_RUSH = { first: 60, every: 90, len: 25 };
 
 const DEFAULT_DAY = { twist: null, duration: 180, spawn: [8, 11], maxTickets: 4, rushes: [], modChance: 0.15 };

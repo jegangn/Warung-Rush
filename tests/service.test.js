@@ -736,13 +736,13 @@ describe('rush', () => {
     expect(sv.state.stats).toMatchObject({ rushes: 1, rushesClean: 1, rushBonus: 4.5 });
     expect(sv.state.stats.tips).toBeCloseTo(before + 4.5);
   });
-  test('one order, a failed order or a lost customer spoils the rush', () => {
+  test('a failed order or a lost customer spoils the rush; one good order is enough', () => {
     const end = play => {
       const sv = rushDay([{ at: 0.1, len: 10 }]);
       run(sv, 11); play(sv); run(sv, 10);
       return rushEvents(sv).at(-1);
     };
-    expect(end(sv => serveOne(sv))).toEqual({ type: 'rush_end', clean: false, bonus: 0, served: 1 });
+    expect(end(sv => serveOne(sv))).toEqual({ type: 'rush_end', clean: true, bonus: 1.5, served: 1 });
     expect(end(sv => { serveOne(sv); serveOne(sv); serveOne(sv, 3); })).toEqual({ type: 'rush_end', clean: false, bonus: 0, served: 3 });
     expect(end(sv => { serveOne(sv); serveOne(sv); tk(sv).patience = 0.1; })).toEqual({ type: 'rush_end', clean: false, bonus: 0, served: 2 });
   });
