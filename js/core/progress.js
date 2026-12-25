@@ -5,6 +5,8 @@ import { sen } from './grading.js';
 // Same numbers as VENUES[].unlockPoints. dayUnlocked(save, day) receives no venue, so it needs them here.
 const UNLOCK_POINTS = [0, 10, 24, 40, 58];
 
+const LAST_DAY = 'v5d8'; // a medal here ends the campaign
+
 const MULS = {
   heatlamp: [1, 1.25, 1.5, 1.75],
   burner: [1, 0.9, 0.82, 0.75],
@@ -47,10 +49,13 @@ export function dishAvailable(save, dish, venue, data) {
     && [...appliancesOf(dish, data?.BATCHES ?? {})].every(a => bays.includes(a));
 }
 
+const addTotals = (totals, { served, happy, sempurna, rushes }) => Object.fromEntries(
+  Object.entries({ served, happy, perfect: sempurna, rushes }).map(([k, n]) => [k, (totals?.[k] ?? 0) + n]));
+
 /** In endless mode `dayId` is the venue id and the score is the number of orders served that were not Gagal. */
 export function applyDayResult(save, dayId, result, mode) {
   if (mode === 'practice') return save;
-  const next = { ...save, rm: sen(save.rm + result.total) };
+  const next = { ...save, rm: sen(save.rm + result.total), totals: addTotals(save.totals, result.stats) };
   if (mode === 'endless') {
     const score = result.stats.served - result.stats.gagal;
     next.endless = { ...save.endless, [dayId]: Math.max(score, save.endless?.[dayId] ?? 0) };
@@ -62,6 +67,7 @@ export function applyDayResult(save, dayId, result, mode) {
     : result.medal < old.medal ? old
     : { medal: old.medal, rating: Math.max(old.rating, result.rating), santai: old.santai && santai };
   next.medals = { ...save.medals, [dayId]: best };
+  if (dayId === LAST_DAY && result.medal > 0) next.ended = true;
   return next;
 }
 

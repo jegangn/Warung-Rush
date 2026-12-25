@@ -4,6 +4,7 @@ import { data, DISHES, DAYS, VENUES, newSave } from './fixtures.js';
 
 const medal = m => ({ medal: m, rating: m / 3, santai: false });
 const [v1, v2] = VENUES;
+const stats = { served: 10, sempurna: 6, gagal: 1, happy: 8, rushes: 2 };
 
 test('medal points add up', () => {
   expect(medalPoints(newSave())).toBe(0);
@@ -79,23 +80,43 @@ test('buy: money, levels, ownership; never mutates the save', () => {
 
 test('applyDayResult adds money and keeps the best medal', () => {
   const s0 = newSave({ rm: 10 });
-  const s1 = applyDayResult(s0, 'v1d1', { medal: 2, rating: 0.8, total: 55.5 }, 'normal');
+  const s1 = applyDayResult(s0, 'v1d1', { medal: 2, rating: 0.8, total: 55.5, stats }, 'normal');
   expect(s0.medals).toEqual({});
   expect(s1.rm).toBe(65.5);
   expect(s1.medals.v1d1).toEqual({ medal: 2, rating: 0.8, santai: false });
-  const s2 = applyDayResult(s1, 'v1d1', { medal: 1, rating: 0.6, total: 10 }, 'santai');
+  const s2 = applyDayResult(s1, 'v1d1', { medal: 1, rating: 0.6, total: 10, stats }, 'santai');
   expect(s2.rm).toBe(75.5);
   expect(s2.medals.v1d1).toEqual({ medal: 2, rating: 0.8, santai: false });
-  const s3 = applyDayResult(s2, 'v1d1', { medal: 3, rating: 0.95, total: 0 }, 'santai');
+  const s3 = applyDayResult(s2, 'v1d1', { medal: 3, rating: 0.95, total: 0, stats }, 'santai');
   expect(s3.medals.v1d1).toEqual({ medal: 3, rating: 0.95, santai: true });
-  const s4 = applyDayResult(s3, 'v1d1', { medal: 3, rating: 0.92, total: 0 }, 'normal');
+  const s4 = applyDayResult(s3, 'v1d1', { medal: 3, rating: 0.92, total: 0, stats }, 'normal');
   expect(s4.medals.v1d1).toEqual({ medal: 3, rating: 0.95, santai: false });
 });
 
 test('practice changes nothing; endless keeps the best score per venue', () => {
   const s = newSave({ rm: 5, endless: { 2: 9 } });
-  const res = { medal: 3, rating: 1, total: 50, stats: { served: 14, gagal: 2 } };
+  const res = { medal: 3, rating: 1, total: 50, stats: { ...stats, served: 14, gagal: 2 } };
   expect(applyDayResult(s, 'v1d1', res, 'practice')).toEqual(s);
   const e = applyDayResult(s, 2, res, 'endless');
   expect(e).toMatchObject({ rm: 55, endless: { 2: 12 }, medals: {} });
+});
+
+test('totals add up over days and endless, not practice; a save without totals starts at zero', () => {
+  const res = { medal: 1, rating: 0.6, total: 1, stats };
+  const { totals: _, ...old } = newSave();
+  const one = applyDayResult(old, 'v1d1', res, 'normal');
+  expect(one.totals).toEqual({ served: 10, happy: 8, perfect: 6, rushes: 2 });
+  const two = applyDayResult(one, 1, res, 'endless');
+  expect(two.totals).toEqual({ served: 20, happy: 16, perfect: 12, rushes: 4 });
+  expect(one.totals.served).toBe(10);
+  expect(applyDayResult(two, 1, res, 'practice').totals).toEqual(two.totals);
+});
+
+test('the campaign ends with a medal on the last day, and stays ended', () => {
+  const after = (save, id, medal) => applyDayResult(save, id, { medal, rating: medal / 3, total: 0, stats }, 'normal');
+  expect(after(newSave(), 'v5d7', 3).ended).toBe(false);
+  expect(after(newSave(), 'v5d8', 0).ended).toBe(false);
+  const done = after(newSave(), 'v5d8', 1);
+  expect(done.ended).toBe(true);
+  expect(after(done, 'v5d8', 0).ended).toBe(true);
 });

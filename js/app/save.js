@@ -12,6 +12,8 @@ export function defaultSave() {
     seen: { techniques: [], intro: ['audio2'] },
     endless: {},
     lastMenu: {},
+    totals: { served: 0, happy: 0, perfect: 0, rushes: 0 }, // over the whole career
+    ended: false, // the last day has a medal
   };
 }
 
@@ -34,6 +36,8 @@ function migrate(save, saved) {
   }
   // A damaged medal entry (null, a number) would crash every screen that reads medals.
   save.medals = Object.fromEntries(Object.entries(save.medals).filter(([, m]) => m && typeof m === 'object'));
+  // A campaign finished before the ending existed still gets to see it.
+  if (save.medals.v5d8?.medal > 0) save.ended = true;
   const { counter, owned } = save.cosmetics;
   if (owned.includes('venue')) return save;
   const bought = owned.some((id) => id.startsWith?.('counter_') && id !== 'counter_steel');

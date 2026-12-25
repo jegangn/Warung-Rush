@@ -3,6 +3,7 @@
 import { makeRng } from './rng.js';
 import { resolveStages, modPrice, modItems } from './recipe.js';
 import { orderGrade, payFor, tipFor, dayRating, medalFor, sen } from './grading.js';
+import { serveMood } from './mood.js';
 
 const STEP = 0.05;
 const MAX_DT = 1;
@@ -15,6 +16,13 @@ const FILL_LIMIT = 1.08;
 const FINE = 10;
 const FINE_EVERY = 10;
 const ENDLESS_LIVES = 3;
+const QUEUE_MAX = 4;
+const QUEUE_STEP = 1.2;
+const RUSH_SPEED = 1 / 0.55; // how much faster orders come in a rush
+const RUSH_WARN = 8;
+const RUSH_PAY = 1.5;
+const RUSH_MIN_SERVED = 2;
+const ENDLESS_RUSH = { first: 60, every: 90, len: 25 };
 
 const DEFAULT_DAY = { twist: null, duration: 180, spawn: [8, 11], maxTickets: 4, rushes: [], modChance: 0.15 };
 const DEFAULT_KITCHEN = { bays: [], wells: 0, freshMul: 1, portionsBonus: 0, cookMul: 1, patienceMul: 1, plates: 8, gasMul: 1, tipMul: 1, helper: 0 };
@@ -33,8 +41,8 @@ export function createService({ day, venue, menu, kitchen, mode = 'normal', seed
   const emptyWell = batchId => ({ batchId, state: 'empty', t: 0, time: 0, portions: 0, portionsMax: 0, fresh: 0, freshMax: 0 });
 
   const state = {
-    phase: 'prep', t: 0, duration: timed ? day.duration : null, rush: false, twist, mode,
-    tickets: [], selected: null,
+    phase: 'prep', t: 0, duration: timed ? day.duration : null, rush: false, rushLeft: 0, rushIn: null, twist, mode,
+    tickets: [], selected: null, queue: 0,
     bays: kitchen.bays.map(type => ({ type, item: null })),
     wells: Array.from({ length: kitchen.wells }, () => emptyWell(null)),
     chores: {
@@ -43,7 +51,8 @@ export function createService({ day, venue, menu, kitchen, mode = 'normal', seed
       bin: { level: 0, max: 6 },
       active: null,
     },
-    stats: { served: 0, sempurna: 0, sedap: 0, bolehlah: 0, gagal: 0, expired: 0, earnings: 0, tips: 0, fines: 0, streak: 0, bestStreak: 0 },
+    stats: { served: 0, sempurna: 0, sedap: 0, bolehlah: 0, gagal: 0, expired: 0, earnings: 0, tips: 0, fines: 0, streak: 0, bestStreak: 0,
+      happy: 0, sad: 0, angry: 0, rushes: 0, rushesClean: 0, rushBonus: 0 },
     result: null,
   };
   const { chores, stats, tickets, bays, wells } = state;
@@ -54,7 +63,9 @@ export function createService({ day, venue, menu, kitchen, mode = 'normal', seed
   let ticketNo = 0;
   let spawnTimer = FIRST_TICKET;
   let kenduriDone = 0;
-  let criticDue = false, criticDone = false;
+  let criticDone = false;
+  let queueT = 0;
+  let rushNo = 0, rushEnd = 0, rushWarned = false, rushServed = 0, rushClean = true; // rushNo: the next one
   let choreTime = 0, choreT = 0;
   let gasLowSent = false;
   let fineT = 0;
@@ -130,7 +141,7 @@ export function createService({ day, venue, menu, kitchen, mode = 'normal', seed
     };
     beginStage(tk);
     tickets.push(tk);
-    emit('ticket_new', { id: no, dishId: dish.id, mods, vip });
+    emit('ticket_new', { id: no, dishId: dish.id, mods, vip, customer });
   }
 
   function beginStage(tk) {
@@ -171,8 +182,10 @@ export function createService({ day, venue, menu, kitchen, mode = 'normal', seed
     dropPlate(tk);
     removeTicket(tk);
     stats.expired++;
+    stats.angry++;
     stats.streak = 0;
-    emit('ticket_expired', { id: tk.id, dishId: tk.dishId });
+    rushClean = false;
+    emit('ticket_expired', { id: tk.id, dishId: tk.dishId, customer: tk.customer, mood: 'angry' });
   }
 
   // ---------- bays ----------
@@ -363,31 +376,94 @@ export function createService({ day, venue, menu, kitchen, mode = 'normal', seed
       * (endless ? Math.max(0.45, 0.97 ** stats.served) : 1);
   }
 
+  // ---------- rush hour ----------
+
+  function rushAt(n) {
+    if (endless) return { start: ENDLESS_RUSH.first + n * ENDLESS_RUSH.every, len: ENDLESS_RUSH.len };
+    const r = timed && day.rushes[n];
+    return r ? { start: r.at * day.duration, len: r.len } : null;
+  }
+
+  function stepRush() {
+    if (state.rush) {
+      state.rushLeft = Math.max(0, rushEnd - state.t);
+      if (state.rushLeft <= EPS) endRush();
+    }
+    const next = rushAt(rushNo);
+    state.rushIn = next && Math.max(0, next.start - state.t);
+    if (!next) return;
+    if (!rushWarned && state.rushIn <= RUSH_WARN + EPS) { rushWarned = true; emit('rush_soon', { in: state.rushIn }); }
+    if (state.rush || state.rushIn > EPS) return;
+    rushNo++;
+    rushEnd = next.start + next.len;
+    rushWarned = false;
+    rushServed = 0;
+    rushClean = true;
+    Object.assign(state, { rush: true, rushLeft: next.len });
+    emit('rush_start', { len: next.len });
+    const after = rushAt(rushNo);
+    state.rushIn = after && after.start - state.t;
+  }
+
+  function endRush() {
+    const clean = rushClean && rushServed >= RUSH_MIN_SERVED;
+    const bonus = clean ? sen(RUSH_PAY * rushServed) : 0;
+    Object.assign(state, { rush: false, rushLeft: 0 });
+    stats.rushes++;
+    if (clean) stats.rushesClean++;
+    stats.rushBonus = sen(stats.rushBonus + bonus);
+    stats.tips = sen(stats.tips + bonus);
+    emit('rush_end', { clean, bonus, served: rushServed });
+  }
+
+  // ---------- arrivals ----------
+
+  const railHasRoom = () => tickets.length < day.maxTickets;
+
+  function stepQueue(dt) {
+    queueT = state.queue && railHasRoom() ? queueT + dt : 0;
+    if (queueT < QUEUE_STEP - EPS) return;
+    queueT = 0;
+    state.queue--;
+    emit('queue_step');
+    spawn();
+  }
+
+  /** Nobody comes in after this: the rush is over and the queue goes home. Safe to call twice. */
+  function closeDoors() {
+    if (state.rush) endRush();
+    state.rushIn = null;
+    if (state.queue) emit('queue_left', { n: state.queue });
+    state.queue = 0;
+  }
+
   function stepSpawns(dt) {
     if (!dishes.length) return;
     if (practice) {
       if (!tickets.length && (spawnTimer -= dt) <= EPS) { spawn(); spawnTimer = 1; }
       return;
     }
+    stepRush();
     if (timed) {
-      const rush = day.rushes.some(r => state.t >= r.at * day.duration && state.t < r.at * day.duration + r.len);
-      if (rush !== state.rush) { state.rush = rush; emit(rush ? 'rush_start' : 'rush_end'); }
       if (twist === 'kenduri' && kenduriDone < 2 && state.t >= [0.35, 0.7][kenduriDone] * day.duration) {
         kenduriDone++;
         const party = { customer: rng.pick(CUSTOMERS), table: 1 + rng.int(12) };
         for (let i = 0; i < 3; i++) spawn(party);
       }
-      if (twist === 'critic' && !criticDone && !criticDue && state.t >= day.duration / 2) { criticDue = true; spawnTimer = 0; }
+      // The critic does not queue: the first free slot after half time is theirs.
+      if (twist === 'critic' && !criticDone && state.t >= day.duration / 2 && railHasRoom()) { criticDone = true; spawn({ vip: true }); }
     }
-    spawnTimer -= dt / (state.rush ? 0.55 : 1);
-    if (spawnTimer <= EPS && tickets.length < day.maxTickets) {
-      spawn({ vip: criticDue });
-      if (criticDue) { criticDue = false; criticDone = true; }
-      spawnTimer = nextGap();
-    }
+    stepQueue(dt);
+    spawnTimer -= dt * (state.rush ? RUSH_SPEED : 1);
+    if (spawnTimer > EPS) return;
+    if (!state.queue && railHasRoom()) spawn();
+    else if (state.queue < QUEUE_MAX) { state.queue++; emit('queue_join'); }
+    else return; // no room to stand either: they come as soon as there is
+    spawnTimer = nextGap();
   }
 
   function endDay() {
+    closeDoors();
     state.phase = 'done';
     state.selected = null;
     tickets.length = 0;
@@ -414,7 +490,7 @@ export function createService({ day, venue, menu, kitchen, mode = 'normal', seed
 
     if (timed && state.phase === 'open' && state.t >= day.duration - EPS) {
       state.phase = 'closing';
-      if (state.rush) { state.rush = false; emit('rush_end'); }
+      closeDoors();
       emit('closing');
     }
     if (state.phase === 'closing' && !tickets.length) endDay();
@@ -452,6 +528,7 @@ export function createService({ day, venue, menu, kitchen, mode = 'normal', seed
     open() {
       if (state.phase !== 'prep') return { ok: false };
       state.phase = 'open';
+      stepRush(); // a rush in the first seconds is announced at once
       return { ok: true };
     },
 
@@ -575,7 +652,11 @@ export function createService({ day, venue, menu, kitchen, mode = 'normal', seed
       const grade = orderGrade(tk);
       const pay = payFor(DISHES[tk.dishId].price + modPrice(DISHES[tk.dishId], tk.mods), grade, tk.vip);
       const tip = tipFor(pay, grade, tk.patience / tk.patienceMax, stats.streak, kitchen.tipMul, hintsOff);
+      const mood = serveMood(grade);
       stats.served++;
+      stats[mood === 'delighted' ? 'happy' : mood]++;
+      rushServed++;
+      if (grade === 'gagal') rushClean = false;
       stats[tk.vip && grade !== 'sempurna' ? 'gagal' : grade]++;
       stats.earnings = sen(stats.earnings + pay);
       stats.tips = sen(stats.tips + tip);
@@ -583,7 +664,7 @@ export function createService({ day, venue, menu, kitchen, mode = 'normal', seed
       stats.bestStreak = Math.max(stats.bestStreak, stats.streak);
       if (tk.hasPlate && !practice) returning.push(PLATE_RETURN);
       removeTicket(tk);
-      emit('served', { id: tk.id, dishId: tk.dishId, grade, pay, tip });
+      emit('served', { id: tk.id, dishId: tk.dishId, grade, pay, tip, mood, customer: tk.customer });
       return { ok: true, grade, pay, tip };
     },
 

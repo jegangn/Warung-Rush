@@ -366,7 +366,7 @@ describe('serve', () => {
     expect(sv.serve(1)).toEqual({ ok: false });
     expect(sv.state.stats).toMatchObject({ served: 1, sempurna: 1, earnings: 5, tips: 1.2, streak: 1, bestStreak: 1 });
     expect(sv.state).toMatchObject({ tickets: [], selected: null });
-    expect(sv.drainEvents().at(-1)).toEqual({ type: 'served', id: 1, dishId: 'nasi_lemak', grade: 'sempurna', pay: 5, tip: 1.2 });
+    expect(sv.drainEvents().at(-1)).toEqual({ type: 'served', id: 1, dishId: 'nasi_lemak', grade: 'sempurna', pay: 5, tip: 1.2, mood: 'delighted', customer: expect.any(String) });
   });
   test('the plate comes back dirty after 12 s', () => {
     const sv = start('nasi_lemak', NL); addAll(sv); sv.serve();
@@ -596,6 +596,183 @@ describe('twists', () => {
     run(sv, 9.8); expect(sv.state.stats.fines).toBe(20);
     run(sv, 0.4); expect(sv.state.stats.fines).toBe(30);
     expect(count(types(sv), 'fine')).toBe(3);
+  });
+});
+
+/** Serves the oldest ticket (nasi lemak only), without mistakes unless `slips` says so. */
+function serveOne(sv, slips = 0) {
+  sv.selectTicket(tk(sv).id);
+  while (slips-- > 0) sv.addItem('telur');
+  addAll(sv);
+  return sv.serve();
+}
+
+describe('customers', () => {
+  test('events name the customer, and an expired ticket leaves angry', () => {
+    const sv = make('nasi_lemak');
+    sv.open(); run(sv, 2.05);
+    const { customer } = tk(sv);
+    expect(sv.drainEvents().find(e => e.type === 'ticket_new')).toMatchObject({ id: 1, customer });
+    run(sv, 50.1);
+    expect(sv.drainEvents().find(e => e.type === 'ticket_expired')).toEqual({ type: 'ticket_expired', id: 1, dishId: 'nasi_lemak', customer, mood: 'angry' });
+    expect(sv.state.stats).toMatchObject({ happy: 0, sad: 0, angry: 1 });
+  });
+  test('each grade gives a mood and is counted', () => {
+    for (const [slips, mood, stat] of [[0, 'delighted', 'happy'], [1, 'happy', 'happy'], [2, 'sad', 'sad'], [3, 'angry', 'angry']]) {
+      const sv = start('nasi_lemak', NL);
+      serveOne(sv, slips);
+      expect(sv.drainEvents().at(-1)).toMatchObject({ type: 'served', mood });
+      expect(sv.state.stats).toMatchObject({ happy: 0, sad: 0, angry: 0, [stat]: 1 });
+    }
+  });
+});
+
+describe('queue', () => {
+  const full = (day, opts) => { const sv = make('nasi_lemak', { ...NL, mode: 'santai', day: { spawn: [2, 2], maxTickets: 1, ...day }, ...opts }); sv.open(); return sv; };
+
+  test('arrivals at a full rail queue up, never past the cap', () => {
+    const sv = full();
+    run(sv, 4.1);
+    expect(sv.state).toMatchObject({ queue: 1, tickets: [{ id: 1 }] });
+    run(sv, 2);
+    expect(sv.state.queue).toBe(2);
+    for (let i = 0; i < 60; i++) { run(sv, 1); expect(sv.state.queue).toBeLessThanOrEqual(4); }
+    expect(sv.state.queue).toBe(4);
+    expect(sv.state.tickets.length).toBe(1);
+    expect(count(types(sv), 'queue_join')).toBe(4);
+  });
+  test('one person steps up 1.2 s after a slot frees, with full patience', () => {
+    const sv = full({}, { mode: 'normal' });
+    run(sv, 6.5);
+    expect(sv.state.queue).toBe(2);
+    serveOne(sv); sv.drainEvents();
+    run(sv, 1.1);
+    expect(sv.state).toMatchObject({ queue: 2, tickets: [] });
+    run(sv, 0.15);
+    expect(sv.state).toMatchObject({ queue: 1, tickets: [{ id: 2 }] });
+    expect(tk(sv).patience).toBeGreaterThan(tk(sv).patienceMax - 0.1);
+    expect(types(sv)).toEqual(['queue_step', 'ticket_new']);
+  });
+  test('a new arrival does not jump the queue', () => {
+    const sv = full();
+    run(sv, 7.5);
+    serveOne(sv);
+    run(sv, 0.6); // the arrival at 8 s, while the slot is still free
+    expect(sv.state).toMatchObject({ queue: 3, tickets: [] });
+  });
+  test('closing time sends the queue home, and nobody comes after that', () => {
+    const sv = full({ duration: 20 });
+    run(sv, 19.9);
+    expect(sv.state.queue).toBe(4);
+    sv.drainEvents();
+    run(sv, 0.2);
+    expect(sv.state).toMatchObject({ phase: 'closing', queue: 0 });
+    expect(sv.drainEvents().filter(e => e.type === 'queue_left')).toEqual([{ type: 'queue_left', n: 4 }]);
+    run(sv, 20);
+    expect(sv.state).toMatchObject({ queue: 0, tickets: [{ id: 1 }] });
+    serveOne(sv); run(sv, 5);
+    expect(sv.state.phase).toBe('done');
+    expect(sv.state.stats).toMatchObject({ served: 1, expired: 0, angry: 0 });
+    expect(types(sv).some(t => t === 'ticket_new' || t.startsWith('queue_'))).toBe(false);
+  });
+  test('the critic takes the first free slot, ahead of the queue', () => {
+    const sv = full({ twist: 'critic' });
+    run(sv, 51);
+    expect(sv.state).toMatchObject({ queue: 4, tickets: [{ vip: false }] });
+    serveOne(sv); run(sv, 0.1);
+    expect(sv.state).toMatchObject({ queue: 4, tickets: [{ vip: true }] });
+    serveOne(sv); run(sv, 1.3);
+    expect(sv.state.tickets).toMatchObject([{ vip: false }]);
+  });
+  test('the kenduri party walks past the queue, which waits until the rail is below its limit', () => {
+    const sv = full({ twist: 'kenduri' });
+    run(sv, 35.1);
+    expect(sv.state.tickets.length).toBe(4);
+    for (let i = 0; i < 3; i++) serveOne(sv);
+    run(sv, 2);
+    expect(sv.state).toMatchObject({ queue: 4, tickets: [{ id: 4 }] });
+  });
+  test('practice has no queue', () => {
+    const sv = make('nasi_lemak', { mode: 'practice' });
+    sv.open(); run(sv, 60);
+    expect(sv.state).toMatchObject({ queue: 0, rushIn: null, rush: false });
+  });
+});
+
+describe('rush', () => {
+  const rushDay = (rushes, day, opts) => { const sv = make('nasi_lemak', { ...NL, day: { spawn: [3, 3], rushes, ...day }, ...opts }); sv.open(); return sv; };
+  const rushEvents = sv => sv.drainEvents().filter(e => e.type.startsWith('rush_'));
+
+  test('is announced 8 s ahead, counts down, ends', () => {
+    const sv = rushDay([{ at: 0.2, len: 10 }, { at: 0.5, len: 10 }], { spawn: [1000, 1000] }, { mode: 'santai' });
+    run(sv, 11.9);
+    expect(rushEvents(sv)).toEqual([]);
+    expect(sv.state.rushIn).toBeCloseTo(8.1);
+    run(sv, 0.2);
+    expect(rushEvents(sv)).toEqual([{ type: 'rush_soon', in: expect.closeTo(8) }]);
+    run(sv, 8);
+    expect(rushEvents(sv)).toEqual([{ type: 'rush_start', len: 10 }]);
+    expect(sv.state).toMatchObject({ rush: true, rushLeft: expect.closeTo(9.9), rushIn: expect.closeTo(29.9) });
+    run(sv, 10);
+    expect(rushEvents(sv)).toEqual([{ type: 'rush_end', clean: false, bonus: 0, served: 0 }]);
+    expect(sv.state).toMatchObject({ rush: false, rushLeft: 0, rushIn: expect.closeTo(19.9) });
+    run(sv, 40);
+    expect(sv.state).toMatchObject({ rush: false, rushLeft: 0, rushIn: null });
+    expect(sv.state.stats).toMatchObject({ rushes: 2, rushesClean: 0, rushBonus: 0 });
+  });
+  test('an early rush is announced at open', () => {
+    expect(rushEvents(rushDay([{ at: 0.05, len: 10 }]))).toEqual([{ type: 'rush_soon', in: 5 }]);
+  });
+  test('a clean rush pays 1.50 per order served in it, through the tips', () => {
+    const sv = rushDay([{ at: 0.1, len: 10 }]);
+    run(sv, 9); serveOne(sv); // before the rush: not counted
+    run(sv, 2); serveOne(sv); serveOne(sv);
+    const { tips } = sv.state.stats;
+    run(sv, 6); serveOne(sv);
+    const before = sv.state.stats.tips;
+    expect(before).toBeGreaterThan(tips);
+    run(sv, 4);
+    expect(rushEvents(sv).at(-1)).toEqual({ type: 'rush_end', clean: true, bonus: 4.5, served: 3 });
+    expect(sv.state.stats).toMatchObject({ rushes: 1, rushesClean: 1, rushBonus: 4.5 });
+    expect(sv.state.stats.tips).toBeCloseTo(before + 4.5);
+  });
+  test('one order, a failed order or a lost customer spoils the rush', () => {
+    const end = play => {
+      const sv = rushDay([{ at: 0.1, len: 10 }]);
+      run(sv, 11); play(sv); run(sv, 10);
+      return rushEvents(sv).at(-1);
+    };
+    expect(end(sv => serveOne(sv))).toEqual({ type: 'rush_end', clean: false, bonus: 0, served: 1 });
+    expect(end(sv => { serveOne(sv); serveOne(sv); serveOne(sv, 3); })).toEqual({ type: 'rush_end', clean: false, bonus: 0, served: 3 });
+    expect(end(sv => { serveOne(sv); serveOne(sv); tk(sv).patience = 0.1; })).toEqual({ type: 'rush_end', clean: false, bonus: 0, served: 2 });
+  });
+  test('closing time ends the rush once and pays one bonus', () => {
+    const sv = rushDay([{ at: 0.9, len: 30 }], { duration: 20, spawn: [2, 2], maxTickets: 5 });
+    run(sv, 18.5); serveOne(sv); serveOne(sv);
+    run(sv, 1.6);
+    expect(sv.state).toMatchObject({ phase: 'closing', rush: false, rushLeft: 0, rushIn: null });
+    while (sv.state.tickets.length) serveOne(sv);
+    run(sv, 20);
+    expect(sv.state.phase).toBe('done');
+    expect(rushEvents(sv).filter(e => e.type === 'rush_end')).toEqual([{ type: 'rush_end', clean: true, bonus: 3, served: 2 }]);
+    const { result } = sv.state;
+    expect(result.stats).toMatchObject({ rushes: 1, rushesClean: 1, rushBonus: 3 });
+    expect(result.total).toBeCloseTo(result.earnings + result.tips);
+  });
+  test('endless: first at 60 s, then every 90 s, 25 s long', () => {
+    const sv = make('nasi_lemak', { mode: 'endless' });
+    sv.open();
+    const starts = [], ends = [];
+    for (let i = 0; i < 260 * 20; i++) {
+      sv.update(0.05);
+      for (const t of sv.state.tickets) t.patience = t.patienceMax;
+      for (const e of rushEvents(sv)) if (e.type !== 'rush_soon') (e.type === 'rush_start' ? starts : ends).push(Math.round(sv.state.t));
+    }
+    expect(starts).toEqual([60, 150, 240]);
+    expect(ends).toEqual([85, 175]);
+    sv.finish();
+    expect(rushEvents(sv).map(e => e.type)).toEqual(['rush_end']);
+    expect(sv.state.result.stats.rushes).toBe(3);
   });
 });
 

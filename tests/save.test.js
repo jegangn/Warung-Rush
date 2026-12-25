@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from 'bun:test';
 import { defaultSave, loadSave, resetSave, writeSave } from '../js/app/save.js';
+import { applyDayResult } from '../js/core/progress.js';
 
 const KEY = 'warung-rush-2-save';
 
@@ -108,4 +109,20 @@ test('blocked or full storage does not throw', () => {
 test('damaged medal entries are dropped, good ones kept', () => {
   localStorage.setItem(KEY, JSON.stringify({ v: 1, medals: { v1d1: null, v1d2: 3, v1d3: { medal: 2, rating: 0.8, santai: false } } }));
   expect(loadSave().medals).toEqual({ v1d3: { medal: 2, rating: 0.8, santai: false } });
+});
+
+test.each([undefined, null, 7, { served: 'x', happy: null }])('an old save with totals %p loads and plays on', (totals) => {
+  const { totals: _, ended: __, ...old } = defaultSave();
+  localStorage.setItem(KEY, JSON.stringify({ ...old, rm: 80, medals: { v1d1: { medal: 2, rating: 0.8, santai: false } }, totals }));
+  const save = loadSave();
+  expect(save).toMatchObject({ rm: 80, totals: { served: 0, happy: 0, perfect: 0, rushes: 0 }, ended: false });
+  const next = applyDayResult(save, 'v5d8', { medal: 1, rating: 0.6, total: 5, stats: { served: 4, happy: 3, sempurna: 2, rushes: 1 } }, 'normal');
+  writeSave(next);
+  expect(loadSave()).toMatchObject({ rm: 85, totals: { served: 4, happy: 3, perfect: 2, rushes: 1 }, ended: true });
+});
+
+test('a campaign finished before the ending existed is marked ended', () => {
+  const { ended: _, ...old } = defaultSave();
+  localStorage.setItem(KEY, JSON.stringify({ ...old, medals: { v5d8: { medal: 1, rating: 0.5, santai: false } } }));
+  expect(loadSave().ended).toBe(true);
 });
