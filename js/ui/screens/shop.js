@@ -10,8 +10,7 @@ const NOTE = {
 };
 const REASON = { unknown: 'Tiada', owned: 'Dah ada', max: 'Penuh' };
 
-// The plate painters and defaultSave() say 'floral', the shop data says 'plates_floral'. Equip the painter's name.
-const lookId = (c) => c.id.replace(/^plates_/, '');
+const VENUE_COUNTER = { id: 'venue', kind: 'counter', name: 'Venue Default', cost: 0, art: data.VENUES[0].counter, desc: 'Every kitchen keeps its own counter.' };
 
 export function mount(root, params, app) {
   begin(root, app);
@@ -32,7 +31,7 @@ export function mount(root, params, app) {
       app.audio.play('buy');
     });
   }
-  const equipped = (save, c) => ({ ...save, cosmetics: { ...save.cosmetics, [c.kind]: lookId(c) } });
+  const equipped = (save, c) => ({ ...save, cosmetics: { ...save.cosmetics, [c.kind]: c.id } });
   function commit(save) {
     app.commit(save);
     render();
@@ -56,14 +55,14 @@ export function mount(root, params, app) {
         : sticker('dish', d.id, d.premium, venueUnlocked(app.save, venue) ? undefined : `Buka venue ${venue.id} dulu`));
   });
 
-  const looks = () => data.COSMETICS.map((c) => {
+  const looks = () => [VENUE_COUNTER, ...data.COSMETICS].map((c) => {
     const mine = !c.cost || app.save.cosmetics.owned.includes(c.id);
-    const inUse = lookId(c) === lookId({ id: app.save.cosmetics[c.kind] });
-    const pic = c.kind === 'counter' ? surface(c.art, 132, 112) : artPic(c.art, 136, { variant: lookId(c) });
+    const inUse = c.id === app.save.cosmetics[c.kind];
+    const pic = c.kind === 'counter' ? surface(c.art, 132, 112) : artPic(c.art, 136, { variant: c.id });
     const action = !mine ? sticker('cosmetic', c.id, c.cost)
       : inUse ? el('span', { class: 'in-use' }, 'DIPAKAI')
       : onTap(el('button', { class: 'sticker use' }, el('b', null, 'PAKAI')), () => commit(equipped(app.save, c)));
-    return item(pic, c.name, c.kind === 'counter' ? 'Counter surface for every kitchen.' : 'Plate set for every kitchen.', null, action, c.kind);
+    return item(pic, c.name, c.desc ?? (c.kind === 'counter' ? 'Counter surface for every kitchen.' : 'Plate set for every kitchen.'), null, action, c.kind);
   });
 
   function render() {

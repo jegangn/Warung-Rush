@@ -48,7 +48,7 @@ export function drawVessel(ctx, dish, x, y, s, { items = [], level = 0, foam = 0
 
 // ---------- cook line ----------
 // food = size of the finished food, raw = size of one raw item, rx/ry = area raw items land in, y = centre of the cooking area.
-const PAN = {
+export const PAN = {
   wok: { food: 0.76, raw: 0.34, rx: 0.19, ry: 0.19, y: 0 },
   fryer: { food: 0.68, raw: 0.3, rx: 0.2, ry: 0.15, y: FRYER_TANK.y },
   grill: { food: 0.7, raw: 0.42, rx: 0.24, ry: 0.1, y: 0 },
@@ -56,18 +56,20 @@ const PAN = {
   pot: { food: 0.64, raw: 0.3, rx: 0.17, ry: 0.17, y: 0 },
   steamer: { food: 0.72, raw: 0.34, rx: 0.18, ry: 0.18, y: 0 },
 };
+const RAW_FADE = 0.35; // share of the cook time in which raw food turns into the cooked picture
 
-// One raw item goes in the middle; more spread around a seeded ring.
-function drawRaw(ctx, contents, pan, x, y, s) {
-  const rnd = rng(hash(contents[0] || '')), n = contents.length, a0 = rnd() * TAU;
+// The first item lies in the middle, the rest on a golden-angle ring round it, so a place depends only on the
+// item's index and nothing moves when another one is added. `solo`: the pan will never hold more than this one item.
+function drawRaw(ctx, contents, pan, x, y, s, { solo = false, alpha = 1 } = {}) {
+  const rnd = rng(hash(contents[0] || '')), a0 = rnd() * TAU;
   contents.forEach((art, i) => {
-    const a = a0 + (i / n) * TAU + (rnd() - 0.5) * 0.5, d = n === 1 ? 0 : 0.75 + rnd() * 0.35;
-    const size = n === 1 ? pan.food * 0.85 : pan.raw;
+    const a = a0 + i * 2.4 + (rnd() - 0.5) * 0.4, d = i && 0.85 + rnd() * 0.3;
+    const size = solo ? pan.food * 0.85 : pan.raw;
     // Turn the canvas, not the sprite: the sprite cache does not key on rot.
     ctx.save();
     ctx.translate(x + Math.cos(a) * d * pan.rx * s, y + Math.sin(a) * d * pan.ry * s);
     ctx.rotate((rnd() - 0.5) * 0.8);
-    drawSprite(ctx, art, 0, 0, size * s, { d: 0 });
+    drawSprite(ctx, art, 0, 0, size * s, { d: 0, alpha });
     ctx.restore();
   });
 }
@@ -95,11 +97,15 @@ export function drawBay(ctx, bay, appliance, x, y, s, time, { lit = true } = {})
     const oil = id === 'fryer' ? [214, 146, 46] : [206, 146, 66];
     // Bubbles under the food first, a few more over its edge after.
     if (wet) drawBubbles(ctx, x, cy, s * (id === 'fryer' ? 0.29 : 0.32), time, heat * (cooking ? 1 : 0.5), oil);
-    if (item.state === 'loading' || !item.result) drawRaw(ctx, item.contents || [], pan, x, cy, s);
+    const contents = item.contents || [];
+    if (item.state === 'loading' || !item.result) drawRaw(ctx, contents, pan, x, cy, s);
     else {
       // Food trembles a little on high heat
       const j = cooking && lit ? s * 0.0022 : 0;
-      drawSprite(ctx, item.result, x + Math.sin(time * 31) * j, cy + Math.cos(time * 27) * j, pan.food * s, { d: burnt ? 2 : clamp(item.d, 0, 2) });
+      // Raw ingredients melt into the cooked picture over the first third. One of the two is always solid enough to hide the pan.
+      const k = cooking && contents.length && contents[0] !== item.result ? clamp(item.t / (item.time * RAW_FADE)) : 1;
+      if (k < 1) drawRaw(ctx, contents, pan, x, cy, s, { solo: contents.length === 1, alpha: 1 - clamp((k - 0.35) / 0.65) });
+      drawSprite(ctx, item.result, x + Math.sin(time * 31) * j, cy + Math.cos(time * 27) * j, pan.food * s, { d: burnt ? 2 : clamp(item.d, 0, 2), alpha: clamp(k / 0.75) });
     }
     if (wet) drawBubbles(ctx, x, cy, s * 0.27, time + 40, heat * (cooking ? 0.45 : 0), oil);
   }

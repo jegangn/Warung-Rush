@@ -1,0 +1,62 @@
+# Warung Rush
+
+A Malaysian cooking game for the browser. You take over your grandfather's stall and cook through 5 venues and 40 days: read the dockets, build each dish the way it is really made, keep the batch food fresh and the kitchen clean. There is also a shop, a recipe book with practice mode, an endless mode per venue and a relaxed mode (Santai) where customers never lose patience.
+
+It is made for an iPad held sideways, and works with a mouse, a keyboard or a phone in landscape. All pictures and sounds are made in code. There is no build step and nothing to install.
+
+## Run it
+
+Serve the folder with any static web server and open the address it prints:
+
+```
+bunx serve .
+```
+
+Opening `index.html` as a file does not work, because browsers block modules there. On HTTPS the game also installs as an app and plays offline.
+
+## Test it
+
+| Command | What it does |
+|---|---|
+| `bun test` | Rules, data, balance, art coverage, saves and the offline file list. Prints a table of ratings and income for every day. |
+| `node tools/play.mjs` | Plays six days by touch, through every screen from title to shop, in Chromium and WebKit, and fails on any console error. Add `chromium` or `webkit` for one browser. Takes 3 to 6 minutes. |
+| `node tools/shot.mjs "gallery.html?ids=nasi,sambal" out.png` | Takes a screenshot of any page. Options are listed at the top of the file. |
+
+`gallery.html` shows every painter. Useful queries: `?ids=a,b`, `?group=prop`, `?compose=1`, `?fx=1`, `?scene=1`. `icon.html` draws the app icon.
+
+The two browser tools expect Playwright in `C:/dev/node_modules`.
+
+## Files
+
+```
+index.html, css/        page shell and styles
+js/main.js              start-up
+js/app/                 screen router, save file, 1600x900 stage scaling
+js/core/                game rules: service (one day), grading, progress, bot. No browser code, seeded random
+js/data/                dishes, ingredients, batches, venues, days, upgrades, technique cards
+js/art/                 paint toolkit, registry, effects, composition; painters/ holds the pictures
+js/audio/               sound engine
+js/ui/screens/          one file per screen
+js/ui/kitchen/          parts of the kitchen screen
+sw.js, manifest.json    offline play and install
+tests/, tools/          tests and developer tools
+docs/                   design, plan and the list of art ids
+```
+
+After adding, moving or removing a module, stylesheet or icon, run `node tools/precache.mjs`. It updates the offline file list in `sw.js`, and a test fails if you forget. When you release, also raise the version in `CACHE` at the top of `sw.js`.
+
+## How the art works
+
+- A **painter** is a function `(ctx, s, o)` that draws one thing, seen from above, centred on (0, 0) in a box of side `s`. It is registered under an id: `register('timun', (ctx, s, o) => { ... })`.
+- `js/art/paint.js` is the toolkit: organic shapes, gradients, noise, shadows, gloss. `painters/exemplars.js` sets the style, so read it first. Light comes from the top left. Do not use `ctx.filter`.
+- `o.d` is doneness (0 raw, 1 perfect, 2 burnt). `o.level` and `o.amount` say how full something is. Use `o.rnd()`, never `Math.random`, so a picture is the same every time.
+- `js/art/registry.js` caches painted sprites. `js/art/compose.js` combines them into plates, pans, wells and trays. A missing painter shows as a pink disc.
+
+## Add a dish
+
+1. Add a `dish({ ... })` entry in `js/data/dishes.js`. Its stages are `pan` or `put` (add ingredients), `cook`, `fill`, `taps` and `timing`. Copy a similar dish.
+2. Give `plating` one `[x, y, size]` for everything that can land on the plate, special requests included. Order in the list is draw order.
+3. Add new ingredients to `js/data/ingredients.js` (or `batches.js` for food held in a well), and list them in `docs/art-ids.md`.
+4. Paint every new ingredient and cooked result in `js/art/painters/`, and check them in the gallery.
+5. If the dish is not a shop purchase (`premium`), make it required on a day at its venue in `js/data/days.js`.
+6. Run `bun test`. The data tests name any rule the dish breaks, and the balance table shows its effect on the days.

@@ -2,6 +2,12 @@
 // no per-frame canvases, gradients or shadowBlur.
 import { TAU, makeCanvas, col, tone, clamp, lerp, rng } from './paint.js';
 
+// One switch for slow devices: 1 = everything, 0.5 = half the vapour, bubbles and particles.
+let quality = 1;
+export function setFxQuality(q) {
+  quality = q;
+}
+
 const frac = (v) => v - Math.floor(v);
 // Cheap repeatable random from a number.
 const rand = (n) => frac(Math.sin(n * 127.1 + 311.7) * 43758.5453);
@@ -72,6 +78,14 @@ const halo = () => bake('halo', 128, 128, (g) => {
 function stamp(ctx, img, x, y, w, h, a) {
   ctx.globalAlpha = a;
   ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
+}
+
+// Soft contact shadow for moving things: shade() in paint.js looks the same but builds a gradient on every call.
+const smudge = () => bake('smudge', 128, 128, (g) => glow(g, 64, 64, 64, 64, [[0, 'rgba(0,0,0,1)'], [0.6, 'rgba(0,0,0,0.45)'], [1, 'rgba(0,0,0,0)']]));
+export function drawShade(ctx, x, y, rx, ry, a = 0.35) {
+  const was = ctx.globalAlpha;
+  stamp(ctx, smudge(), x, y, rx * 2, ry * 2, was * a);
+  ctx.globalAlpha = was;
 }
 
 // ---------- fire ----------
@@ -145,7 +159,7 @@ export function drawEmbers(ctx, x, y, w, h, time, level = 1) {
 // ---------- liquids ----------
 // Bubbles swelling and popping in hot oil or broth, thickest in a band around the food.
 export function drawBubbles(ctx, x, y, r, time, strength = 1, color = [214, 150, 50]) {
-  const n = Math.round(76 * clamp(strength));
+  const n = Math.round(76 * clamp(strength) * quality);
   if (!n) return;
   const body = col(tone(color, 0.45), 0.5), edge = col(tone(color, 0.85), 0.95), dark = col(tone(color, -0.5), 0.4);
   ctx.save();
@@ -185,7 +199,7 @@ export function drawBubbles(ctx, x, y, r, time, strength = 1, color = [214, 150,
 // Falling stream from a spout at (x0,y0) to the surface at (x1,y1), with ripples where it lands.
 export function drawPour(ctx, x0, y0, x1, y1, color, time) {
   const len = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / len, ny = (x1 - x0) / len;
-  const w = clamp(len * 0.075, 4, 15), n = 14;
+  const w = 12, n = 14; // the stream is as thick as the spout, however short the fall
   ctx.save();
   // Ripples
   for (let i = 0; i < 3; i++) {
@@ -228,6 +242,7 @@ export function drawPour(ctx, x0, y0, x1, y1, color, time) {
 function vapour(ctx, dark, x, y, r, time, strength, n, speed, alpha) {
   if (strength <= 0.01) return;
   ctx.save();
+  n = Math.ceil(n * quality);
   for (let i = 0; i < n; i++) {
     const cyc = time * speed * (0.8 + rand(i) * 0.4) + i / n, k = Math.floor(cyc), t = cyc - k, id = i * 7.3 + k * 2.9;
     const px = x + (rand(id) - 0.5) * r * 1.3 + Math.sin(time * 0.9 + i * 2) * r * 0.12 + t * r * 0.2;
@@ -255,7 +270,7 @@ export function createFx() {
     list.push({ t: 0, rot: R(0, TAU), ...p });
   };
   const cloud = (kind, x, y, strength) => {
-    for (let i = 0; i < Math.ceil(1 + strength * 3); i++) {
+    for (let i = 0; i < Math.ceil((1 + strength * 3) * quality); i++) {
       add({ kind, x: x + R(-14, 14), y: y + R(-10, 10), vx: R(-6, 12), vy: R(-46, -22), life: R(1, 1.9), size: R(34, 60) * (0.7 + strength * 0.5), a: kind === 'smoke' ? 0.75 : 0.5 });
     }
   };
@@ -263,13 +278,13 @@ export function createFx() {
     steam: (x, y, strength = 1) => cloud('steam', x, y, strength),
     smoke: (x, y, strength = 1) => cloud('smoke', x, y, strength),
     spark(x, y) {
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < 14 * quality; i++) {
         const a = R(0, TAU), v = R(60, 230);
         add({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: R(0.25, 0.7), size: R(1, 2.4) });
       }
     },
     splash(x, y, color = [214, 150, 50]) {
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 12 * quality; i++) {
         const a = R(0, TAU), v = R(40, 150);
         add({ kind: 'drop', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: R(0.3, 0.55), size: R(1.6, 4.6), c: col(color, 0.95), hi: col(tone(color, 0.7), 0.9) });
       }

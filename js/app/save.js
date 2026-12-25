@@ -7,7 +7,7 @@ export function defaultSave() {
     medals: {},
     upgrades: {},
     dishes: [],
-    cosmetics: { counter: 'counter_steel', plates: 'classic', owned: ['counter_steel', 'classic'] },
+    cosmetics: { counter: 'venue', plates: 'classic', owned: ['venue', 'classic'] }, // 'venue': the venue's own counter
     settings: { sfx: 1, music: 1, santai: false, hints: true, lefty: false },
     seen: { techniques: [], intro: [] },
     endless: {},
@@ -24,10 +24,19 @@ function merge(base, saved) {
   return Object.fromEntries(Object.keys(base).map((k) => [k, merge(base[k], saved[k])]));
 }
 
+// Saves from before 'venue' existed store 'counter_steel' both for "never chose" and for "chose steel".
+// Without a bought counter it can only mean the first.
+function migrate(save) {
+  const { counter, owned } = save.cosmetics;
+  if (owned.includes('venue')) return save;
+  const bought = owned.some((id) => id.startsWith?.('counter_') && id !== 'counter_steel');
+  return { ...save, cosmetics: { ...save.cosmetics, counter: counter === 'counter_steel' && !bought ? 'venue' : counter, owned: ['venue', ...owned] } };
+}
+
 export function loadSave() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved?.v === 1) return merge(defaultSave(), saved);
+    if (saved?.v === 1) return migrate(merge(defaultSave(), saved));
   } catch (e) {
     console.warn('Save could not be read, starting fresh', e);
   }

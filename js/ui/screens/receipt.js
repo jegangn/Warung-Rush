@@ -75,7 +75,7 @@ export function mount(root, params, app) {
     onTap(el('button', { class: `torn ${cls}` }, el('b', null, label), note && el('span', null, note)), () => nav(app, name, to));
 
   root.append(
-    surface(save.cosmetics.counter),
+    surface(save.cosmetics.counter === 'venue' ? venue.counter : save.cosmetics.counter),
     el('div', { class: 'receipt-props' }, artPic('prop_bell', 230), artPic('prop_plates', 260, { amount: 0.6 })),
     el('div', { class: 'spike' }),
     slip,

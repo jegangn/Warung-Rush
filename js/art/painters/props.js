@@ -1,5 +1,5 @@
 // Chore stations and small props. They must read at about 110 px, so shapes are bold and detail is secondary.
-import { register } from '../registry.js';
+import { paint, register } from '../registry.js';
 import { TAU, col, tone, vary, clamp, lerp, blobPath, roundRect, ellipse, gloss, shade, layer, scatter, noiseTex, texture, lin, rad, bevel, ring, spin, creases } from '../paint.js';
 
 const diag = (g, k, ...stops) => lin(g, -k * 0.72, -k * 0.72, k * 0.72, k * 0.72, ...stops);
@@ -414,4 +414,314 @@ register('prop_docket_clip', (ctx, s) => {
       q.restore();
     }, { blur: 0.03, dx: 0.01, dy: 0.02, a: 0.5 }, 1.1);
   }, { blur: 0.05, dx: 0.02, dy: 0.04, a: 0.45 });
+}, { group: 'prop' });
+
+// ---------- shop pictures ----------
+const RM_NOTES = [[52, 98, 168], [62, 138, 78], [186, 52, 48], [214, 128, 44]]; // ringgit colours only: no design, no text
+
+// Heat lamp: a steel hood over the pass, its elements throwing warm light on the plates below.
+register('prop_heatlamp', (ctx, s, o) => {
+  layer(ctx, s, (g) => {
+    const w = s * 0.94, h = s * 0.84; // the hood covers the top edge
+    // The pass under the lamp
+    roundRect(g, -w / 2, -h / 2, w, h, s * 0.05);
+    g.fillStyle = diag(g, w / 2, [0, '#8d9296'], [0.5, '#6b7074'], [1, '#3f4346']);
+    g.fill();
+    g.save();
+    g.clip();
+    texture(g, -w / 2, -h / 2, w, h, noiseTex(512, 11, 256, 1.2, 1), 0.2, 'overlay');
+    miniPlate(g, -s * 0.2, s * 0.19, s * 0.19, o.rnd, false);
+    miniPlate(g, s * 0.22, s * 0.2, s * 0.19, o.rnd, false);
+    paint(g, 'ayam_goreng', -s * 0.2, s * 0.19, s * 0.31);
+    paint(g, 'mee_goreng', s * 0.22, s * 0.2, s * 0.32);
+    // Light pool: hottest right under the hood
+    for (const x of [-0.2, 0.22]) {
+      g.globalCompositeOperation = 'overlay';
+      g.fillStyle = rad(g, x * s, s * 0.08, 0, x * s, s * 0.12, s * 0.42, [0, 'rgba(255,170,60,0.8)'], [0.5, 'rgba(255,120,24,0.5)'], [1, 'rgba(255,90,0,0)']);
+      g.fillRect(-w / 2, -h / 2, w, h);
+      g.globalCompositeOperation = 'screen';
+      g.fillStyle = rad(g, x * s, s * 0.02, 0, x * s, s * 0.06, s * 0.36, [0, 'rgba(255,140,40,0.5)'], [1, 'rgba(255,80,0,0)']);
+      g.fillRect(-w / 2, -h / 2, w, h);
+    }
+    g.restore();
+    roundRect(g, -w / 2, -h / 2, w, h, s * 0.05);
+    bevel(g, s * 0.016, w / 2, 0.7, 0.5);
+    // Hood
+    layer(g, s, (q) => {
+      const hw = s * 0.98, hh = s * 0.3, y = -s * 0.36;
+      roundRect(q, -hw / 2, y, hw, hh + s * 0.055, s * 0.05);
+      q.fillStyle = '#2a1408';
+      q.fill();
+      // Glowing elements along the open lip
+      for (const [lw, c] of [[0.05, 'rgba(255,96,10,0.55)'], [0.03, '#ff8a1e'], [0.012, '#fff0b8']]) {
+        q.lineCap = 'round';
+        q.lineWidth = s * lw;
+        q.strokeStyle = c;
+        q.beginPath();
+        q.moveTo(-hw * 0.44, y + hh + s * 0.024);
+        q.lineTo(hw * 0.44, y + hh + s * 0.024);
+        q.stroke();
+      }
+      roundRect(q, -hw / 2, y, hw, hh, s * 0.05);
+      q.fillStyle = lin(q, 0, y, 0, y + hh, [0, '#878d92'], [0.18, '#f3f5f6'], [0.42, '#b4babe'], [0.75, '#7a8085'], [1, '#a9886a']);
+      q.fill();
+      q.save();
+      q.clip();
+      texture(q, -hw / 2, y, hw, hh, noiseTex(512, 11, 256, 1.2, 1), 0.25, 'overlay');
+      gloss(q, -hw * 0.25, y + hh * 0.2, hw * 0.3, hh * 0.09, 0, 0.9);
+      // Vent slots
+      for (let i = -4; i <= 4; i++) {
+        roundRect(q, i * s * 0.085 - s * 0.028, y + hh * 0.52, s * 0.056, s * 0.018, s * 0.009);
+        q.fillStyle = '#25282a';
+        q.fill();
+        q.fillStyle = 'rgba(255,255,255,0.5)';
+        q.fillRect(i * s * 0.085 - s * 0.022, y + hh * 0.52 + s * 0.019, s * 0.044, s * 0.004);
+      }
+      q.restore();
+      roundRect(q, -hw / 2, y, hw, hh, s * 0.05);
+      bevel(q, s * 0.014, hw / 2, 0.9, 0.5);
+    }, { blur: 0.05, dx: 0.02, dy: 0.05, a: 0.6 }, 1.2);
+  }, { blur: 0.05, dx: 0.022, dy: 0.035, a: 0.5 });
+}, { group: 'prop' });
+
+// Wall fan: wire guard, blades blurred by speed.
+register('prop_fan', (ctx, s, o) => {
+  layer(ctx, s, (g) => {
+    const R = s * 0.47;
+    ellipse(g, 0, 0, R, R);
+    g.fillStyle = rad(g, 0, 0, R * 0.1, 0, 0, R, [0, 'rgba(38,48,54,0.9)'], [1, 'rgba(62,74,80,0.82)']);
+    g.fill();
+    // Each blade is a stack of faint copies, turned a little further each time
+    const blade = [70, 150, 170], steps = 22;
+    g.save();
+    g.rotate(o.rnd() * TAU);
+    for (let b = 0; b < 3; b++) for (let i = 0; i < steps; i++) {
+      const t = i / (steps - 1);
+      g.save();
+      g.rotate((b / 3) * TAU + t * 1.25);
+      g.beginPath();
+      g.moveTo(R * 0.12, -R * 0.1);
+      g.bezierCurveTo(R * 0.4, -R * 0.42, R * 0.84, -R * 0.4, R * 0.87, -R * 0.08);
+      g.bezierCurveTo(R * 0.88, R * 0.16, R * 0.45, R * 0.14, R * 0.12, R * 0.12);
+      g.closePath();
+      g.fillStyle = col(tone(blade, lerp(-0.25, 0.45, t)), 0.05 + 0.1 * Math.sin(t * Math.PI));
+      g.fill();
+      g.restore();
+    }
+    g.restore();
+    if (g.createConicGradient) { // light catching the spinning disc
+      const c = g.createConicGradient(-2.6, 0, 0);
+      for (const [t, a] of [[0, 0], [0.07, 0.42], [0.16, 0], [0.5, 0], [0.58, 0.25], [0.66, 0], [1, 0]]) c.addColorStop(t, `rgba(255,255,255,${a})`);
+      g.fillStyle = c;
+      ellipse(g, 0, 0, R * 0.87, R * 0.87);
+      g.fill();
+    }
+    // Guard wires: swept spokes and three hoops, dark side first
+    for (const [lw, c, d] of [[0.013, 'rgba(18,24,28,0.7)', 0.006], [0.009, '#d6dcdf', 0], [0.003, '#ffffff', -0.002]]) {
+      g.lineWidth = s * lw;
+      g.strokeStyle = c;
+      g.beginPath();
+      for (let i = 0; i < 30; i++) {
+        const a = (i / 30) * TAU, k = a + 0.34;
+        g.moveTo(Math.cos(a) * R * 0.24 + d * s, Math.sin(a) * R * 0.24 + d * s);
+        g.quadraticCurveTo(Math.cos(a + 0.08) * R * 0.65 + d * s, Math.sin(a + 0.08) * R * 0.65 + d * s, Math.cos(k) * R * 0.96 + d * s, Math.sin(k) * R * 0.96 + d * s);
+      }
+      g.stroke();
+      for (const r of [0.48, 0.74]) { ellipse(g, d * s, d * s, R * r, R * r); g.stroke(); }
+    }
+    ellipse(g, 0, 0, R * 0.965, R * 0.965);
+    g.lineWidth = R * 0.075;
+    g.strokeStyle = diag(g, R, ...STEEL);
+    g.stroke();
+    ring(g, R * 0.99, R * 0.03, 0.9, 0.5);
+    // Badge plate in the middle
+    layer(g, s * 0.4, (q) => {
+      const k = R * 0.27;
+      ellipse(q, 0, 0, k, k);
+      q.fillStyle = diag(q, k, [0, '#8fd0dc'], [0.5, '#3f8ea0'], [1, '#1d4f5c']);
+      q.fill();
+      ring(q, k * 0.96, k * 0.1, 0.9, 0.45);
+      ellipse(q, 0, 0, k * 0.55, k * 0.55);
+      q.fillStyle = diag(q, k * 0.55, ...STEEL);
+      q.fill();
+      spin(q, k * 0.55, 0.4);
+      gloss(q, -k * 0.42, -k * 0.48, k * 0.42, k * 0.16, -0.75, 0.95);
+    }, { blur: 0.08, dx: 0.04, dy: 0.06, a: 0.6 }, 1.4);
+  }, { blur: 0.06, dx: 0.035, dy: 0.05, a: 0.5 });
+}, { group: 'prop' });
+
+function note(g, x, y, w, h, rot, c, rnd) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(rot);
+  layer(g, Math.max(w, h), (q) => {
+    q.beginPath();
+    q.moveTo(-w / 2, -h * 0.46);
+    q.quadraticCurveTo(0, -h * 0.56, w / 2, -h * 0.45);
+    q.lineTo(w * 0.49, h * 0.47);
+    q.quadraticCurveTo(0, h * 0.4, -w * 0.49, h * 0.48);
+    q.closePath();
+    q.fillStyle = lin(q, -w / 2, 0, w / 2, 0, [0, col(tone(c, 0.42))], [0.46, col(tone(c, 0.08))], [0.52, col(tone(c, -0.3))], [0.62, col(tone(c, 0.22))], [1, col(tone(c, -0.12))]);
+    q.fill();
+    q.save();
+    q.clip();
+    texture(q, -w / 2, -h / 2, w, h, noiseTex(256, 31, 6, 6, 1.4), 0.3, 'soft-light');
+    ellipse(q, -w * 0.24, 0, h * 0.26, h * 0.3);
+    q.fillStyle = col(tone(c, 0.65), 0.55);
+    q.fill();
+    creases(q, w, h, 5, rnd, 0.14);
+    q.restore();
+  }, { blur: 0.05, dx: 0.025, dy: 0.035, a: 0.5 }, 1.4);
+  g.restore();
+}
+
+// Tip jar from above: thick glass, coins at the bottom, a few folded notes poking out.
+register('prop_tipjar', (ctx, s, o) => {
+  layer(ctx, s, (g) => {
+    const R = s * 0.45;
+    ellipse(g, 0, 0, R, R);
+    g.fillStyle = diag(g, R, [0, 'rgba(236,246,249,0.92)'], [0.5, 'rgba(158,182,190,0.85)'], [1, 'rgba(96,120,130,0.92)']);
+    g.fill();
+    const I = R * 0.84;
+    ellipse(g, 0, 0, I, I);
+    g.fillStyle = rad(g, R * 0.15, R * 0.2, 0, 0, 0, I, [0, '#6f6a58'], [1, '#2c3032']);
+    g.fill();
+    g.save();
+    ellipse(g, 0, 0, I, I);
+    g.clip();
+    scatter(64, o.rnd, I * 0.88, I * 0.88, (x, y, rot, i) => {
+      const r = s * (0.05 + o.rnd() * 0.016), gold = i % 3 !== 0, c = gold ? [214, 164, 62] : [190, 196, 200];
+      shade(g, x + r * 0.2, y + r * 0.28, r * 1.25, r * 1.25, 0.6);
+      g.save();
+      g.translate(x, y);
+      ellipse(g, 0, 0, r, r * (0.78 + o.rnd() * 0.22), rot);
+      g.fillStyle = diag(g, r, [0, col(tone(c, 0.6))], [0.5, col(c)], [1, col(tone(c, -0.5))]);
+      g.fill();
+      g.lineWidth = r * 0.12;
+      g.strokeStyle = col(tone(c, -0.4), 0.7);
+      ellipse(g, 0, 0, r * 0.74, r * 0.62, rot);
+      g.stroke();
+      gloss(g, -r * 0.35, -r * 0.35, r * 0.4, r * 0.18, -0.7, 0.95);
+      g.restore();
+    });
+    ellipse(g, 0, 0, I, I);
+    bevel(g, s * 0.09, I, 0.1, 0.6, true);
+    g.restore();
+    note(g, -s * 0.11, -s * 0.1, s * 0.4, s * 0.17, -0.75, RM_NOTES[0], o.rnd);
+    note(g, s * 0.14, -s * 0.03, s * 0.36, s * 0.16, 0.95, RM_NOTES[1], o.rnd);
+    note(g, -s * 0.02, s * 0.14, s * 0.36, s * 0.16, 0.18, RM_NOTES[2], o.rnd);
+    // Rolled glass lip
+    ellipse(g, 0, 0, R * 0.92, R * 0.92);
+    g.lineWidth = R * 0.13;
+    g.strokeStyle = diag(g, R, [0, 'rgba(255,255,255,0.9)'], [0.4, 'rgba(196,216,223,0.6)'], [0.7, 'rgba(120,146,156,0.65)'], [1, 'rgba(226,240,245,0.85)']);
+    g.stroke();
+    ring(g, R * 0.99, R * 0.025, 1, 0.45);
+    ring(g, R * 0.85, R * 0.03, 0.95, 0.5, true);
+    g.lineCap = 'round';
+    g.lineWidth = R * 0.045;
+    g.strokeStyle = 'rgba(255,255,255,0.95)';
+    g.beginPath();
+    g.arc(0, 0, R * 0.92, Math.PI * 1.08, Math.PI * 1.42);
+    g.stroke();
+    g.lineWidth = R * 0.03;
+    g.beginPath();
+    g.arc(0, 0, R * 0.93, 0.15, 0.7);
+    g.stroke();
+  }, { blur: 0.06, dx: 0.03, dy: 0.045, a: 0.5 });
+}, { group: 'prop' });
+
+// One rubber glove lying flat, fingers up. k = its length.
+function glove(g, x, y, k, rot, flip) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(rot);
+  g.scale(flip, 1);
+  layer(g, k, (q) => {
+    const c = [240, 190, 40];
+    q.lineCap = 'round';
+    q.lineJoin = 'round';
+    const fingers = [[-0.115, -0.12, -0.17, -0.36], [-0.035, -0.14, -0.05, -0.45], [0.045, -0.13, 0.06, -0.43], [0.12, -0.1, 0.16, -0.33], [-0.12, 0.08, -0.29, -0.1]];
+    const hand = (dx, dy, grow, fill) => {
+      q.strokeStyle = q.fillStyle = fill;
+      q.lineWidth = k * (0.088 + grow);
+      for (const [x0, y0, x1, y1] of fingers) {
+        q.beginPath();
+        q.moveTo(x0 * k + dx, y0 * k + dy);
+        q.lineTo(x1 * k + dx, y1 * k + dy);
+        q.stroke();
+      }
+      q.beginPath();
+      q.moveTo(-k * 0.155 + dx, -k * 0.13 + dy);
+      q.lineTo(k * 0.16 + dx, -k * 0.12 + dy);
+      q.quadraticCurveTo(k * 0.18 + dx, k * 0.1 + dy, k * 0.13 + dx, k * 0.2 + dy);
+      q.lineTo(k * 0.17 + dx, k * 0.47 + dy);
+      q.lineTo(-k * 0.17 + dx, k * 0.47 + dy);
+      q.lineTo(-k * 0.13 + dx, k * 0.2 + dy);
+      q.closePath();
+      q.fill();
+    };
+    hand(0, 0, 0, diag(q, k * 0.5, [0, col(tone(c, 0.35))], [0.5, col(c)], [1, col(tone(c, -0.35))]));
+    // Creases between fingers, across the palm and at the wrist
+    q.lineWidth = k * 0.012;
+    q.strokeStyle = 'rgba(120,70,0,0.5)';
+    q.beginPath();
+    for (const fx of [-0.075, 0.005, 0.085]) { q.moveTo(fx * k, -k * 0.15); q.lineTo(fx * k * 0.9, -k * 0.05); }
+    q.moveTo(-k * 0.1, k * 0.06);
+    q.quadraticCurveTo(0, k * 0.0, k * 0.11, k * 0.05);
+    for (const wy of [0.21, 0.25]) { q.moveTo(-k * 0.12, wy * k); q.quadraticCurveTo(0, (wy + 0.02) * k, k * 0.12, wy * k); }
+    q.stroke();
+    for (const [x0, y0, x1, y1] of fingers) {
+      gloss(q, lerp(x0, x1, 0.6) * k - k * 0.012, lerp(y0, y1, 0.6) * k, k * 0.09, k * 0.016, Math.atan2(y1 - y0, x1 - x0), 0.85);
+    }
+    gloss(q, -k * 0.05, -k * 0.02, k * 0.08, k * 0.04, -0.7, 0.6);
+    // Rolled cuff
+    roundRect(q, -k * 0.185, k * 0.42, k * 0.37, k * 0.07, k * 0.03);
+    q.fillStyle = lin(q, 0, k * 0.42, 0, k * 0.49, [0, col(tone(c, 0.5))], [0.5, col(c)], [1, col(tone(c, -0.4))]);
+    q.fill();
+  }, { blur: 0.04, dx: 0.025, dy: 0.035, a: 0.55 }, 1.3);
+  g.restore();
+}
+
+// Adik's kit: a folded striped apron with rubber gloves on top.
+register('prop_apron', (ctx, s, o) => {
+  layer(ctx, s, (g) => {
+    const cloth = [46, 74, 112], w = s * 0.82, h = s * 0.74;
+    // Waist ties trail out from under the fold
+    g.lineCap = 'round';
+    for (const [lw, c] of [[0.05, col(tone(cloth, -0.5))], [0.038, '#d9d3c4'], [0.008, 'rgba(255,255,255,0.8)']]) {
+      g.lineWidth = s * lw;
+      g.strokeStyle = c;
+      g.beginPath();
+      g.moveTo(-w * 0.3, h * 0.35);
+      g.bezierCurveTo(-s * 0.46, s * 0.3, -s * 0.44, s * 0.48, -s * 0.18, s * 0.45);
+      g.moveTo(w * 0.35, h * 0.3);
+      g.bezierCurveTo(s * 0.5, s * 0.3, s * 0.44, s * 0.47, s * 0.2, s * 0.46);
+      g.stroke();
+    }
+    // Three layers of cloth: the fold on the lower edge shows the thickness
+    for (let i = 0; i < 3; i++) {
+      layer(g, s, (q) => {
+        const y = (2 - i) * s * 0.022;
+        roundRect(q, -w / 2 + i * s * 0.006, -h / 2 + y, w - i * s * 0.012, h, s * 0.045);
+        q.fillStyle = diag(q, w / 2, [0, col(tone(cloth, 0.3))], [0.5, col(cloth)], [1, col(tone(cloth, -0.4))]);
+        q.fill();
+        q.save();
+        q.clip();
+        for (let x = -w / 2; x < w / 2; x += s * 0.075) { // butcher's stripes
+          q.fillStyle = 'rgba(232,228,214,0.78)';
+          q.fillRect(x, -h / 2, s * 0.018, h + s * 0.1);
+        }
+        texture(q, -w / 2, -h / 2, w, h + s * 0.05, noiseTex(256, 41, 2, 2, 1.6), 0.28, 'overlay');
+        creases(q, w, h, 8, o.rnd, 0.035);
+        // Soft valley where it was folded in half
+        q.fillStyle = lin(q, 0, -s * 0.05, 0, s * 0.05, [0, 'rgba(0,0,0,0)'], [0.48, 'rgba(0,0,10,0.3)'], [0.52, 'rgba(255,255,255,0.25)'], [1, 'rgba(255,255,255,0)']);
+        q.fillRect(-w / 2, -s * 0.05, w, s * 0.1);
+        q.restore();
+        roundRect(q, -w / 2 + i * s * 0.006, -h / 2 + y, w - i * s * 0.012, h, s * 0.045);
+        bevel(q, s * 0.014, w / 2, 0.45, 0.4);
+      }, { blur: 0.02, dx: 0.006, dy: 0.012, a: 0.5 }, 1.15);
+    }
+    glove(g, s * 0.13, -s * 0.01, s * 0.66, 0.42, -1);
+    glove(g, -s * 0.12, s * 0.0, s * 0.66, -0.3, 1);
+  }, { blur: 0.05, dx: 0.025, dy: 0.04, a: 0.5 });
 }, { group: 'prop' });

@@ -56,6 +56,24 @@ test('writeSave then loadSave round-trips', () => {
   expect(loadSave()).toEqual(save);
 });
 
+test.each([
+  ['never chose', { counter: 'counter_steel', owned: ['counter_steel', 'classic'] }, 'venue'],
+  ['went back to steel after buying wood', { counter: 'counter_steel', owned: ['counter_steel', 'classic', 'counter_wood'] }, 'counter_steel'],
+  ['uses a bought counter', { counter: 'counter_wood', owned: ['counter_steel', 'classic', 'counter_wood'] }, 'counter_wood'],
+])('old save, counter: %s', (_, old, want) => {
+  localStorage.setItem(KEY, JSON.stringify({ v: 1, cosmetics: { plates: 'classic', ...old } }));
+  const { cosmetics } = loadSave();
+  expect(cosmetics.counter).toBe(want);
+  expect(cosmetics.owned).toEqual(['venue', ...old.owned]);
+});
+
+test('steel chosen in a new save stays chosen', () => {
+  const save = defaultSave();
+  save.cosmetics.counter = 'counter_steel';
+  writeSave(save);
+  expect(loadSave()).toEqual(save);
+});
+
 test('resetSave stores and returns a fresh save', () => {
   writeSave({ ...defaultSave(), rm: 9 });
   expect(resetSave()).toEqual(defaultSave());

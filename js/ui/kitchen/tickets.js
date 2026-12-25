@@ -3,11 +3,12 @@ import { DISHES } from '../../data/index.js';
 import { el } from '../widgets.js';
 import { press } from './input.js';
 
-const LEFT = 14, SPAN = 1372, WIDTH = 188;
+const LEFT = 14, SPAN = 1372;
 
 export function createTickets(root, { onSelect }) {
   const rail = root.appendChild(el('div', { class: 'k-rail' }));
   const nodes = new Map(); // ticket id -> { node, strip, share }
+  let width = 188;
 
   function print(tk) {
     const dish = DISHES[tk.dishId];
@@ -26,8 +27,13 @@ export function createTickets(root, { onSelect }) {
   }
 
   return {
+    /** Docket width in stage pixels; must match --docket-w in kitchen.css. */
+    resize(w) {
+      width = w;
+      for (const n of nodes.values()) n.key = null;
+    },
     update({ tickets, selected }) {
-      const pitch = Math.min(196, tickets.length > 1 ? (SPAN - WIDTH) / (tickets.length - 1) : 196);
+      const pitch = Math.min(width + 8, tickets.length > 1 ? (SPAN - width) / (tickets.length - 1) : width);
       const seen = new Set();
       tickets.forEach((tk, i) => {
         seen.add(tk.id);

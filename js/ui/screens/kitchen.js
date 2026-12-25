@@ -6,18 +6,37 @@ import { botStep } from '../../core/bot.js';
 import * as data from '../../data/index.js';
 import '../../art/painters/index.js';
 import { el, rm } from '../widgets.js';
-import { choreNeeds, createScene, makeLayout } from '../kitchen/scene.js';
+import { stageScale } from '../../app/stage.js';
+import { choreNeeds, createScene, makeLayout, typeScale } from '../kitchen/scene.js';
 import { createTickets } from '../kitchen/tickets.js';
 import { createTrays } from '../kitchen/trays.js';
 import { createBoard } from '../kitchen/board.js';
 import { createHud, createNotes, openPause } from '../kitchen/hud.js';
 import { createPrep, menuBatches, openWellMenu } from '../kitchen/wells.js';
 import { bindKeys, hold, press } from '../kitchen/input.js';
+import { showLoading, warmJobs } from '../kitchen/warm.js';
+import { canCoach, COACHED, createCoach, lessonSeed } from '../kitchen/coach.js';
+import { createCards, markSeen } from '../kitchen/cards.js';
 
 const { APPLIANCES, BATCHES, DAYS, DISHES, INGREDIENTS, VENUES } = data;
 const GRADE_NAMES = { sempurna: 'SEMPURNA', sedap: 'SEDAP', bolehlah: 'BOLEH LAH', gagal: 'GAGAL' };
 const POUR_WORDS = { perfect: ['Tepat!', 'good'], ok: ['Boleh lah', ''], bad: ['Lari garisan', 'bad'] };
 const HIT_WORDS = { perfect: ['Cantik!', 'good'], ok: ['Boleh lah', ''], bad: ['Tersasar', 'bad'] };
+
+const SLOW_FRAME = 0.024, SLOW_FOR = 2; // seconds
+
+/** Up to six dishes across the categories, at most two drinks, this venue's own dishes first. */
+function endlessMenu(open, venue) {
+  const own = [...open.filter((d) => d.venue === venue.id), ...open.filter((d) => d.venue !== venue.id)];
+  const menu = own.filter((d) => d.category === 'drink').slice(0, 1);
+  const count = (c) => menu.filter((d) => d.category === c).length;
+  while (menu.length < 6) {
+    const left = own.filter((d) => !menu.includes(d) && (d.category !== 'drink' || count('drink') < 2));
+    if (!left.length) break;
+    menu.push(left.sort((a, b) => count(a.category) - count(b.category))[0]); // a stable sort keeps own dishes first
+  }
+  return menu.map((d) => d.id);
+}
 
 /** What to play, from the router params. */
 function plan({ dayId, menu, practice, endless }, save) {
@@ -34,12 +53,10 @@ function plan({ dayId, menu, practice, endless }, save) {
   const venue = VENUES.find((v) => v.id === (endless ? +endless : day.venue)), kitchen = kitchenConfig(save, venue);
   const open = Object.values(DISHES).filter((d) => dishAvailable(save, d, venue, data));
   if (endless) {
-    const own = [...open.filter((d) => d.venue === venue.id), ...open.filter((d) => d.venue !== venue.id)];
-    const drink = own.find((d) => d.category === 'drink');
     const last = DAYS.filter((d) => d.venue === venue.id).at(-1);
     return {
       mode: 'endless', venue, kitchen, title: `Buka Sampai Lewat: ${venue.name}`, resultId: venue.id,
-      day: { ...last, twist: null, rushes: [] }, menu: [...new Set([drink?.id, ...own.map((d) => d.id)])].filter(Boolean).slice(0, 6),
+      day: { ...last, twist: null, rushes: [] }, menu: endlessMenu(open, venue),
     };
   }
   return {
@@ -52,24 +69,32 @@ export function mount(root, params, app) {
   const { save, audio } = app;
   const { mode, day, venue, kitchen, menu, title, resultId } = plan(params, save);
   const hints = save.settings.hints;
-  const service = createService({ day, venue, menu, kitchen, mode, data, hintsOff: !hints, seed: params.seed ?? (Math.random() * 2 ** 31) | 0 });
+  const make = (seed) => createService({ day, venue, menu, kitchen, mode, data, hintsOff: !hints, seed });
+  const coached = !!day.tutorial && !save.seen.intro.includes('tutorial') && canCoach(menu);
+  const service = make(coached ? lessonSeed(make) : params.seed ?? (Math.random() * 2 ** 31) | 0);
   const { state } = service;
   const L = makeLayout(state.bays.length, state.wells.length, save.settings.lefty);
 
   const scene = createScene({ root, service, layout: L, venue, save });
   const light = root.appendChild(el('div', { class: `k-light ${venue.ambience}` }));
   root.classList.toggle('no-keys', !matchMedia('(pointer: fine)').matches);
+  function setType() {
+    root.style.setProperty('--t', typeScale().toFixed(3));
+    root.classList.toggle('small', typeScale() > 1.15);
+  }
+  setType();
+  const docketWidth = () => (root.classList.contains('small') ? 226 : 188); // as in kitchen.css
 
   const known = new Map(); // tickets stay here for one frame after core drops them
   let lastItems = [], cueKinds = [];
   let frame = 0, last = 0, clock = 0, paused = null, robot = null, over = false;
-  let addFrom = null, closeMenu = null;
+  let addFrom = null, closeMenu = null, coach = null, started = false;
   const later = new Set();
   const after = (ms, fn) => { const t = setTimeout(() => { later.delete(t); fn(); }, ms); later.add(t); };
 
   const selected = () => state.tickets.find((t) => t.id === state.selected);
   const portionsOf = (id) => state.wells.reduce((n, w) => n + (w.batchId === id && w.state === 'ready' ? w.portions : 0), 0);
-  const live = () => !paused && (state.phase === 'open' || state.phase === 'closing');
+  const live = () => !paused && !cards.open && (state.phase === 'open' || state.phase === 'closing');
   const wellSpot = (i) => L.wells[i];
 
   // ---------- actions ----------
@@ -133,6 +158,7 @@ export function mount(root, params, app) {
 
   const act = {
     contextDown() {
+      if (cards.open) return cards.ok();
       if (!live()) return;
       const tk = selected(), type = tk?.stages[tk.stageIndex]?.type;
       if (type === 'fill') {
@@ -160,11 +186,13 @@ export function mount(root, params, app) {
       }
       pump();
     },
-    contextUp() {
-      service.fillStop();
+    contextUp(cancelled) {
+      if (cancelled) stopPour();
+      else service.fillStop();
       pump();
     },
     serve() {
+      if (cards.open) return cards.ok();
       if (!live()) return;
       if (!service.serve().ok) { audio.play('wrong', { gain: 0.6 }); return; }
       scene.rang();
@@ -186,7 +214,7 @@ export function mount(root, params, app) {
   }
   // Something is always on the board: the most pressing order that hands can work on.
   function autoSelect() {
-    if (state.selected !== null || !state.tickets.length || robot) return;
+    if (state.selected !== null || !state.tickets.length || robot || coach?.guiding) return;
     const busy = (t) => (t.status === 'cooking' ? 1 : 0);
     service.selectTicket([...state.tickets].sort((a, b) => busy(a) - busy(b) || a.patience - b.patience)[0].id);
   }
@@ -207,27 +235,37 @@ export function mount(root, params, app) {
   const board = createBoard(root, L, { hints, act });
   const trays = createTrays(root, L, { onTray: (id, i) => addItem(id, L.trays[i]) });
   const tickets = createTickets(root, { onSelect: select });
-  const notes = createNotes(root);
+  tickets.resize(docketWidth());
+  const notes = createNotes(root, L.bays.map((b) => ({ l: b.x - b.w / 2 + 6, r: b.x + b.w / 2 - 6, t: 480, b: 516 })));
+  const cards = createCards({ root, layout: L, app, onOpen: handsOff });
   const hud = createHud(root, service, { onPause: () => pause(), onFinish: () => app.go('recipes') });
   const unbindKeys = bindKeys(act);
 
   let prep = null;
-  if (mode === 'practice') {
-    menuBatches(service.config).forEach((id, i) => service.setWellBatch(i, id));
-    service.open();
-  } else {
-    root.classList.add('prepping');
-    prep = createPrep(root, service, L, {
-      title,
-      onPick(id) {
-        const set = state.wells.findIndex((w) => w.batchId === id);
-        if (set >= 0) return setWell(set, null);
-        const free = state.wells.findIndex((w) => !w.batchId);
-        if (free >= 0) setWell(free, id);
-        else notes.note('Semua bekas dah penuh', wellSpot(0).x + 130, wellSpot(0).top);
-      },
-      onOpen() { service.open(); },
-    });
+  function startDay() {
+    if (mode === 'practice') {
+      menuBatches(service.config).forEach((id, i) => service.setWellBatch(i, id));
+      service.open();
+    } else {
+      root.classList.add('prepping');
+      prep = createPrep(root, service, L, {
+        title,
+        onPick(id) {
+          const set = state.wells.findIndex((w) => w.batchId === id);
+          if (set >= 0) return setWell(set, null);
+          const free = state.wells.findIndex((w) => !w.batchId);
+          if (free >= 0) setWell(free, id);
+          else notes.note('Semua bekas dah penuh', wellSpot(0).x + 130, wellSpot(0).top);
+        },
+        onOpen() { service.open(); },
+      });
+    }
+    if (coached) {
+      coach = createCoach({
+        root, service, paused: () => !!paused || cards.open,
+        onDone: () => markSeen(app, COACHED, ['tutorial']),
+      });
+    }
   }
 
   // ---------- what the kitchen says back ----------
@@ -239,17 +277,22 @@ export function mount(root, params, app) {
       case 'ticket_new':
         audio.play('docket');
         if (e.vip) notes.banner('PENGKRITIK DAH SAMPAI', 'This one must be perfect');
+        if (e.mods.length) cards.want('mods', { dish: DISHES[e.dishId], labels: DISHES[e.dishId].mods.filter((m) => e.mods.includes(m.id)).map((m) => m.label) });
         break;
       case 'ticket_expired':
         audio.play('expire');
         notes.note([`#${e.id} dah balik`, 'Lambat sangat'], 180, 224, 'bad', 1900);
+        coach?.freeDone();
         break;
-      case 'served':
+      case 'served': {
         audio.play(`serve_${e.grade}`);
         if (e.pay) after(260, () => audio.play('coin'));
         if (tk) scene.sendOff(tk);
-        notes.note([GRADE_NAMES[e.grade], `+${rm(e.pay)}${e.tip ? `  tip ${rm(e.tip)}` : ''}`], L.vessel.x - 30, 528, `grade ${e.grade}`, 1800);
+        const read = coach && !coach.over;
+        const paper = notes.note([GRADE_NAMES[e.grade], `+${rm(e.pay)}${e.tip ? `  tip ${rm(e.tip)}` : ''}`], L.vessel.x - 30, 600, `grade ${e.grade}`, read && coach.guiding ? Infinity : 1800);
+        if (read) coach.served(e.grade, paper);
         break;
+      }
       case 'item_added':
         audio.play('add');
         if (tk) {
@@ -275,6 +318,7 @@ export function mount(root, params, app) {
       case 'cue':
         cueKinds[e.bay] = e.kind;
         audio.play('tap', { rate: 1.5 });
+        if (state.bays[e.bay].item) cards.want(e.kind, { type: state.bays[e.bay].type, result: state.bays[e.bay].item.result });
         break;
       case 'cue_hit': {
         const kind = cueKinds[e.bay];
@@ -299,7 +343,7 @@ export function mount(root, params, app) {
       case 'bin_full': audio.play('wrong'); notes.note('Tong sampah penuh', L.chores.bin.x, L.chores.bin.y - 80, 'bad'); break;
       case 'batch_ready': audio.play('bell', { gain: 0.4 }); notes.note(`${BATCHES[state.wells[e.well].batchId].name} siap`, well.x + 40, well.top, 'good', 1200); break;
       case 'batch_stale': notes.note(`${BATCHES[state.wells[e.well].batchId].name} dah basi`, well.x + 40, well.top, 'bad'); break;
-      case 'well_empty': notes.note(`${BATCHES[state.wells[e.well].batchId].name} habis`, well.x + 40, well.top); break;
+      case 'well_empty': notes.note(`${BATCHES[state.wells[e.well].batchId].name} habis`, well.x + 40, well.top); cards.want('batch', { batchId: state.wells[e.well].batchId }); break;
       case 'plates_out': audio.play('wrong'); notes.note('Pinggan habis: basuh dulu', L.chores.plates.x + 60, L.chores.plates.y - 80, 'bad'); break;
       case 'gas_low': notes.note('Gas nak habis', L.chores.gas.x, L.chores.gas.y - 80); break;
       case 'gas_out': audio.play('wrong'); notes.note('Gas habis: tukar tong', L.chores.gas.x, L.chores.gas.y - 80, 'bad', 2400); break;
@@ -365,8 +409,27 @@ export function mount(root, params, app) {
     light.classList.toggle('rush', state.rush);
   }
 
+  // Cards for what is in hand now: the stage of the selected order, and chores that cannot wait.
+  function teach() {
+    const tk = selected(), stage = tk?.stages[tk.stageIndex];
+    if (stage) cards.want(stage.type, { dish: DISHES[tk.dishId], stage, vessel: [...tk.vessel], level: tk.fill?.level ?? 0 });
+    if (Object.values(choreNeeds(state.chores)).some(Boolean)) cards.want('chores');
+  }
+
+  // Too slow for too long: draw less. Never goes back up during the day.
+  let slowTime = 0, slowFrames = 0, cheap = 0;
+  function watchSpeed(dt) {
+    if (cheap === 2 || state.phase === 'prep' || dt > 0.5) return; // sprites still loading, or one long stall: says nothing about speed
+    slowTime += dt;
+    slowFrames++;
+    if (slowTime < SLOW_FOR) return;
+    if (slowTime / slowFrames > SLOW_FRAME) scene.cheaper(++cheap);
+    slowTime = slowFrames = 0;
+  }
+
   function tick(now) {
     frame = requestAnimationFrame(tick);
+    watchSpeed((now - last) / 1000);
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     clock += dt;
@@ -375,7 +438,9 @@ export function mount(root, params, app) {
         botStep(service, robot.mind, robot.opts);
         service.update(0.05);
       }
-    } else service.update(dt);
+    } else if (!cards.open) service.update(dt * (coach?.speed ?? 1));
+    // Finish warming the sprite cache behind the clipboard, leaving air between the slow ones
+    if (rest.length && state.phase === 'prep' && dt < 0.03) rest.shift()();
     if (prep && state.phase !== 'prep') {
       prep.remove();
       prep = null;
@@ -386,16 +451,27 @@ export function mount(root, params, app) {
     pump();
     autoSelect();
     render(dt);
+    coach?.update(dt);
+    if (!coach?.guiding && state.phase !== 'prep') teach();
+    cards.update(dt, live() && (!coach || coach.over));
     ambience();
   }
   const run = () => { last = performance.now(); frame = requestAnimationFrame(tick); };
 
-  function pause() {
-    if (paused || over) return;
-    cancelAnimationFrame(frame);
-    // Hands come off everything.
-    service.fillStop();
+  // Stops the stream without grading it: core keeps the level, and the next hold carries on from there.
+  // Core has no call for this (fillStop() ends the stage), so the flag is cleared here.
+  function stopPour() {
+    const tk = state.tickets.find((t) => t.fill?.filling);
+    if (tk) tk.fill.filling = false;
+  }
+  function handsOff() {
+    stopPour();
     service.choreStop();
+  }
+  function pause() {
+    if (paused || over || !started) return;
+    cancelAnimationFrame(frame);
+    handsOff();
     audio.stopAll();
     paused = openPause(root, title, [
       ['Resume', 'resume', resume],
@@ -413,8 +489,14 @@ export function mount(root, params, app) {
   const portrait = matchMedia('(orientation: portrait)');
   const onHidden = () => { if (document.hidden) pause(); };
   const onTurn = () => { if (portrait.matches) pause(); };
+  let madeAt = stageScale();
   const onResize = () => {
+    if (!started) return; // start() catches up
+    madeAt = stageScale();
+    setType();
     scene.resize();
+    tickets.resize(docketWidth());
+    coach?.resize();
     hud.resize();
     render(0);
     onTurn();
@@ -431,12 +513,20 @@ export function mount(root, params, app) {
     bot: (opts = {}) => new Promise((resolve) => { robot = { speed: opts.speed ?? 1, opts, mind: {}, due: 0, resolve }; }),
   };
 
-  render(0);
-  run();
-  onHidden();
-  onTurn();
+  const { must, rest } = warmJobs(service, L, save.cosmetics.plates);
+  const stopLoading = showLoading(root, [...scene.baseJobs, ...must], () => {
+    startDay();
+    started = true;
+    if (stageScale() !== madeAt) onResize();
+    render(0);
+    run();
+    onHidden();
+    onTurn();
+  });
 
   return () => {
+    stopLoading();
+    coach?.leave();
     cancelAnimationFrame(frame);
     for (const t of later) clearTimeout(t);
     document.removeEventListener('visibilitychange', onHidden);

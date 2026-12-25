@@ -12,6 +12,9 @@ const picture = (id, s) => {
 const knob = (word, ...extra) => el('button', { class: 'knob', 'data-action': 'main' }, el('span', null, el('b', null, word), ...extra));
 const rgb = (c) => `rgb(${c.join(',')})`;
 
+/** Side of one ingredient picture on the slip. Few items: a list with names. Many: pictures only. */
+export const needSize = (n) => (n <= 5 ? Math.min(46, 180 / n) : n > 6 ? 50 : 62);
+
 /** act: { contextDown(), contextUp(), serve(), bin() } */
 export function createBoard(root, layout, { hints, act }) {
   const { vessel: V, bell: B, slip: S } = layout;
@@ -21,7 +24,7 @@ export function createBoard(root, layout, { hints, act }) {
   const bin = press(el('button', { class: 'scrap', 'data-action': 'bin', style: `left:${S.x}px;top:782px` }, el('b', null, 'BUANG'), el('span', null, 'start over')), act.bin);
   root.append(hit, slip, bell, bin);
 
-  let key = null, live = () => {};
+  let key, live = () => {};
 
   function build(tk) {
     slip.replaceChildren();
@@ -43,8 +46,7 @@ export function createBoard(root, layout, { hints, act }) {
         live = () => { count.textContent = `${tk.added.length} / ${stage.items.length}`; };
         return;
       }
-      // Few items: a list with names. Many: pictures only.
-      const n = stage.items.length, list = n <= 5, s = list ? Math.min(46, 180 / n) : n > 6 ? 50 : 62;
+      const n = stage.items.length, list = n <= 5, s = needSize(n);
       const cells = stage.items.map((id) => ({ id, node: el('span', { class: 'need', title: INGREDIENTS[id].name },
         el('span', { class: 'need-pic', style: `width:${s}px;height:${s}px` }, picture(id, s)), list ? el('span', { class: 'need-name' }, INGREDIENTS[id].name) : '') }));
       slip.append(el('div', { class: `needs${list ? ' list' : ''}` }, cells.map((c) => c.node)));

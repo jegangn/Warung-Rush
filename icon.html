@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Warung Rush — app icon (dev)</title>
+<style>html, body { margin: 0; background: #1b1d1f; overflow: hidden; } canvas { display: block; }</style>
+</head>
+<body>
+<script type="module">
+// Dev page: fills the window with the app icon. Export with
+//   node tools/shot.mjs icon.html icons/icon-512.png --w 512 --h 512            (also 192, and 180 for apple-touch-icon)
+import './js/art/painters/index.js';
+import { paint } from './js/art/registry.js';
+import { dishIcon } from './js/art/compose.js';
+import { DISHES } from './js/data/index.js';
+
+const s = Math.min(innerWidth, innerHeight), big = 1024;
+const c = document.createElement('canvas');
+c.width = c.height = big;
+const g = c.getContext('2d');
+paint(g, 'counter_steel', big / 2, big / 2, big);
+g.globalCompositeOperation = 'multiply';
+const dark = g.createRadialGradient(big * 0.3, big * 0.25, 0, big * 0.5, big * 0.5, big * 0.8);
+dark.addColorStop(0, '#7d858c');
+dark.addColorStop(1, '#23272b');
+g.fillStyle = dark;
+g.fillRect(0, 0, big, big);
+g.globalCompositeOperation = 'source-over';
+// dishIcon leaves a margin and centres the dish at (0.48, 0.47) of its side.
+const d = big * 1.03;
+g.drawImage(dishIcon(DISHES.nasi_lemak, d), big / 2 - d * 0.48, big / 2 - d * 0.47, d, d);
+
+const out = document.createElement('canvas');
+out.width = out.height = s;
+const o = out.getContext('2d', { alpha: false });
+o.imageSmoothingQuality = 'high';
+o.drawImage(c, 0, 0, s, s);
+document.body.append(out);
+</script>
+</body>
+</html>

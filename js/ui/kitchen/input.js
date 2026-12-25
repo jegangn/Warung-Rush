@@ -12,14 +12,14 @@ export function press(node, fn) {
   return node;
 }
 
-/** down() runs on touch, up() once when that same finger lifts, slides away with the system, or is cancelled. */
+/** down() runs on touch, up(cancelled) once when that same finger lifts, or when the system takes the touch away. */
 export function hold(node, down, up) {
   let pointer = null;
   const end = (e) => {
     if (e.pointerId !== pointer) return;
     pointer = null;
     node.classList.remove('held');
-    up();
+    up(e.type !== 'pointerup');
   };
   node.addEventListener('pointerdown', (e) => {
     if (pointer !== null || e.button !== 0) return;
@@ -30,12 +30,12 @@ export function hold(node, down, up) {
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) node.addEventListener(type, end);
   node.addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat) down(); });
-  node.addEventListener('keyup', (e) => { if (e.code === 'Space') up(); });
+  node.addEventListener('keyup', (e) => { if (e.code === 'Space') up(false); });
   keepFocus(node);
   return node;
 }
 
-/** act: { ticket(i), tray(i), contextDown(), contextUp(), serve(), bin(), pause() }. Returns the unbind function. */
+/** act: { ticket(i), tray(i), contextDown(), contextUp(cancelled), serve(), bin(), pause() }. Returns the unbind function. */
 export function bindKeys(act) {
   let spaceHeld = false;
   const onButton = (e) => e.target.closest?.('button');
@@ -59,9 +59,9 @@ export function bindKeys(act) {
   const up = (e) => {
     if (e.code !== 'Space' || !spaceHeld) return;
     spaceHeld = false;
-    act.contextUp();
+    act.contextUp(false);
   };
-  const blur = () => { if (spaceHeld) { spaceHeld = false; act.contextUp(); } };
+  const blur = () => { if (spaceHeld) { spaceHeld = false; act.contextUp(true); } };
   window.addEventListener('keydown', down);
   window.addEventListener('keyup', up);
   window.addEventListener('blur', blur);

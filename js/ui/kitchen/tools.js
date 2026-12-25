@@ -5,9 +5,6 @@ import { TAU, layer, roundRect, ellipse, gloss, shade, lin, rad, ring, spin, bev
 const STEEL = [[0, '#f4f6f7'], [0.35, '#b9bfc4'], [0.6, '#8b9297'], [0.8, '#c9ced2'], [1, '#6e757a']];
 const WOOD = [[0, '#8a5a34'], [0.5, '#6b4122'], [1, '#432512']];
 
-// Holds the place of an ingredient that has not reached the pan yet, so the others do not shuffle around.
-register('k_blank', () => {}, { group: 'kitchen' });
-
 // Cleaver lying with its edge to the left, handle toward the player.
 register('k_knife', (ctx, s) => layer(ctx, s, (g) => {
   roundRect(g, -s * 0.13, -s * 0.48, s * 0.26, s * 0.6, s * 0.025);

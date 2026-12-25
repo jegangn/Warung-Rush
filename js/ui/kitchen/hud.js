@@ -78,20 +78,35 @@ export function createHud(root, service, { onPause, onFinish }) {
   };
 }
 
-export function createNotes(root) {
-  const recent = new Map();
+/** `labels`: rectangles { l, t, r, b } a note must never cover (the words under the pans). */
+export function createNotes(root, labels = []) {
+  const recent = new Map(), GAP = 10;
+  const taken = new Map(); // note on screen -> its rectangle
+  /** The free height nearest to y for a w x h paper centred on x. */
+  function place(x, y, w, h) {
+    const walls = [...taken.values(), ...labels].filter((o) => x - w / 2 < o.r + GAP && x + w / 2 > o.l - GAP);
+    const free = (c) => c - h / 2 >= 8 && c + h / 2 <= 892 && walls.every((o) => c + h / 2 <= o.t - GAP || c - h / 2 >= o.b + GAP);
+    const spots = [y, ...walls.flatMap((o) => [o.t - GAP - h / 2, o.b + GAP + h / 2])].filter(free);
+    return spots.sort((a, b) => Math.abs(a - y) - Math.abs(b - y))[0] ?? y;
+  }
   return {
-    /** A scrap of paper near the cause of something. kind: '' | 'bad' | 'good' | 'grade' */
+    /** A scrap of paper near the cause of something. kind: '' | 'bad' | 'good' | 'grade'. With life = Infinity it stays until removed. */
     note(text, x, y, kind = '', life = 1500) {
       const now = performance.now();
-      if (now - (recent.get(String(text)) ?? -9999) < 900) return;
+      if (now - (recent.get(String(text)) ?? -9999) < 900) return null;
       recent.set(String(text), now);
-      const lines = [].concat(text);
-      const half = Math.max(...lines.map((l) => l.length)) * 7.8 + 26; // Courier at 25px, so long notes stay on screen
-      const node = el('div', { class: `k-note ${kind}`, role: 'status', style: `left:${Math.min(1592 - half, Math.max(half + 8, x))}px;top:${Math.min(850, Math.max(60, y))}px;animation-duration:${life}ms` },
-        lines.map((l, i) => el(i ? 'span' : 'b', null, l)));
+      const stays = life === Infinity;
+      const node = el('div', { class: `k-note ${kind}${stays ? ' stays' : ''}`, role: 'status' }, [].concat(text).map((l, i) => el(i ? 'span' : 'b', null, l)));
+      if (!stays) node.style.animationDuration = `${life}ms`;
       root.append(node);
-      setTimeout(() => node.remove(), life);
+      const w = node.offsetWidth, h = node.offsetHeight;
+      const cx = Math.min(1592 - w / 2, Math.max(8 + w / 2, x)), cy = place(cx, Math.min(892 - h / 2, Math.max(40 + h / 2, y)), w, h);
+      node.style.left = `${cx}px`;
+      node.style.top = `${cy}px`;
+      taken.set(node, { l: cx - w / 2, r: cx + w / 2, t: cy - h / 2, b: cy + h / 2 });
+      node.drop = () => { taken.delete(node); node.remove(); };
+      if (!stays) setTimeout(node.drop, life);
+      return node;
     },
     /** A sign on the wall beside the dockets; `big` hangs in the middle of the kitchen. */
     banner(text, sub, big) {

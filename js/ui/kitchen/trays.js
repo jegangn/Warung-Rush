@@ -27,7 +27,8 @@ export function createTrays(root, layout, { onTray }) {
         const text = !ing ? '' : left === null ? ing.name : `${ing.name} · ${left}`;
         if (c.text === text) return;
         c.text = text;
-        c.name.textContent = text;
+        // Small screens hide the count: the well shows it too
+        c.name.replaceChildren(ing?.name ?? '', ...(left === null ? [] : [el('i', null, ` · ${left}`)]));
         c.node.disabled = !ing;
         c.node.setAttribute('aria-label', text || 'Empty tray');
         c.node.dataset.tray = ing?.id ?? '';

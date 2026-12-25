@@ -11,6 +11,7 @@ const picture = (draw, s) => {
   return canvas;
 };
 const batchPicture = (id, s) => picture((ctx) => drawSprite(ctx, id, s / 2, s / 2, s * 0.94), s);
+export const PREP_ICON = 104, PREP_BATCH = 84 * 0.94;
 
 /** Batches today's menu can need, those of the standard recipes first. */
 export function menuBatches({ menu, kitchen }) {
@@ -32,8 +33,8 @@ export function createPrep(root, service, layout, { title, onPick, onOpen }) {
     el('div', { class: 'prep-sheet' },
       el('header', null, el('h2', null, 'Persiapan'), el('p', null, title)),
       el('div', { class: 'prep-menu' }, config.menu.map((id) => {
-        const icon = dishIcon(DISHES[id], 104);
-        return el('figure', null, picture((ctx, s) => ctx.drawImage(icon, 0, 0, s, s), 104), el('figcaption', null, DISHES[id].name));
+        const icon = dishIcon(DISHES[id], PREP_ICON);
+        return el('figure', null, picture((ctx, s) => ctx.drawImage(icon, 0, 0, s, s), PREP_ICON), el('figcaption', null, DISHES[id].name));
       })),
       el('p', { class: 'prep-how' }, batches.length ? 'Fill the wells with food you cooked this morning. Tap a food, or tap a well to choose.' : 'Nothing to cook ahead today. Open when you are ready.'),
       el('div', { class: 'prep-batches' }, rows.map((r) => r.node))),
