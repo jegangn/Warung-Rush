@@ -1,0 +1,645 @@
+// Everything in the kitchen that is a picture: counter, cook line, wells, trays, the plate on the board.
+// Three stacked canvases: `back` is painted once, `main` every frame, `top` (over the DOM) only while something flies.
+import { paint, drawSprite } from '../../art/registry.js';
+import { TAU, clamp, lerp, hash, mix, roundRect, ellipse, shade, lin, bevel } from '../../art/paint.js';
+import { drawVessel, drawBay, drawWell } from '../../art/compose.js';
+import { createFx, drawPour, drawSteam } from '../../art/fx.js';
+import { APPLIANCES, BATCHES, DISHES, INGREDIENTS } from '../../data/index.js';
+import { canvasEl } from '../widgets.js';
+import { KETTLE_TIP } from './tools.js';
+
+const FONT = "'Barlow Condensed', sans-serif";
+const GREEN = '#5fd46a', TURMERIC = '#f0b22c', RED = '#e2323f', IVORY = '#f6eedb';
+const CUE_WORDS = { toss: 'TOSS', flip: 'FLIP', turn: 'TURN', stir: 'STIR', baste: 'BASTE' };
+const PAN_RAW = { wok: 0.34, fryer: 0.3, grill: 0.42, griddle: 0.4, pot: 0.3, steamer: 0.34 }; // as in compose.js
+const GROWS = ['tebar', 'kisar', 'tumbuk'];
+const TOOLS = { potong: 'k_knife', kacau: 'k_spoon', tumbuk: 'k_pestle' };
+const POUR_COLORS = { ais_kisar: [240, 246, 250], air_sejuk: [196, 220, 232] };
+
+// ---------- where things are (stage pixels) ----------
+
+export function makeLayout(bayCount, wellCount, lefty) {
+  const wx = lefty ? 1192 : 0, bx = lefty ? 604 : 408, tx = lefty ? 0 : 1000;
+  const pitch = Math.min(310, 1420 / bayCount), bs = Math.min(240, pitch * 0.84);
+  const x0 = 880 - (pitch * bayCount) / 2;
+  const small = wellCount > 4, cols = small ? 4 : 2, cw = 392 / cols;
+  return {
+    cook: { x: x0 - 6, y: 182, w: pitch * bayCount + 12, h: 334 },
+    bays: Array.from({ length: bayCount }, (_, i) => ({ x: x0 + pitch * (i + 0.5), y: 332, s: bs, w: pitch, top: 180, h: 338 })),
+    plates: { x: 84, y: 330, s: 140 },
+    wellSlab: { x: wx + 8, y: 526, w: 392, h: 250 },
+    small,
+    wells: Array.from({ length: wellCount }, (_, i) => {
+      const left = wx + 8 + (i % cols) * cw, top = 526 + Math.floor(i / cols) * 125;
+      return { left, top, w: cw, h: 125, x: left + (small ? cw / 2 : 62), y: top + (small ? 52 : 62), s: small ? 92 : 108 };
+    }),
+    chores: Object.fromEntries(['plates', 'gas', 'bin'].map((k, i) => [k, { x: wx + 72 + i * 132, y: 836, s: 112 }])),
+    board: { x: bx + 292, y: 712, w: 574, h: 364, left: bx + 5 },
+    vessel: { x: bx + 178, y: 714, s: 300 },
+    slip: { x: bx + 344 },
+    bell: { x: bx + 516, y: 832, s: 112 },
+    trays: Array.from({ length: 12 }, (_, i) => ({ x: tx + 76 + (i % 4) * 149, y: 588 + Math.floor(i / 4) * 124, w: 143, h: 118 })),
+    traySlab: { x: tx + 1, y: 524, w: 598, h: 374 },
+  };
+}
+
+// ---------- small drawing helpers ----------
+
+// A steel fixture let into the counter.
+function slab(ctx, { x, y, w, h }, dark, r = 10) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.6)';
+  ctx.shadowBlur = 16;
+  ctx.shadowOffsetX = 3;
+  ctx.shadowOffsetY = 6;
+  roundRect(ctx, x, y, w, h, r);
+  ctx.fillStyle = '#777d82';
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  roundRect(ctx, x, y, w, h, r);
+  ctx.clip();
+  paint(ctx, 'counter_steel', x + w / 2, y + h / 2, h, { w, h });
+  ctx.fillStyle = `rgba(16,18,21,${dark})`;
+  ctx.fillRect(x, y, w, h);
+  ctx.translate(x + w / 2, y + h / 2);
+  roundRect(ctx, -w / 2, -h / 2, w, h, r);
+  bevel(ctx, 6, h / 2, 0.55, 0.6);
+  ctx.restore();
+}
+
+// Engraved or enamelled name plate, centred on (x,y).
+function plate(ctx, text, x, y, { size = 22, bg = '#23262a', fg = IVORY, alpha = 1, pad = 10, max = 400 } = {}) {
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.font = `700 ${size}px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const w = Math.min(max, ctx.measureText(text).width + pad * 2), h = size * 1.24;
+  ctx.fillStyle = 'rgba(0,0,0,.4)';
+  roundRect(ctx, x - w / 2 + 1.5, y - h / 2 + 3, w, h, 4);
+  ctx.fill();
+  roundRect(ctx, x - w / 2, y - h / 2, w, h, 4);
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.28)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.fillStyle = fg;
+  ctx.fillText(text, x, y + size * 0.05, w - pad * 1.2);
+  ctx.restore();
+}
+
+// Outline round a pan, starting at the top centre and running clockwise. Returns its length.
+function panPath(ctx, type, x, y, r) {
+  ctx.beginPath();
+  if (type !== 'fryer' && type !== 'grill') {
+    ctx.arc(x, y, r, -Math.PI / 2, Math.PI * 1.5);
+    return TAU * r;
+  }
+  const w = r * 0.94, h = r * (type === 'grill' ? 0.76 : 0.94), c = 18;
+  ctx.moveTo(x, y - h);
+  ctx.lineTo(x + w - c, y - h);
+  ctx.arcTo(x + w, y - h, x + w, y - h + c, c);
+  ctx.lineTo(x + w, y + h - c);
+  ctx.arcTo(x + w, y + h, x + w - c, y + h, c);
+  ctx.lineTo(x - w + c, y + h);
+  ctx.arcTo(x - w, y + h, x - w, y + h - c, c);
+  ctx.lineTo(x - w, y - h + c);
+  ctx.arcTo(x - w, y - h, x - w + c, y - h, c);
+  ctx.closePath();
+  return 4 * (w + h) - 8 * c + TAU * c;
+}
+
+function panRing(ctx, type, x, y, r, share, color, width) {
+  const len = panPath(ctx, type, x, y, r);
+  ctx.save();
+  ctx.lineWidth = width;
+  ctx.strokeStyle = color;
+  if (share < 1) ctx.setLineDash([len * clamp(share), len]);
+  ctx.stroke();
+  ctx.restore();
+}
+
+const easeOut = (t) => 1 - (1 - t) ** 3;
+export const choreNeeds = ({ plates, gas, bin }) => ({
+  plates: plates.clean <= 1 && plates.dirty > 0, gas: gas.level < 0.2, bin: bin.level >= bin.max - 1,
+});
+
+// ---------- the scene ----------
+
+export function createScene({ root, service, layout: L, venue, save }) {
+  const { state } = service;
+  const fx = createFx();
+  const layers = {};
+  const counter = save.cosmetics.counter !== 'counter_steel' ? save.cosmetics.counter : venue.counter;
+  const plateSet = save.cosmetics.plates.replace('plates_', '');
+
+  let time = 0;
+  let flights = [], ghosts = [];
+  let topDirty = false;
+  let tags = []; // words over the pans, drawn after the steam so they stay readable
+  let shown = null, shownAt = 0, tapShown = 0;
+  let tapAt = -9, hitAt = -9, bellAt = -9;
+  const dipAt = Array(12).fill(-9), wrongAt = Array(12).fill(-9);
+  const bayAnim = L.bays.map(() => ({ at: -9, kind: '' }));
+
+  function resize() {
+    for (const name of ['back', 'main', 'top']) {
+      const made = canvasEl(1600, 900);
+      made.canvas.className = `k-canvas k-${name}`;
+      if (layers[name]) layers[name].canvas.replaceWith(made.canvas);
+      else root.append(made.canvas);
+      layers[name] = made;
+    }
+    paintBack(layers.back.ctx);
+    topDirty = false;
+  }
+
+  function paintBack(ctx) {
+    paint(ctx, counter, 800, 530, 760, { w: 1600, h: 760 });
+    // Wall, with the shadow it throws on the counter
+    paint(ctx, 'tile_wall', 800, 84, 172, { w: 1600, h: 172 });
+    ctx.fillStyle = lin(ctx, 0, 0, 0, 172, [0, 'rgba(24,16,8,.5)'], [0.35, 'rgba(24,16,8,.12)'], [1, 'rgba(24,16,8,.3)']);
+    ctx.fillRect(0, 0, 1600, 172);
+    ctx.fillStyle = lin(ctx, 0, 168, 0, 206, [0, 'rgba(0,0,0,.62)'], [1, 'rgba(0,0,0,0)']);
+    ctx.fillRect(0, 168, 1600, 38);
+    paint(ctx, 'rail_steel', 698, 18, 34, { w: 1384, h: 30 });
+
+    slab(ctx, L.cook, 0.62, 14);
+    for (const [i, b] of L.bays.entries()) {
+      const type = state.bays[i].type;
+      // Recess the pan sits in
+      if (type !== 'fryer') {
+        ellipse(ctx, b.x, b.y, b.s * 0.56, b.s * 0.56);
+        ctx.fillStyle = lin(ctx, 0, b.y - b.s / 2, 0, b.y + b.s / 2, [0, '#08090a'], [1, '#26292c']);
+        if (type !== 'grill') ctx.fill();
+      }
+      shade(ctx, b.x + 6, b.y + 12, b.s * 0.62, b.s * 0.62, 0.7);
+      if (i) {
+        ctx.fillStyle = 'rgba(0,0,0,.55)';
+        ctx.fillRect(b.x - b.w / 2 - 1, L.cook.y + 12, 2, L.cook.h - 24);
+        ctx.fillStyle = 'rgba(255,255,255,.16)';
+        ctx.fillRect(b.x - b.w / 2 + 1, L.cook.y + 12, 1.5, L.cook.h - 24);
+      }
+    }
+    const gapL = L.cook.x - 168, right = L.cook.x + L.cook.w, gapR = 1600 - right;
+    if (gapL > 170) paint(ctx, 'k_cloth', 168 + gapL / 2, 348, Math.min(270, gapL * 0.86));
+    if (gapR > 330) {
+      paint(ctx, 'k_ladle', right + gapR * 0.3, 350, 270);
+      paint(ctx, 'k_bottles', right + gapR * 0.76, 340, 190);
+    } else if (gapR > 170) paint(ctx, 'k_ladle', right + gapR / 2, 350, 250);
+
+    slab(ctx, L.wellSlab, 0.66);
+    slab(ctx, L.traySlab, 0.72);
+    paint(ctx, 'board_wood', L.board.x, L.board.y, L.board.h, { w: L.board.w, h: L.board.h });
+  }
+
+  // ---------- flying food ----------
+
+  const pending = (key) => flights.reduce((n, f) => n + (f.key === key ? 1 : 0), 0);
+  function fly(f) {
+    flights.push({ d: 1, amount: 1, dur: 0.16, spin: (Math.random() - 0.5) * 0.7, t: 0, ...f });
+  }
+  function slotOf(dish, art) {
+    const [x, y, size] = dish.plating[art] ?? [0, 0, 0.3], V = L.vessel;
+    return [V.x + x * V.s, V.y + y * V.s, size * V.s];
+  }
+  const baySpot = (i, size = 0.34) => [L.bays[i].x, L.bays[i].y, L.bays[i].s * size];
+
+  function drawTop(dt) {
+    if (!flights.length && !ghosts.length && !topDirty) return;
+    const { ctx } = layers.top;
+    ctx.clearRect(0, 0, 1600, 900);
+    flights = flights.filter((f) => {
+      f.t += dt;
+      if (f.t >= f.dur) { f.land?.(); return false; }
+      return true;
+    });
+    for (const f of flights) {
+      const t = f.t / f.dur, k = easeOut(t), up = Math.sin(t * Math.PI);
+      const x = lerp(f.from[0], f.to[0], k), y = lerp(f.from[1], f.to[1], k) - up * 46;
+      const s = lerp(f.from[2], f.to[2], k) * (1 + up * 0.14);
+      // Drawn from two fixed sprite sizes so the cache stays small
+      const base = f.art && Math.round(Math.max(f.from[2], f.to[2]));
+      ctx.save();
+      shade(ctx, x + 10 + up * 14, y + 14 + up * 34, s * 0.42, s * 0.34, 0.3);
+      ctx.translate(x, y);
+      ctx.rotate(f.spin * up);
+      ctx.scale(s / base, s / base);
+      drawSprite(ctx, f.art, 0, 0, base, { d: f.d });
+      ctx.restore();
+    }
+    ghosts = ghosts.filter((g) => (g.t += dt) < 0.5);
+    for (const g of ghosts) {
+      const t = g.t / 0.5, k = t * t;
+      ctx.save();
+      ctx.globalAlpha = 1 - clamp((t - 0.55) / 0.45);
+      ctx.translate(L.vessel.x, lerp(L.vessel.y, 210, k));
+      ctx.scale(1 - k * 0.3, 1 - k * 0.3);
+      shade(ctx, 18, 30, 170, 150, 0.35);
+      drawVessel(ctx, g.dish, 0, 0, L.vessel.s, g.o);
+      ctx.restore();
+    }
+    topDirty = flights.length + ghosts.length > 0;
+  }
+
+  // ---------- cook line ----------
+
+  function drawBays(ctx, sel) {
+    const gasOn = state.chores.gas.level > 0;
+    for (const [i, bay] of state.bays.entries()) {
+      const b = L.bays[i], a = APPLIANCES[bay.type], { item } = bay, lit = !a.gas || gasOn;
+      const anim = bayAnim[i], age = time - anim.at;
+      let view = bay;
+      const incoming = pending(`b${i}`);
+      if (item && (item.state === 'loading' || incoming)) {
+        // Every ingredient keeps its place from the start, whether it has arrived or not.
+        const tk = state.tickets.find((t) => t.id === item.ticketId);
+        const stage = tk?.stages.slice(0, tk.stageIndex + 1).findLast((s) => s.type === 'add');
+        const full = Math.max(stage?.items.length ?? 1, item.contents.length);
+        const here = item.contents.slice(0, item.contents.length - incoming);
+        view = { ...bay, item: { ...item, state: 'loading', contents: [...here, ...Array(full - here.length).fill('k_blank')] } };
+      }
+
+      ctx.save();
+      if (age < 0.42) {
+        const q = 1 - age / 0.42, w = Math.sin(age * 46) * q;
+        ctx.translate(b.x, b.y);
+        if (anim.kind === 'toss') { ctx.translate(w * 9, -Math.sin((1 - q) * Math.PI) * 20); ctx.rotate(w * 0.09); }
+        else if (anim.kind === 'flip' || anim.kind === 'turn') ctx.scale(1 + 0.05 * Math.sin((1 - q) * Math.PI), 1 - 0.16 * Math.sin((1 - q) * Math.PI));
+        else ctx.rotate(w * 0.07);
+        ctx.translate(-b.x, -b.y);
+      }
+      drawBay(ctx, view, a, b.x, b.y, b.s, time + i * 3.7, { lit });
+      ctx.restore();
+
+      const mine = sel && item?.ticketId === sel.id;
+      if (item && view === bay) drawDial(ctx, bay, a, b, lit);
+      // Whose food it is: a docket number in the corner, or the batch name under the pan.
+      if (item?.ticketId) plate(ctx, `#${item.ticketId}`, b.x - b.w / 2 + 34, 498, { size: 24, bg: mine ? TURMERIC : '#efe8d8', fg: '#22201c' });
+      else if (item && item.state === 'cooking' && lit && item.zone !== 'perfect' && item.zone !== 'over') plate(ctx, BATCHES[state.wells[item.wellIndex].batchId].name.toUpperCase(), b.x, 498, { size: 22, bg: '#efe8d8', fg: '#22201c' });
+      const stage = sel?.stages[sel.stageIndex];
+      if (!item && sel?.status === 'needs_bay' && stage.appliance === bay.type) {
+        const p = 0.5 + 0.5 * Math.sin(time * 6);
+        panRing(ctx, bay.type, b.x, b.y, b.s * 0.57, 1, `rgba(240,178,44,${0.45 + p * 0.5})`, 7);
+        plate(ctx, 'MASAK SINI', b.x, b.y, { size: 34, bg: TURMERIC, fg: '#22201c' });
+      }
+      if (!item || item.state === 'loading') plate(ctx, a.name.toUpperCase(), b.x, 498, { size: 20, bg: '#1c1f22', fg: '#d8d2c2' });
+    }
+  }
+
+  function drawDial(ctx, bay, a, b, lit) {
+    const { item } = bay, { type } = bay, r = b.s * 0.575;
+    if (item.state === 'burnt') {
+      panRing(ctx, type, b.x, b.y, r, 1, 'rgba(60,20,16,.85)', 9);
+      tags.push(['BUANG', b.x, b.y + 4, { size: 42, bg: '#a51226', alpha: 0.9 + 0.1 * Math.sin(time * 7) }]);
+      return;
+    }
+    panRing(ctx, type, b.x, b.y, r, 1, 'rgba(10,11,12,.72)', 11);
+    if (!lit) {
+      plate(ctx, 'TIADA GAS', b.x, 498, { size: 24, bg: '#a51226' });
+      return;
+    }
+    if (item.zone === 'perfect') {
+      panRing(ctx, type, b.x, b.y, r, 1, `rgba(95,212,106,${0.3 + 0.14 * Math.sin(time * 12)})`, 17);
+      panRing(ctx, type, b.x, b.y, r, 1 - (item.t - item.time) / a.perfectWindow, GREEN, 9);
+    } else if (item.zone === 'over') {
+      panRing(ctx, type, b.x, b.y, r, 1 - (item.t - item.time - a.perfectWindow) / a.okWindow, TURMERIC, 9);
+    } else panRing(ctx, type, b.x, b.y, r, item.t / item.time, item.zone === 'under' ? '#cfe3a8' : '#ece4d2', 8);
+
+    if (item.cue) {
+      const k = item.cue.left / item.cue.total, good = k > 0.4;
+      panRing(ctx, type, b.x, b.y, r * (0.52 + 0.55 * k), 1, good ? '#ffffff' : TURMERIC, 10);
+      const pop = 1 + 0.12 * clamp(1 - (item.cue.total - item.cue.left) / 0.14);
+      tags.push([CUE_WORDS[item.cue.kind], b.x, b.y, { size: 48 * pop, bg: good ? '#c8102e' : '#9a6a08', fg: '#fff', pad: 16 }]);
+    } else if (item.zone === 'perfect' || item.zone === 'over') {
+      plate(ctx, a.pullVerb.toUpperCase(), b.x, 498, { size: 28, bg: item.zone === 'perfect' ? '#2f7d3b' : '#a8740c', fg: '#fff' });
+    }
+  }
+
+  // ---------- wells, plates, chores ----------
+
+  function drawWells(ctx, hints) {
+    for (const [i, w] of state.wells.entries()) {
+      const c = L.wells[i], coming = pending(`w${i}`);
+      drawWell(ctx, coming ? { ...w, state: 'cooking' } : w, c.x, c.y, c.s);
+      if (hints.has(i)) {
+        roundRect(ctx, c.x - c.s / 2, c.y - c.s / 2, c.s, c.s, 8);
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = `rgba(240,178,44,${0.55 + 0.4 * Math.sin(time * 5)})`;
+        ctx.stroke();
+      }
+      const name = w.batchId ? BATCHES[w.batchId].name : '';
+      const share = w.state === 'ready' ? w.fresh / w.freshMax : w.state === 'cooking' ? clamp(w.t / w.time) : 0;
+      const note = w.state === 'stale' ? 'BASI' : w.state === 'cooking' ? 'MASAK' : w.state === 'empty' ? (name ? 'HABIS' : 'KOSONG') : null;
+      const barColor = w.state === 'cooking' ? '#d9d2c0' : share > 0.5 ? GREEN : share > 0.2 ? TURMERIC : RED;
+      ctx.save();
+      ctx.textBaseline = 'middle';
+      if (L.small) {
+        const left = c.left + 6, wid = c.w - 12, y = c.top + 111;
+        ctx.textAlign = 'center';
+        ctx.font = `600 19px ${FONT}`;
+        ctx.fillStyle = IVORY;
+        ctx.fillText(name, c.x, y - 2, wid);
+        bar(ctx, left, c.top + 119, wid, 5, share, barColor);
+        if (note) plate(ctx, note, c.x, c.y, { size: 21, bg: w.state === 'stale' ? '#a51226' : '#23262a', alpha: 0.92 });
+        else plate(ctx, String(w.portions), c.x + c.s * 0.36, c.y - c.s * 0.34, { size: 24, pad: 7 });
+      } else {
+        const left = c.left + 122, wid = c.w - 128;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = IVORY;
+        ctx.font = `600 21px ${FONT}`;
+        const [one, ...rest] = name.split(' ');
+        ctx.fillText(one, left, c.top + 24, wid);
+        if (rest.length) ctx.fillText(rest.join(' '), left, c.top + 45, wid);
+        ctx.font = `700 ${note ? 21 : 34}px ${FONT}`;
+        ctx.fillStyle = w.state === 'stale' ? '#ff8d8d' : note ? '#b9b3a5' : w.portions <= 2 ? TURMERIC : '#fff';
+        ctx.fillText(note ?? String(w.portions), left, c.top + 74, wid);
+        if (!note) pips(ctx, left + 34, c.top + 66, w, wid - 34);
+        if (w.state !== 'empty') bar(ctx, left, c.top + 98, wid, 8, share, barColor);
+      }
+      ctx.restore();
+    }
+  }
+  function bar(ctx, x, y, w, h, share, color) {
+    ctx.fillStyle = 'rgba(0,0,0,.6)';
+    roundRect(ctx, x, y, w, h, 2);
+    ctx.fill();
+    if (share <= 0.01) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(x + 1, y + 1, (w - 2) * share, h - 2);
+  }
+  function pips(ctx, x, y, w, wid) {
+    const per = Math.ceil(w.portionsMax / 3), step = Math.min(8, wid / per);
+    for (let i = 0; i < w.portionsMax; i++) {
+      ellipse(ctx, x + (i % per) * step + 2, y + Math.floor(i / per) * 8, 2.8, 2.8);
+      ctx.fillStyle = i < w.portions ? IVORY : 'rgba(255,255,255,.16)';
+      ctx.fill();
+    }
+  }
+
+  function drawChores(ctx) {
+    const { chores } = state, C = L.chores, needs = choreNeeds(chores);
+    drawSprite(ctx, 'prop_plates', L.plates.x, L.plates.y, L.plates.s, { amount: chores.plates.clean / chores.plates.max });
+    plate(ctx, `${chores.plates.clean} PINGGAN`, L.plates.x, L.plates.y + 84, { size: 22, bg: chores.plates.clean ? '#23262a' : '#a51226' });
+    const props = {
+      plates: ['prop_sink', { amount: clamp(chores.plates.dirty / 6) }, chores.plates.dirty ? `BASUH ${chores.plates.dirty}` : 'SINKI'],
+      gas: ['prop_gas', { level: chores.gas.level }, chores.gas.level > 0 ? 'GAS' : 'GAS HABIS'],
+      bin: ['prop_bin', { level: chores.bin.level / chores.bin.max }, chores.bin.level >= chores.bin.max ? 'PENUH' : 'TONG'],
+    };
+    for (const [kind, [art, o, label]] of Object.entries(props)) {
+      const c = C[kind], active = chores.active?.kind === kind;
+      if (needs[kind] && !active) {
+        ellipse(ctx, c.x, c.y, c.s * 0.55, c.s * 0.55);
+        ctx.lineWidth = 7;
+        ctx.strokeStyle = `rgba(226,50,63,${0.5 + 0.45 * Math.sin(time * 6)})`;
+        ctx.stroke();
+      }
+      const j = active ? Math.sin(time * 30) * 1.6 : 0;
+      drawSprite(ctx, art, c.x + j, c.y, c.s, o);
+      for (const [share, color] of active ? [[1, 'rgba(0,0,0,.6)'], [chores.active.progress, TURMERIC]] : []) {
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.s * 0.49, -Math.PI / 2, -Math.PI / 2 + TAU * share);
+        ctx.lineWidth = 11;
+        ctx.strokeStyle = color;
+        ctx.stroke();
+      }
+      plate(ctx, label, c.x, c.y + 48, { size: 21, bg: needs[kind] ? '#a51226' : '#23262a' });
+    }
+  }
+
+  // ---------- trays ----------
+
+  function drawTrays(ctx, sel, portionsOf) {
+    const trays = sel ? DISHES[sel.dishId].trays : [];
+    for (const [i, t] of L.trays.entries()) {
+      const dip = clamp(1 - (time - dipAt[i]) / 0.15), bad = clamp(1 - (time - wrongAt[i]) / 0.42);
+      const id = trays[i], k = 1 - dip * 0.05;
+      ctx.save();
+      ctx.translate(t.x + Math.sin(time * 60) * bad * 7, t.y + dip * 4);
+      ctx.scale(k, k);
+      ctx.save();
+      ctx.scale(t.w / t.h, 1);
+      drawSprite(ctx, 'tray_steel', 0, 0, t.h);
+      ctx.restore();
+      if (id) {
+        const batch = INGREDIENTS[id].source === 'batch', left = batch ? portionsOf(id) : 1;
+        if (left) drawSprite(ctx, INGREDIENTS[id].art, 0, -6, 96, batch ? { amount: clamp(left / 6, 0.4, 1) } : {});
+      }
+      if (bad > 0) {
+        roundRect(ctx, -t.w / 2 + 4, -t.h / 2 + 4, t.w - 8, t.h - 8, 12);
+        ctx.fillStyle = `rgba(200,16,46,${bad * 0.55})`;
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  // ---------- the plate on the board ----------
+
+  /** What drawVessel needs for a ticket, minus food still in the air. */
+  function vesselOf(tk) {
+    const dish = DISHES[tk.dishId], stage = tk.stages[tk.stageIndex];
+    const pulled = tk.stages.findIndex((s) => s.type === 'timing');
+    const foam = !dish.drink?.foam || pulled < 0 || tk.stageIndex < pulled ? 0
+      : tk.stageIndex > pulled ? 1 : tk.timing.hits / stage.hits;
+    return { items: tk.vessel.slice(0, tk.vessel.length - pending(`v${tk.id}`)), level: tk.fill?.level ?? 0, foam, plates: plateSet };
+  }
+
+  function cutsOf(tk) {
+    let cuts = 0;
+    for (const [i, s] of tk.stages.entries()) {
+      if (i > tk.stageIndex) break;
+      if (s.type === 'cook') cuts = 0;
+      if (s.action === 'potong') cuts = i === tk.stageIndex ? tk.taps : s.result ? 0 : s.count;
+    }
+    return cuts;
+  }
+
+  function drawCuts(ctx, dish, tk) {
+    const n = cutsOf(tk);
+    if (!n || !tk.vessel.length || pending(`v${tk.id}`)) return;
+    const cookedArts = tk.stages.filter((s) => s.type === 'cook').map((s) => s.result);
+    const target = tk.vessel.find((v) => cookedArts.includes(v.art)) ?? tk.vessel.find((v) => v.art.startsWith('ayam')) ?? tk.vessel[0];
+    const [x, y, size] = slotOf(dish, target.art);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(0.22);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const cx = ((i + 1) / (n + 1) - 0.5) * size * 0.8, h = size * 0.34 * Math.sqrt(1 - (cx / (size * 0.52)) ** 2);
+      for (const [dx, w, c] of [[0, 5, 'rgba(28,12,4,.72)'], [3, 1.6, 'rgba(255,240,214,.5)']]) {
+        ctx.beginPath();
+        ctx.moveTo(cx + dx, -h);
+        ctx.lineTo(cx + dx + 2, h);
+        ctx.lineWidth = w;
+        ctx.strokeStyle = c;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawBoard(ctx, tk) {
+    const V = L.vessel;
+    if (!tk) { shown = null; return; }
+    if (shown !== tk.id) { shown = tk.id; shownAt = time; tapShown = tk.taps; }
+    const dish = DISHES[tk.dishId], stage = tk.stages[tk.stageIndex], o = vesselOf(tk);
+    const arrive = easeOut(clamp((time - shownAt) / 0.18)), pulse = clamp(1 - (time - tapAt) / 0.16);
+    tapShown = stage?.type === 'taps' ? lerp(tapShown, tk.taps, 0.3) : 0;
+    const noPlate = !tk.hasPlate && state.chores.plates.clean === 0;
+
+    ctx.save();
+    ctx.globalAlpha = arrive * (noPlate ? 0.4 : 1);
+    ctx.translate(V.x, V.y + (1 - arrive) * 26);
+    const squash = stage?.type === 'taps' && !TOOLS[stage.action] ? 0.06 : 0.025;
+    ctx.scale(1 + pulse * squash, 1 - pulse * squash);
+    ctx.translate(-V.x, -V.y);
+    drawVessel(ctx, dish, V.x, V.y, V.s, o);
+    if (stage?.type === 'taps' && stage.result && GROWS.includes(stage.action)) {
+      const [x, y, size] = slotOf(dish, stage.result), k = lerp(0.34, 1, clamp(tapShown / stage.count));
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tapShown * 0.5);
+      ctx.scale(k, k);
+      drawSprite(ctx, stage.result, 0, 0, size, {});
+      ctx.restore();
+    }
+    drawCuts(ctx, dish, tk);
+    ctx.restore();
+
+    const hotFood = tk.vessel.some((v) => tk.stages.some((s) => s.type === 'cook' && s.result === v.art));
+    if (arrive === 1 && (hotFood || (dish.hot && o.level > 0.2))) drawSteam(ctx, V.x, V.y - 20, V.s * 0.3, time, 0.55);
+    if (stage?.type === 'fill') drawPourStage(ctx, dish, tk, stage);
+    if (stage?.type === 'timing') drawPull(ctx, dish, tk, stage);
+    if (stage?.type === 'taps') drawTool(ctx, tk, stage, pulse);
+  }
+
+  function drawPourStage(ctx, dish, tk, stage) {
+    const V = L.vessel, on = tk.fill.filling, s = 216;
+    const color = POUR_COLORS[stage.liquid] ?? [214, 226, 230];
+    const wob = on ? Math.sin(time * 22) * 0.8 : 0;
+    const x = V.x - (on ? 104 : 118), y = V.y - (on ? 114 : 130);
+    const tip = [x + KETTLE_TIP[0] * s, y + KETTLE_TIP[1] * s];
+    if (stage.liquid === 'ais_kisar') {
+      if (on) drawPour(ctx, V.x - 30, V.y - 190, V.x, V.y, color, time);
+      return;
+    }
+    if (on) {
+      // drawPour sizes the stream by its length; drawn at a third of the size and scaled up it comes out thicker.
+      ctx.save();
+      ctx.scale(3, 3);
+      drawPour(ctx, tip[0] / 3, tip[1] / 3, (V.x + 34) / 3, (V.y + 44) / 3, mix(color, dish.drink.liquid, 0.25), time);
+      ctx.restore();
+    }
+    drawSprite(ctx, 'k_kettle', x + wob, y, s);
+    if (on && Math.random() < 0.12) fx.steam(V.x, V.y - 10, 0.3);
+  }
+
+  function drawPull(ctx, dish, tk, stage) {
+    if (stage.action !== 'tarik') return;
+    const V = L.vessel, age = time - hitAt, flow = age < 0.75, up = flow ? Math.sin((age / 0.75) * Math.PI) : 0;
+    const swing = (tk.timing.pos - 0.5) * 34;
+    const x = V.x - 60 - up * 56 + swing, y = V.y - 104 - up * 46;
+    if (flow) drawPour(ctx, x + 26, y + 26, V.x, V.y + 6, dish.drink.liquid, time);
+    drawSprite(ctx, 'k_mug', x, y, 118);
+  }
+
+  function drawTool(ctx, tk, stage, pulse) {
+    const V = L.vessel, art = TOOLS[stage.action];
+    if (!art) return;
+    if (stage.action === 'kacau') {
+      const a = tapShown * 2.3 + time * 0.25;
+      ctx.save();
+      ctx.translate(V.x + Math.cos(a) * 34, V.y + Math.sin(a) * 26);
+      ctx.rotate(-2.5 + Math.sin(a) * 0.25); // bowl in the drink, handle toward the top left
+      drawSprite(ctx, art, 0, 60, 220);
+      ctx.restore();
+    } else if (stage.action === 'potong') {
+      ctx.save();
+      ctx.translate(V.x + lerp(118, 30, pulse), V.y - lerp(56, 6, pulse));
+      ctx.rotate(0.2);
+      drawSprite(ctx, art, 0, 0, 230);
+      ctx.restore();
+    } else drawSprite(ctx, art, V.x + 34 + Math.sin(tapShown * 3) * 20, V.y - lerp(60, 0, pulse), 150);
+  }
+
+  function drawBell(ctx, ready) {
+    const B = L.bell, age = time - bellAt, w = age < 0.3 ? Math.sin(age * 70) * (1 - age / 0.3) : 0;
+    if (ready) {
+      const p = 0.5 + 0.5 * Math.sin(time * 6);
+      for (const [r, a] of [[0.72, 0.16], [0.63, 0.3], [0.56, 0.7]]) {
+        ellipse(ctx, B.x, B.y, B.s * (r + p * 0.03), B.s * (r + p * 0.03));
+        ctx.fillStyle = `rgba(95,212,106,${a * (0.5 + p * 0.5)})`;
+        ctx.fill();
+      }
+    }
+    drawSprite(ctx, 'prop_bell', B.x + w * 2, B.y, B.s * 0.94);
+    plate(ctx, 'SERVE', B.x, B.y + 47, { size: 24, bg: ready ? '#2f7d3b' : '#23262a', fg: ready ? '#fff' : '#a9a395' });
+  }
+
+  function drawRain(ctx) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(214,228,240,.34)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 0; i < 70; i++) {
+      const seed = hash(`r${i}`) % 1000 / 1000, y = ((time * (1.6 + seed) + seed * 7) % 1) * 210 - 30, x = (i * 23.3 + seed * 40) % 1600;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 6, y + 26 + seed * 16);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  resize();
+
+  return {
+    fx, resize, fly, slotOf, baySpot,
+    /** ui: { selected ticket, portionsOf(id), wellHints:Set } */
+    draw(dt, { selected, portionsOf, wellHints }) {
+      time += dt;
+      const { ctx } = layers.main;
+      ctx.clearRect(0, 0, 1600, 900);
+      drawBays(ctx, selected);
+      drawWells(ctx, wellHints);
+      drawChores(ctx);
+      drawTrays(ctx, selected, portionsOf);
+      drawBoard(ctx, selected);
+      if (state.phase !== 'prep') drawBell(ctx, selected?.status === 'ready');
+      fx.update(dt);
+      fx.draw(ctx);
+      for (const t of tags) plate(ctx, ...t);
+      tags = [];
+      if (state.twist === 'rain') drawRain(ctx);
+      drawTop(dt);
+    },
+    dipTray(i) { dipAt[i] = time; },
+    shakeTray(i) { wrongAt[i] = time; },
+    animateBay(i, kind) { bayAnim[i] = { at: time, kind }; },
+    tapped() { tapAt = time; },
+    pulled() { hitAt = time; },
+    rang() { bellAt = time; },
+    /** Add an ingredient that core has already accepted: from its tray or well to the pan or the plate. */
+    flyItem({ x, y }, tk, itemId, bay) {
+      const art = INGREDIENTS[itemId].art, from = [x, y - 6, 96];
+      if (bay != null) {
+        fly({ art, d: 0, key: `b${bay}`, from, to: baySpot(bay, PAN_RAW[state.bays[bay].type]), dur: 0.18,
+          land: () => { const [bx, by] = baySpot(bay); fx.splash(bx, by, [206, 160, 84]); fx.steam(bx, by, 0.25); } });
+      } else fly({ art, key: `v${tk.id}`, from, to: slotOf(DISHES[tk.dishId], art) });
+    },
+    flyPulled(bay, item) {
+      const from = baySpot(bay, 0.7), base = { art: item.result, d: item.d, from, dur: 0.22 };
+      if (item.wellIndex !== null) {
+        const w = L.wells[item.wellIndex];
+        fly({ ...base, key: `w${item.wellIndex}`, to: [w.x, w.y, w.s * 0.78] });
+      } else {
+        const tk = state.tickets.find((x) => x.id === item.ticketId);
+        if (tk) fly({ ...base, key: `v${tk.id}`, to: slotOf(DISHES[tk.dishId], item.result) });
+      }
+    },
+    /** Slide a finished plate to the pass. Core has already dropped the ticket, so the caller keeps it. */
+    sendOff(tk) { ghosts.push({ t: 0, dish: DISHES[tk.dishId], o: vesselOf(tk) }); },
+  };
+}

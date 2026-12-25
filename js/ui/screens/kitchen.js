@@ -242,13 +242,13 @@ export function mount(root, params, app) {
         break;
       case 'ticket_expired':
         audio.play('expire');
-        notes.note([`#${e.id} dah balik`, 'Lambat sangat'], 700, 220, 'bad', 1900);
+        notes.note([`#${e.id} dah balik`, 'Lambat sangat'], 180, 224, 'bad', 1900);
         break;
       case 'served':
         audio.play(`serve_${e.grade}`);
         if (e.pay) after(260, () => audio.play('coin'));
         if (tk) scene.sendOff(tk);
-        notes.note([GRADE_NAMES[e.grade], `+${rm(e.pay)}${e.tip ? `  tip ${rm(e.tip)}` : ''}`], L.vessel.x, 532, `grade ${e.grade}`, 1800);
+        notes.note([GRADE_NAMES[e.grade], `+${rm(e.pay)}${e.tip ? `  tip ${rm(e.tip)}` : ''}`], L.vessel.x - 30, 528, `grade ${e.grade}`, 1800);
         break;
       case 'item_added':
         audio.play('add');
@@ -323,7 +323,7 @@ export function mount(root, params, app) {
   function finishDay(result) {
     over = true;
     robot?.resolve(result);
-    notes.banner('KEDAI TUTUP', mode === 'endless' ? 'Three orders lost' : 'Time to count the till');
+    notes.banner('KEDAI TUTUP', mode === 'endless' ? 'Three orders lost' : 'Time to count the till', true);
     after(1700, () => app.go('receipt', { dayId: resultId, result, mode }));
   }
 

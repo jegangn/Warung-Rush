@@ -11,6 +11,60 @@
         ],
         "createdAt": "2026-12-25T04:46:26.980Z",
         "reason": "agent decided: the flagged rule draws a phone icon (rounded outline with a bezel) for the rotate-device prompt, not a card accent"
+      },
+      {
+        "rule": "organic-clip-path",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-25T05:12:36.876Z",
+        "reason": "agent decided: zig-zag receipt/ticket tear edges and one torn paper tab are the specified paper-object look of this game's menus"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-25T05:12:37.060Z",
+        "reason": "agent decided: flagged shadows are solid zero-blur selection rings and enamel borders, not blurred glows"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-25T05:12:37.265Z",
+        "reason": "agent decided: flagged border is the column divider line of a two-column paper day list, not a card accent"
+      },
+      {
+        "rule": "organic-clip-path",
+        "value": "*",
+        "files": [
+          "css/screens.css"
+        ],
+        "createdAt": "2026-12-25T05:12:37.483Z",
+        "reason": "agent decided: zig-zag receipt/ticket tear edges and one torn paper tab are the specified paper-object look of this game's menus"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "css/screens.css"
+        ],
+        "createdAt": "2026-12-25T05:12:37.668Z",
+        "reason": "agent decided: flagged shadows are solid zero-blur selection rings and enamel borders, not blurred glows"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "css/screens.css"
+        ],
+        "createdAt": "2026-12-25T05:12:37.865Z",
+        "reason": "agent decided: flagged border is the column divider line of a two-column paper day list, not a card accent"
       }
     ]
   }
