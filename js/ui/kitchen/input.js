@@ -12,21 +12,26 @@ export function press(node, fn) {
   return node;
 }
 
-/** down() runs on touch, up(cancelled) once when that same finger lifts, or when the system takes the touch away. */
+/** down() runs on touch, up(cancelled) once when that same finger lifts, or when the system takes the touch away.
+ *  A down() that returns false started nothing, so its up() is skipped: it would stop what another finger holds. */
 export function hold(node, down, up) {
   let pointer = null;
   const end = (e) => {
     if (e.pointerId !== pointer) return;
     pointer = null;
+    for (const type of ['pointerup', 'pointercancel']) window.removeEventListener(type, end);
     node.classList.remove('held');
     up(e.type !== 'pointerup');
   };
   node.addEventListener('pointerdown', (e) => {
-    if (pointer !== null || e.button !== 0) return;
+    // A finger whose end was never reported no longer has the capture: it must not block the button for good.
+    if (e.button !== 0 || (pointer !== null && node.hasPointerCapture(pointer))) return;
+    node.setPointerCapture(e.pointerId);
+    if (down() === false) return;
     pointer = e.pointerId;
-    node.setPointerCapture?.(pointer);
     node.classList.add('held');
-    down();
+    // The button may be taken off the page while it is held (another order is picked), so listen on the window too.
+    for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, end);
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) node.addEventListener(type, end);
   node.addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat) down(); });
@@ -46,7 +51,7 @@ export function bindKeys(act) {
       e.preventDefault();
       if (e.repeat) return;
       if (e.code === 'Enter') act.serve();
-      else { spaceHeld = true; act.contextDown(); }
+      else spaceHeld = act.contextDown() !== false;
       return;
     }
     if (e.repeat) return;

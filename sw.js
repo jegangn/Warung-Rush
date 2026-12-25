@@ -1,4 +1,4 @@
-const CACHE = 'warung-rush-2-v2';
+const CACHE = 'warung-rush-2-v3';
 // precache:start (written by tools/precache.mjs)
 const ASSETS = [
   './',
@@ -84,31 +84,44 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 
-async function fromNetwork(e, options) {
-  const res = await fetch(e.request, options);
-  if (res.ok || res.type === 'opaque') {
-    const copy = res.clone();
-    e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy)));
-  }
-  return res;
-}
+const WAIT = 4000; // a weak connection must not hold the game back longer than this
+let cacheUntil = 0;
 
+const inTime = (promise) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error('Too slow')), WAIT))]);
+
+// The cache holds one complete version, written by install only. Loaded files are never added to it:
+// a load cut short halfway would leave a mix of two versions for the next offline start.
 async function networkFirst(e) {
-  try {
-    // no-cache: ask the server every time, or the browser's own cache could mix old and new files.
-    return await fromNetwork(e, { cache: 'no-cache' });
-  } catch (err) {
+  const cached = async () => {
     const cache = await caches.open(CACHE);
-    const hit = await cache.match(e.request, { ignoreSearch: true })
-      ?? (e.request.mode === 'navigate' ? await cache.match('./') : undefined);
+    return await cache.match(e.request, { ignoreSearch: true }) ?? (e.request.mode === 'navigate' ? cache.match('./') : undefined);
+  };
+  if (Date.now() < cacheUntil) {
+    const hit = await cached();
     if (hit) return hit;
-    throw err;
   }
+  // no-cache: ask the server every time, or the browser's own cache could mix old and new files.
+  const net = fetch(e.request, { cache: 'no-cache' });
+  try {
+    const res = await inTime(net);
+    if (res.ok) return res;
+  } catch { /* offline or too slow */ }
+  const hit = await cached();
+  if (!hit) return net;
+  cacheUntil = Date.now() + 15000; // the rest of this load comes from the cache as well: faster, and one version
+  return hit;
 }
 
 async function cacheFirst(e) {
   const cache = await caches.open(CACHE);
-  return await cache.match(e.request) ?? fromNetwork(e);
+  const hit = await cache.match(e.request);
+  if (hit) return hit;
+  const net = fetch(e.request).then((res) => {
+    if (res.ok) e.waitUntil(cache.put(e.request, res.clone()));
+    return res;
+  });
+  e.waitUntil(net.catch(() => {})); // slow fonts still arrive for next time
+  return inTime(net);
 }
 
 self.addEventListener('fetch', (e) => {

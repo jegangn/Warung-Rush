@@ -212,7 +212,7 @@ export function createCoach({ root, service, onDone, paused }) {
     served(kind, node) {
       if (over) return;
       if (lesson < LESSONS.length) grade = { kind, node };
-      else { node.drop(); this.freeDone(); }
+      else { node?.drop(); this.freeDone(); } // no note when the same one is still up
     },
     /** The free order was served or lost. */
     freeDone() {

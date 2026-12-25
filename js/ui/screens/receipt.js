@@ -1,19 +1,18 @@
 import { el, onTap, rm } from '../widgets.js';
 import { DAYS, VENUES } from '../../data/index.js';
-import { applyDayResult, dayUnlocked } from '../../core/progress.js';
+import { dayUnlocked } from '../../core/progress.js';
 import { artPic, begin, medal, nav, surface } from '../meta/kit.js';
 
 const PRINT_MS = 1200;
-// A result is paid once, even if the screen is mounted again with it.
-const paid = new WeakSet();
 
 const today = () => {
   const d = new Date(), two = (n) => String(n).padStart(2, '0');
   return `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}`;
 };
 
+/** The kitchen has already saved the result; `before` is the save as it was, to tell whether this is a new best. */
 export function mount(root, params, app) {
-  const { result, mode = 'normal' } = params;
+  const { result, mode = 'normal', before = app.save } = params;
   if (!result || mode === 'practice') return void app.go('map');
   begin(root, app);
 
@@ -23,11 +22,6 @@ export function mount(root, params, app) {
   const venue = VENUES.find((v) => v.id === (endless ? key : day.venue));
   const { stats } = result;
 
-  const before = app.save;
-  if (!paid.has(result)) {
-    paid.add(result);
-    app.commit(applyDayResult(before, key, result, mode));
-  }
   const { save } = app;
   const score = stats.served - stats.gagal;
   const old = endless ? before.endless[key] : before.medals[key];

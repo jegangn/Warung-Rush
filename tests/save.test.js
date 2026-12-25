@@ -86,3 +86,8 @@ test('blocked or full storage does not throw', () => {
   expect(loadSave()).toEqual(defaultSave());
   expect(() => writeSave(defaultSave())).not.toThrow();
 });
+
+test('damaged medal entries are dropped, good ones kept', () => {
+  localStorage.setItem(KEY, JSON.stringify({ v: 1, medals: { v1d1: null, v1d2: 3, v1d3: { medal: 2, rating: 0.8, santai: false } } }));
+  expect(loadSave().medals).toEqual({ v1d3: { medal: 2, rating: 0.8, santai: false } });
+});

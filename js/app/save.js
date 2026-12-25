@@ -27,6 +27,8 @@ function merge(base, saved) {
 // Saves from before 'venue' existed store 'counter_steel' both for "never chose" and for "chose steel".
 // Without a bought counter it can only mean the first.
 function migrate(save) {
+  // A damaged medal entry (null, a number) would crash every screen that reads medals.
+  save.medals = Object.fromEntries(Object.entries(save.medals).filter(([, m]) => m && typeof m === 'object'));
   const { counter, owned } = save.cosmetics;
   if (owned.includes('venue')) return save;
   const bought = owned.some((id) => id.startsWith?.('counter_') && id !== 'counter_steel');

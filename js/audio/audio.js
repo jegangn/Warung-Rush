@@ -467,6 +467,13 @@ export function createAudio() {
       ctx.resume()?.catch?.(() => {});
     },
 
+    // The app went to the background or came back. Where iOS wants a tap before resuming, unlock() does the rest.
+    hide(hidden) {
+      if (!ctx) return;
+      if (hidden) ctx.suspend()?.catch?.(() => {});
+      else this.unlock();
+    },
+
     // Remembered before unlock(), so saved settings can be applied at start-up.
     setVolumes({ sfx, music } = {}) {
       vol.sfx = num(sfx, vol.sfx, 0, 1);

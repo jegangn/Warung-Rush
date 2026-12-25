@@ -158,12 +158,16 @@ export function createScene({ root, service, layout: L, venue, save }) {
       made.canvas.height = 900;
     }
     made.canvas.className = `k-canvas k-${name}`;
-    if (layers[name]) layers[name].canvas.replaceWith(made.canvas);
-    else root.append(made.canvas);
+    if (layers[name]) {
+      layers[name].canvas.replaceWith(made.canvas);
+      layers[name].canvas.width = 0; // frees its memory now
+    } else root.append(made.canvas);
     layers[name] = made;
   }
+  function free() { if (layers.base) layers.base.canvas.width = 0; }
   function makeLayers() {
     T = typeScale();
+    free();
     layers.base = canvasEl(1600, 900); // never shown: the bare kitchen that `back` starts from
     for (const name of ['back', 'main', 'top']) makeLayer(name);
     topDirty = false;
@@ -636,6 +640,8 @@ export function createScene({ root, service, layout: L, venue, save }) {
 
   return {
     fx, resize,
+    /** The layer that is not on the page, so the router cannot free it. */
+    free,
     /** Work to spread over the loading screen before the first draw(). */
     baseJobs: baseSteps.map((step) => () => step(layers.base.ctx)),
     /** Slow device: step 1 draws at stage resolution, step 2 also halves steam, bubbles and particles. */

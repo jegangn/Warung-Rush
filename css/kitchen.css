@@ -43,7 +43,7 @@
   background:
     linear-gradient(rgb(0 0 0 / .34), transparent 11px),
     linear-gradient(90deg, rgb(70 50 20 / .13), transparent 9%, transparent 88%, rgb(70 50 20 / .16)),
-    color-mix(in srgb, #d3a869 calc(var(--worn, 0) * 62%), #faf6ec);
+    linear-gradient(rgb(211 168 105 / calc(var(--worn, 0) * .62)) 0 0) #faf6ec; /* no color-mix(): iPadOS 16.1 lacks it */
   clip-path: polygon(0 0, 100% 0, 100% 97%, 96% 100%, 92% 97%, 88% 100%, 84% 97%, 80% 100%, 76% 97%, 72% 100%, 68% 97%, 64% 100%, 60% 97%, 56% 100%, 52% 97%, 48% 100%, 44% 97%, 40% 100%, 36% 97%, 32% 100%, 28% 97%, 24% 100%, 20% 97%, 16% 100%, 12% 97%, 8% 100%, 4% 97%, 0 100%);
   transition: transform .16s ease-out;
 }

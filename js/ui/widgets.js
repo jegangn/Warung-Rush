@@ -29,9 +29,10 @@ export function onTap(node, fn) {
     node.classList.remove('pressed');
   };
   node.addEventListener('pointerdown', (e) => {
-    if (pointer !== null || e.button !== 0 || node.disabled) return;
+    // A finger whose end was never reported no longer has the capture: it must not block the button for good.
+    if (e.button !== 0 || node.disabled || (pointer !== null && node.hasPointerCapture(pointer))) return;
+    node.setPointerCapture(e.pointerId);
     pointer = e.pointerId;
-    node.setPointerCapture(pointer);
     node.classList.add('pressed');
   });
   node.addEventListener('pointerup', (e) => {

@@ -5,7 +5,15 @@ import { makeCanvas, rng, hash, col } from './paint.js';
 
 const painters = new Map();
 const meta = new Map();
-const cache = new Map();
+const cache = new Map(); // least recently used first
+let bytes = 0;
+// An iPad has a few hundred MB for all canvases together, and shows blank ones beyond that.
+const MAX_BYTES = 120e6;
+
+// Bitmap pixels per logical pixel. The app sets it to what the screen can show (js/app/stage.js).
+let density = Math.min(2, globalThis.devicePixelRatio || 1);
+export const spriteDensity = () => density;
+export function setSpriteDensity(k) { density = k; }
 
 // info: { group, cook: true if the painter reacts to o.d, level: true if it reacts to o.level }
 export function register(id, fn, info = {}) {
@@ -33,28 +41,33 @@ export function paint(ctx, id, x, y, s, o = {}) {
   ctx.restore();
 }
 
-// Cached picture of a painter. Returned canvas is square, side = s * pad * dpr; draw it with drawSprite().
+// Cached picture of a painter. Returned canvas is square, side = s * pad * density; draw it with drawSprite().
 // Doneness and level are snapped to steps so the cache stays small.
 export function sprite(id, s, o = {}, pad = 1.4) {
-  const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
   const d = o.d == null ? 1 : Math.round(o.d * 8) / 8;
   const level = o.level == null ? 1 : Math.round(o.level * 10) / 10;
   const amount = o.amount == null ? 1 : Math.round(o.amount * 6) / 6;
   // Every other option (liquid, foam, ice, variant, seed...) is part of the key; rot is applied by drawSprite.
   const extra = JSON.stringify(o, (k, v) => (k === 'rnd' || k === 'rot' || k === 'alpha' || k === 'd' || k === 'level' || k === 'amount' ? undefined : typeof v === 'number' ? Math.round(v * 10) / 10 : v));
-  const key = `${id}|${Math.round(s)}|${d}|${level}|${amount}|${extra}|${pad}|${dpr}`;
+  const key = `${id}|${Math.round(s)}|${d}|${level}|${amount}|${extra}|${pad}|${density}`;
   let c = cache.get(key);
-  if (!c) {
-    const side = s * pad * dpr;
+  if (c) cache.delete(key); // put back below, as the latest used
+  else {
+    const side = s * pad * density;
     c = makeCanvas(side, side);
     const g = c.getContext('2d');
-    g.scale(dpr, dpr);
+    g.scale(density, density);
     paint(g, id, (s * pad) / 2, (s * pad) / 2, s, { ...o, d, level, amount, rot: 0 });
     c.logical = s * pad;
-    // Oldest first out, so a long session cannot grow the cache without limit.
-    if (cache.size > 500) for (const k of [...cache.keys()].slice(0, 120)) cache.delete(k);
-    cache.set(key, c);
+    bytes += c.width * c.height * 4;
+    for (const [k, old] of cache) {
+      if (bytes <= MAX_BYTES) break;
+      cache.delete(k);
+      bytes -= old.width * old.height * 4;
+      old.width = 0; // Safari frees the memory now, not at some later garbage collection
+    }
   }
+  cache.set(key, c);
   return c;
 }
 
@@ -70,6 +83,7 @@ export function drawSprite(ctx, id, x, y, s, o = {}, pad = 1.4) {
 
 export function clearSprites() {
   cache.clear();
+  bytes = 0;
 }
 
 // Shown when a painter is missing, so the game still runs and the gap is obvious.

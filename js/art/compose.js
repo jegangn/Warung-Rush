@@ -1,7 +1,7 @@
 // Puts painters together: a plated dish, a cooking bay, a holding well, an ingredient tray.
 // Still pictures come from the sprite cache; only fire, bubbles and vapour are drawn live.
 import { TAU, makeCanvas, rng, hash, clamp, lerp } from './paint.js';
-import { drawSprite, sprite } from './registry.js';
+import { drawSprite, sprite, spriteDensity } from './registry.js';
 import { drawFlame, drawFlameRow, drawEmbers, drawBubbles, drawSteam, drawSmoke } from './fx.js';
 import { GRILL_BED, FRYER_TANK, FRYER_SLOT } from './painters/appliances.js';
 
@@ -122,20 +122,19 @@ export function drawBay(ctx, bay, appliance, x, y, s, time, { lit = true } = {})
 }
 
 // ---------- holding well ----------
-const stale = new Map();
-// Food that has sat too long: the same picture under a dull grey-brown skin. Cached per sprite.
+// Food that has sat too long: the same picture under a dull grey-brown skin. Kept on the sprite, so it goes when the sprite does.
 function stalePicture(id, s, amount) {
   const src = sprite(id, s, { amount });
-  if (!stale.has(src)) {
+  if (!src.stale) {
     const c = makeCanvas(src.width, src.height), g = c.getContext('2d');
     g.drawImage(src, 0, 0);
     g.globalCompositeOperation = 'source-atop';
     g.fillStyle = 'rgba(92,86,66,0.62)';
     g.fillRect(0, 0, c.width, c.height);
     c.logical = src.logical;
-    stale.set(src, c);
+    src.stale = c;
   }
-  return stale.get(src);
+  return src.stale;
 }
 
 export function drawWell(ctx, well, x, y, s) {
@@ -178,15 +177,15 @@ function finishedItems(dish) {
 }
 
 const icons = new Map();
-// Cached square canvas, side s * dpr. Set its CSS size to canvas.logical.
+// Cached square canvas, side s * density. Set its CSS size to canvas.logical.
 export function dishIcon(dish, s) {
-  const dpr = Math.min(2, globalThis.devicePixelRatio || 1), key = `${dish.id}|${s}|${dpr}`;
+  const k = spriteDensity(), key = `${dish.id}|${s}|${k}`;
   let c = icons.get(key);
   if (!c) {
-    c = makeCanvas(s * dpr, s * dpr);
+    c = makeCanvas(s * k, s * k);
     c.logical = s;
     const g = c.getContext('2d');
-    g.scale(dpr, dpr);
+    g.scale(k, k);
     // The mug's handle sticks out to the right, so shift it left to stay in the frame
     drawVessel(g, dish, s * (dish.vessel === 'vessel_glass_mug' ? 0.42 : 0.48), s * 0.47, s * 0.9, { items: finishedItems(dish).map((art) => ({ art, d: 1 })), level: 0.9, foam: +!!dish.drink?.foam });
     icons.set(key, c);

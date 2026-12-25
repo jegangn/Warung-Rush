@@ -1,6 +1,6 @@
 // The kitchen: runs one service and connects it to the picture, the dockets, the controls and the sound.
 import { createService } from '../../core/service.js';
-import { dishAvailable, kitchenConfig } from '../../core/progress.js';
+import { applyDayResult, dishAvailable, kitchenConfig } from '../../core/progress.js';
 import { appliancesOf } from '../../core/recipe.js';
 import { botStep } from '../../core/bot.js';
 import * as data from '../../data/index.js';
@@ -157,12 +157,15 @@ export function mount(root, params, app) {
   }
 
   const act = {
+    /** False when no pour was started, so that letting go has nothing to stop. */
     contextDown() {
       if (cards.open) return cards.ok();
       if (!live()) return;
       const tk = selected(), type = tk?.stages[tk.stageIndex]?.type;
+      let pouring = false;
       if (type === 'fill') {
-        if (service.fillStart().ok) audio.play('pour', { duration: 1.4 });
+        pouring = service.fillStart().ok;
+        if (pouring) audio.play('pour', { duration: 1.4 });
       } else if (type === 'taps') {
         const { action } = tk.stages[tk.stageIndex];
         if (service.tap().ok) {
@@ -180,11 +183,12 @@ export function mount(root, params, app) {
       } else if (type === 'cook' && tk.status === 'needs_bay') {
         // Space or a tap on the food sends it to the first free pan.
         const { appliance } = tk.stages[tk.stageIndex], i = state.bays.findIndex((b) => b.type === appliance && !b.item);
-        if (i >= 0) return tapBay(i);
+        if (i >= 0) { tapBay(i); return false; }
         audio.play('wrong');
         notes.note(`Tiada ${APPLIANCES[appliance].name.toLowerCase()} kosong`, L.vessel.x, L.vessel.y - 150);
       }
       pump();
+      return pouring;
     },
     contextUp(cancelled) {
       if (cancelled) stopPour();
@@ -227,10 +231,11 @@ export function mount(root, params, app) {
   for (const [kind, name, sound] of [['plates', 'Wash plates', 'wash'], ['gas', 'Swap gas', 'gas'], ['bin', 'Empty the bin', 'bin']]) {
     const c = L.chores[kind];
     root.append(hold(area(c.x - 64, c.y - 57, 128, 118, { 'data-chore': kind, 'aria-label': `${name}, hold` }), () => {
-      if (!live()) return;
-      if (service.choreStart(kind).ok) audio.play(sound);
-      else if (!state.chores.active) { audio.play('tap'); notes.note({ plates: 'Tiada pinggan kotor', gas: 'Gas masih penuh', bin: 'Tong kosong' }[kind], c.x, c.y - 74); }
-    }, () => service.choreStop()));
+      if (!live()) return false;
+      if (service.choreStart(kind).ok) return audio.play(sound);
+      if (!state.chores.active) { audio.play('tap'); notes.note({ plates: 'Tiada pinggan kotor', gas: 'Gas masih penuh', bin: 'Tong kosong' }[kind], c.x, c.y - 74); }
+      return false;
+    }, () => { if (state.chores.active?.kind === kind) service.choreStop(); }));
   }
   const board = createBoard(root, L, { hints, act });
   const trays = createTrays(root, L, { onTray: (id, i) => addItem(id, L.trays[i]) });
@@ -368,7 +373,10 @@ export function mount(root, params, app) {
     over = true;
     robot?.resolve(result);
     notes.banner('KEDAI TUTUP', mode === 'endless' ? 'Three orders lost' : 'Time to count the till', true);
-    after(1700, () => app.go('receipt', { dayId: resultId, result, mode }));
+    // Saved now, not on the receipt: the app may be closed while the banner hangs.
+    const before = app.save;
+    app.commit(applyDayResult(before, resultId, result, mode));
+    after(1700, () => app.go('receipt', { dayId: resultId, result, mode, before }));
   }
 
   // ---------- sound from state ----------
@@ -533,6 +541,7 @@ export function mount(root, params, app) {
     portrait.removeEventListener('change', onTurn);
     window.removeEventListener('stage:resize', onResize);
     unbindKeys();
+    scene.free();
     audio.stopAll();
     if (window.__kitchen === debug) delete window.__kitchen;
   };

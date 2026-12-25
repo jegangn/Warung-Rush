@@ -159,6 +159,7 @@ export function layer(ctx, s, draw, shadow = { blur: 0.05, dx: 0.02, dy: 0.03, a
   }
   ctx.drawImage(c, -side / 2, -side / 2, side, side);
   ctx.restore();
+  c.width = 0; // Safari frees the memory now, not at some later garbage collection
 }
 
 // Calls fn(x, y, rot, i, edge) n times inside an ellipse. edge is 1 at the rim, 0 at the centre.

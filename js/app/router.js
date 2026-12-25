@@ -19,7 +19,11 @@ export function go(name, params = {}) {
   root.className = `screen screen-${name}`;
   // Keep #backdrop (the surface beyond the stage edge); swap only the screen.
   const stage = document.getElementById('stage');
-  for (const old of stage.querySelectorAll(':scope > .screen')) old.remove();
+  for (const old of stage.querySelectorAll(':scope > .screen')) {
+    old.remove();
+    // Safari counts a canvas against the page's limit until it is garbage collected: hand the memory back now.
+    for (const canvas of old.querySelectorAll('canvas')) canvas.width = 0;
+  }
   stage.append(root);
 
   const me = (current = {});

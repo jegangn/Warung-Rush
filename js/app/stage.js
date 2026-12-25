@@ -1,5 +1,5 @@
 // The stage is always 1600x900 logical px; CSS scales it to fit #viewport (the screen minus safe areas).
-import { paint } from '../art/registry.js';
+import { paint, setSpriteDensity } from '../art/registry.js';
 
 const W = 1600;
 const H = 900;
@@ -9,7 +9,7 @@ let scale = 1;
 // Screens that are not 16:9 (an iPad is 4:3) leave bars beside the stage. Instead of black bars, the current
 // screen's surface carries on past the stage edge, a little darker, so the kitchen seems to continue.
 const PAD_X = 280, PAD_Y = 170, BW = W + PAD_X * 2, BH = H + PAD_Y * 2;
-const backdrops = new Map();
+const backdrops = new Map(); // the last two: each is 11 MB
 let spec = null, bars = false;
 
 function buildBackdrop({ base, wall }) {
@@ -38,7 +38,13 @@ function showBackdrop() {
   holder.replaceChildren();
   if (!spec || !bars) return;
   const key = JSON.stringify(spec);
-  if (!backdrops.has(key)) backdrops.set(key, buildBackdrop(spec));
+  if (!backdrops.has(key)) {
+    for (const [k, old] of [...backdrops].slice(0, -1)) {
+      backdrops.delete(k);
+      old.width = 0;
+    }
+    backdrops.set(key, buildBackdrop(spec));
+  }
   holder.append(backdrops.get(key));
 }
 
@@ -52,6 +58,9 @@ export function setBackdrop(next) {
 function fit() {
   const { clientWidth: vw, clientHeight: vh } = document.getElementById('viewport');
   scale = Math.min(vw / W, vh / H) || 1;
+  // Sprites match the pixels on screen, in quarter steps: a new density repaints them all, so small resizes must not
+  // change it, nor the rotate notice, which covers the game anyway. Above 1.5 a day no longer fits the sprite cache.
+  if (vw >= vh) setSpriteDensity(Math.min(1.5, Math.max(1, Math.ceil(devicePixelRatio * scale * 4) / 4)));
   document.getElementById('stage').style.transform =
     `translate(${(vw - W * scale) / 2}px, ${(vh - H * scale) / 2}px) scale(${scale})`;
   const had = bars;

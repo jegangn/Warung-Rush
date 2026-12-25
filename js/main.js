@@ -17,7 +17,7 @@ async function loadAudio() {
   } catch (e) {
     console.warn('Playing without sound', e);
     const off = () => {};
-    return { unlock: off, setVolumes: off, play: off, loop: off, music: off, stopAll: off };
+    return { unlock: off, hide: off, setVolumes: off, play: off, loop: off, music: off, stopAll: off };
   }
 }
 
@@ -43,6 +43,7 @@ setTapSound(() => app.audio.play('tap'));
 for (const type of ['pointerdown', 'pointerup', 'keydown']) {
   window.addEventListener(type, () => app.audio.unlock(), { capture: true });
 }
+document.addEventListener('visibilitychange', () => app.audio.hide(document.hidden));
 
 window.__app = app; // dev tools (tools/shot.mjs --eval)
 initRouter(app);

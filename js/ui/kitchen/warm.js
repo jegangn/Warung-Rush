@@ -81,7 +81,9 @@ export function showLoading(root, jobs, done) {
   root.append(veil);
   let next = 0, frame = requestAnimationFrame(function work() {
     const end = performance.now() + FRAME_MS;
-    while (next < jobs.length && performance.now() < end) jobs[next++]();
+    while (next < jobs.length && performance.now() < end) {
+      try { jobs[next++](); } catch (e) { console.error(e); } // one broken picture must not keep the doors shut
+    }
     bar.style.transform = `scaleX(${next / jobs.length})`;
     if (next < jobs.length) { frame = requestAnimationFrame(work); return; }
     veil.remove();
