@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Warung Rush — art gallery (dev)</title>
+<style>
+  body { margin: 0; background: #2a2c2f; color: #e8e8e8; font: 13px/1.3 system-ui, sans-serif; }
+  #grid { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; }
+  figure { margin: 0; background: #1d1e20; border-radius: 6px; padding: 4px; }
+  figcaption { text-align: center; padding: 3px 0 1px; color: #b8bcc0; }
+  canvas { display: block; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="grid"></div>
+<script type="module">
+// Dev page: draws every registered painter on a steel counter.
+// ?ids=a,b   only these ids          ?group=food   only this group
+// ?size=220  tile size               ?scene=1      the composed sample scene only
+// Painters with cook:true get a doneness strip (d = 0, 0.5, 1, 1.5, 2). level:true get a fill strip.
+import './js/art/painters/index.js';
+import { ids, info, paint } from './js/art/registry.js';
+
+const q = new URLSearchParams(location.search);
+const size = +(q.get('size') || 220);
+const only = q.get('ids') ? q.get('ids').split(',') : null;
+const group = q.get('group');
+const grid = document.getElementById('grid');
+const dpr = 2;
+
+function tile(label, w, h, draw) {
+  const fig = document.createElement('figure');
+  const c = document.createElement('canvas');
+  c.width = w * dpr; c.height = h * dpr;
+  c.style.width = w + 'px'; c.style.height = h + 'px';
+  const g = c.getContext('2d');
+  g.scale(dpr, dpr);
+  paint(g, 'counter_steel', w / 2, h / 2, Math.max(w, h), { w, h });
+  draw(g);
+  const cap = document.createElement('figcaption');
+  cap.textContent = label;
+  fig.append(c, cap);
+  grid.append(fig);
+}
+
+if (q.get('scene')) {
+  // Sample composition: proves the pieces sit together as one photo.
+  tile('scene: nasi lemak + wok + teh tarik', 1200, 600, (g) => {
+    paint(g, 'board_wood', 330, 320, 560, { w: 560, h: 460 });
+    paint(g, 'vessel_leaf_plate', 330, 320, 400);
+    paint(g, 'nasi', 300, 300, 190);
+    paint(g, 'sambal', 400, 250, 110);
+    paint(g, 'ayam_goreng', 395, 375, 150);
+    paint(g, 'telur_rebus', 250, 400, 90);
+    paint(g, 'timun', 235, 235, 100);
+    paint(g, 'kacang_bilis', 320, 195, 100);
+    paint(g, 'appliance_wok', 820, 250, 380, { flame: 1 });
+    paint(g, 'mee_goreng', 820, 250, 300);
+    paint(g, 'vessel_glass_mug', 1050, 470, 190, { level: 0.95, foam: 1 });
+    paint(g, 'tray_steel', 700, 500, 130);
+    paint(g, 'kacang_bilis', 700, 500, 110);
+    paint(g, 'tray_steel', 840, 500, 130);
+    paint(g, 'timun', 840, 500, 100);
+  });
+} else {
+  for (const id of ids()) {
+    const m = info(id);
+    if (only && !only.includes(id)) continue;
+    if (group && m.group !== group) continue;
+    if (m.group === 'surface' && id === 'counter_steel') continue;
+    if (m.cook) {
+      const ds = [0, 0.5, 1, 1.5, 2];
+      tile(`${id}  (d 0 → 2)`, size * ds.length, size, (g) => ds.forEach((d, i) => paint(g, id, size * (i + 0.5), size / 2, size * 0.9, { d })));
+    } else if (m.level) {
+      const ls = [0, 0.33, 0.66, 1];
+      tile(`${id}  (level 0 → 1, last with foam)`, size * (ls.length + 1), size, (g) => {
+        ls.forEach((level, i) => paint(g, id, size * (i + 0.5), size / 2, size * 0.9, { level }));
+        paint(g, id, size * (ls.length + 0.5), size / 2, size * 0.9, { level: 1, foam: 1 });
+      });
+    } else {
+      tile(id, size, size, (g) => paint(g, id, size / 2, size / 2, size * 0.9));
+    }
+  }
+}
+window.galleryDone = true;
+</script>
+</body>
+</html>
