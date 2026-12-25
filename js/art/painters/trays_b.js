@@ -76,7 +76,7 @@ function tube(g, trace, w, dark, light, steps = 9) {
 
 // Liquid seen from above: deep centre, thin see-through edge that follows the outline, reflections.
 function pool(g, R, rnd, { deep, mid, edge, wob = 0.07, shine = 0.5 }) {
-  blobPath(g, 0, 0, R, R * 0.96, rnd, wob, 11);
+  puddle(g, R, R * 0.96, rnd, wob);
   fill(g, rad(g, R * 0.08, R * 0.1, 0, 0, 0, R, [0, col(deep)], [0.6, col(mix(deep, mid, 0.35))], [1, col(mid)]));
   g.save();
   g.clip(); // the outline stays the current path, so the strokes below hug it
@@ -96,6 +96,32 @@ function pool(g, R, rnd, { deep, mid, edge, wob = 0.07, shine = 0.5 }) {
   gloss(g, -R * 0.3, -R * 0.34, R * 0.42, R * 0.17, -0.7, shine * 0.75);
   gloss(g, R * 0.3, R * 0.36, R * 0.4, R * 0.1, -0.7, shine * 0.22);
   g.restore();
+}
+
+// Outline of something that has spread by itself: long, slow curves.
+function puddle(g, rx, ry, rnd, wob = 0.07, x = 0, y = 0) {
+  const p = rnd() * TAU, q = rnd() * TAU, r = rnd() * TAU;
+  g.beginPath();
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * TAU, k = 1 + wob * (0.5 * Math.sin(a * 2 + p) + 0.4 * Math.sin(a * 3 + q) + 0.25 * Math.sin(a * 5 + r));
+    g.lineTo(x + Math.cos(a) * rx * k, y + Math.sin(a) * ry * k);
+  }
+  g.closePath();
+}
+
+// Juice or oil film under wet food: a stain that fades out, with a few stray drops.
+function film(g, rx, ry, rnd, c, a) {
+  g.save();
+  g.scale(1, ry / rx);
+  ellipse(g, 0, 0, rx, rx);
+  fill(g, rad(g, 0, 0, 0, 0, 0, rx, [0, col(tone(c, -0.3), a)], [0.75, col(tone(c, -0.15), a * 0.8)], [1, col(c, 0)]));
+  g.restore();
+  for (let i = 0; i < 9; i++) {
+    const t = rnd() * TAU, k = 0.86 + rnd() * 0.22, x = Math.cos(t) * rx * k, y = Math.sin(t) * ry * k, r = rx * (0.014 + rnd() * 0.028);
+    puddle(g, r, r * 0.85, rnd, 0.2, x, y);
+    fill(g, lin(g, x - r, y - r, x + r, y + r, [0, col(tone(c, -0.35), 0.8)], [1, col(tone(c, 0.35), 0.75)]));
+    dot(g, x - r * 0.35, y - r * 0.35, r * 0.24, r * 0.2, 0, [255, 255, 255], 0.9);
+  }
 }
 
 // Long leaf from its stalk end (0,0) along +x.
@@ -134,13 +160,13 @@ function leaf(g, x, y, rot, len, wid, c, bend = 0) {
   g.restore();
 }
 
-// Butt-ended flat strip (chives, wide noodles) with a lit and a shaded long edge.
+// Butt-ended flat shred with a lit and a shaded long edge.
 function strip(g, x, y, rot, len, w, c, bend, hi = 0.3) {
   const dx = Math.cos(rot) * len / 2, dy = Math.sin(rot) * len / 2, mx = x - dy * bend, my = y + dx * bend;
   const go = (o, lw, style) => line(g, lw, style, x - dx + o, y - dy + o, mx + o, my + o, x + dx + o, y + dy + o);
   g.lineCap = 'butt';
-  go(w * 0.22, w * 1.1, 'rgba(0,0,0,0.35)');
-  go(0, w, col(tone(c, -0.18)));
+  go(w * 0.22, w * 1.1, 'rgba(96,48,4,0.32)');
+  go(0, w, col(tone(c, -0.1)));
   go(-w * 0.07, w * 0.78, col(c));
   go(-w * 0.18, w * 0.2, `rgba(255,255,255,${hi})`);
 }
@@ -217,11 +243,19 @@ tray('ikan', (ctx, s, o) => {
     for (const x of [-0.2, 0.03, 0.26]) {
       const h = H * (0.68 - Math.max(0, x) * 0.8);
       const cut = (w, c, d = 0) => line(g, s * w, c, x * L + s * 0.028 + d, -h, x * L + d, 0, x * L - s * 0.032 + d, h);
+      const slit = (w, c, k, d = 0) => {
+        // Lens shape: open in the middle, closed at both ends
+        g.beginPath();
+        g.moveTo(x * L + s * 0.028 * k + d, -h * k);
+        g.quadraticCurveTo(x * L + s * w + d, 0, x * L - s * 0.032 * k + d, h * k);
+        g.quadraticCurveTo(x * L - s * w + d, 0, x * L + s * 0.028 * k + d, -h * k);
+        fill(g, c);
+      };
       g.lineCap = 'round';
-      cut(0.022, 'rgba(60,30,30,0.55)', -s * 0.002);
-      cut(0.016, '#d9a29a');
-      cut(0.007, '#b76a66', -s * 0.003);
-      cut(0.003, 'rgba(255,245,240,0.85)', s * 0.009);
+      cut(0.004, 'rgba(255,255,250,0.7)', s * 0.006);
+      slit(0.015, 'rgba(70,40,40,0.75)', 1);
+      slit(0.011, '#c08c86', 0.9, s * 0.002);
+      slit(0.004, '#8d4a48', 0.75, -s * 0.001);
     }
     // Silver sheen
     gloss(g, -L * 0.05, -H * 0.42, L * 0.6, H * 0.14, 0.03, 0.55);
@@ -247,7 +281,7 @@ tray('ikan_bilis', (ctx, s, o) => {
     shade(g, 0, s * 0.01, s * 0.32, s * 0.28, 0.35);
     heap(62, o.rnd, s * 0.29, s * 0.26, (x, y, rot) => {
       const len = s * (0.15 + o.rnd() * 0.05), w = len * 0.115, b = (o.rnd() - 0.5) * len * 0.35, up = litUp(rot) ? 1 : -1;
-      const c = vary([166, 164, 152], o.rnd, 0.16);
+      const c = vary(mix([160, 158, 146], [168, 148, 112], o.rnd()), o.rnd, 0.14);
       const body = () => {
         g.beginPath();
         g.moveTo(-len / 2, 0);
@@ -271,7 +305,7 @@ tray('ikan_bilis', (ctx, s, o) => {
       fill(g, lin(g, 0, b * 0.5 - w * up, 0, b * 0.5 + w * up, [0, col(tone(c, 0.12))], [0.5, col(c)], [1, col(tone(c, -0.42))]));
       g.lineCap = 'round';
       // Silver flank band, dried creases, eye
-      line(g, w * 0.55, 'rgba(242,243,238,0.85)', -len * 0.24, b * 0.22, 0, b * 0.72, len * 0.38, 0);
+      line(g, w * 0.55, 'rgba(232,232,222,0.7)', -len * 0.24, b * 0.22, 0, b * 0.72, len * 0.38, 0);
       line(g, w * 0.16, 'rgba(70,62,46,0.55)', -len * 0.24, b * 0.22 - w * 0.4, 0, b * 0.72 - w * 0.42, len * 0.38, -w * 0.1);
       line(g, w * 0.2, 'rgba(80,60,40,0.5)', -len * 0.27, -w * 0.5 + b * 0.2, -len * 0.27, w * 0.5 + b * 0.2);
       dot(g, -len * 0.39, b * 0.08, w * 0.3, w * 0.3, 0, [238, 232, 212]);
@@ -286,8 +320,8 @@ tray('ikan_bilis', (ctx, s, o) => {
 tray('inti_ayam', (ctx, s, o) => {
   hd(ctx, s, (g) => {
     const R = s * 0.36;
-    blobPath(g, 0, 0, R, R * 0.92, o.rnd, 0.1, 13);
-    fill(g, rad(g, 0, 0, 0, 0, 0, R, [0, '#7c4e24'], [0.8, '#94622f'], [1, '#b98647']));
+    puddle(g, R, R * 0.92, o.rnd, 0.06);
+    fill(g, rad(g, 0, 0, 0, 0, 0, R, [0, '#7c4e24'], [0.8, '#8d5c2b'], [1, '#b17d40']));
     dome(g, 0, 0, R, 0.05, 0.3);
     const onion = (x, y, rot) => {
       const r = s * (0.012 + o.rnd() * 0.006);
@@ -299,18 +333,33 @@ tray('inti_ayam', (ctx, s, o) => {
       g.strokeStyle = col(vary([106, 152, 66], o.rnd, 0.2));
       g.stroke();
     };
-    heap(66, o.rnd, R * 0.86, R * 0.78, (x, y, rot, i) => {
-      const d = s * (0.062 + o.rnd() * 0.032), c = vary(mix([232, 204, 164], [198, 148, 92], o.rnd() * 0.75), o.rnd, 0.05);
+    heap(112, o.rnd, R * 0.9, R * 0.82, (x, y, rot, i) => {
+      const d = s * (0.075 + o.rnd() * 0.035), c = vary(mix([228, 198, 156], [190, 138, 84], o.rnd()), o.rnd, 0.05);
       piece(g, x, y, d, rot, (p) => {
-        blobPath(p, 0, 0, d * 0.48, d * 0.38, o.rnd, 0.2, 7);
-        fill(p, c);
+        // Diced: four or five blunt corners, a flat cut top and sauce in the hollows
+        const n = o.rnd() > 0.5 ? 4 : 5, pts = [];
+        for (let k = 0; k < n; k++) pts.push([Math.cos((k / n) * TAU) * d * (0.4 + o.rnd() * 0.12), Math.sin((k / n) * TAU) * d * (0.34 + o.rnd() * 0.12)]);
+        const cube = (q, st) => {
+          p.beginPath();
+          pts.forEach((_, k) => {
+            const a = pts[k], b = pts[(k + 1) % n];
+            p[k ? 'lineTo' : 'moveTo'](lerp(a[0], b[0], 0.2) * q, lerp(a[1], b[1], 0.2) * q);
+            p.lineTo(lerp(a[0], b[0], 0.8) * q, lerp(a[1], b[1], 0.8) * q);
+            const e = pts[(k + 2) % n];
+            p.quadraticCurveTo(b[0] * q, b[1] * q, lerp(b[0], e[0], 0.2) * q, lerp(b[1], e[1], 0.2) * q);
+          });
+          p.closePath();
+          fill(p, st);
+        };
+        cube(1, tone(mix(c, [150, 92, 40], 0.4), -0.08));
+        cube(0.78, c);
         p.save();
-        p.clip();
-        for (let k = -3; k < 4; k++) line(p, d * 0.05, k % 2 ? 'rgba(130,80,35,0.28)' : 'rgba(255,244,220,0.4)', -d / 2, k * d * 0.12, 0, k * d * 0.12 + d * 0.05, d / 2, k * d * 0.12);
+        p.globalCompositeOperation = 'source-atop';
+        for (let k = 0; k < 7; k++) dot(p, (o.rnd() - 0.5) * d, (o.rnd() - 0.5) * d, d * (0.05 + o.rnd() * 0.14), d * 0.04, o.rnd() * 0.6, k % 2 ? [150, 92, 42] : [250, 234, 206], 0.35);
         p.restore();
-      }, 0.22, 0.42);
+      }, 0.18, 0.4);
       if (i % 4 === 0) onion(x + s * 0.02, y - s * 0.012, rot);
-      if (o.rnd() > 0.45) gloss(g, x - d * 0.12, y - d * 0.15, d * 0.2, d * 0.09, -0.6, 0.7);
+      if (o.rnd() > 0.5) gloss(g, x - d * 0.12, y - d * 0.15, d * 0.2, d * 0.08, -0.6, 0.7);
     });
     dome(g, 0, 0, R, 0.08, 0.26);
   });
@@ -318,9 +367,9 @@ tray('inti_ayam', (ctx, s, o) => {
 
 tray('kacang_merah', (ctx, s, o) => {
   hd(ctx, s, (g) => {
-    pool(g, s * 0.36, o.rnd, { deep: [40, 9, 9], mid: [82, 20, 16], edge: [150, 58, 36], wob: 0.1, shine: 0.3 });
-    heap(40, o.rnd, s * 0.285, s * 0.265, (x, y, rot) => {
-      const d = s * (0.1 + o.rnd() * 0.018), c = vary(mix([98, 20, 24], [128, 34, 30], o.rnd()), o.rnd, 0.1);
+    pool(g, s * 0.36, o.rnd, { deep: [40, 9, 9], mid: [82, 20, 16], edge: [150, 58, 36], wob: 0.05, shine: 0.3 });
+    heap(54, o.rnd, s * 0.275, s * 0.26, (x, y, rot) => {
+      const d = s * (0.112 + o.rnd() * 0.018), c = vary(mix([98, 20, 24], [128, 34, 30], o.rnd()), o.rnd, 0.1);
       piece(g, x, y, d, rot, (p) => {
         // Kidney outline with the pale eye in the dent
         p.beginPath();
@@ -360,8 +409,8 @@ tray('kacang_tumbuk', (ctx, s, o) => {
       // Broken face catching the light
       poly(pts.map((p) => [p[0] * 0.66 - r * 0.15, p[1] * 0.66 - r * 0.18]), 0, 0, col(tone(c, 0.2)));
     };
-    scatter(520, o.rnd, R * 0.86, R * 0.8, (x, y) => crumb(x, y, s * (0.007 + o.rnd() * 0.009)), 0.6);
-    scatter(190, o.rnd, R * 0.86, R * 0.8, (x, y) => crumb(x, y, s * (0.013 + o.rnd() * 0.015)), 0.62);
+    scatter(900, o.rnd, R * 0.86, R * 0.8, (x, y) => crumb(x, y, s * (0.007 + o.rnd() * 0.009)), 0.6);
+    scatter(230, o.rnd, R * 0.8, R * 0.8, (x, y) => crumb(x, y, s * (0.013 + o.rnd() * 0.015)), 0.62);
     scatter(24, o.rnd, R, R * 0.95, (x, y) => crumb(x, y, s * 0.009), 0.1);
     dome(g, 0, 0, R, 0.16, 0.34);
   }, { blur: 0.025, dx: 0.01, dy: 0.015, a: 0.4 });
@@ -384,9 +433,10 @@ function kernel(g, x, y, d, rot, rnd) {
 
 tray('jagung', (ctx, s, o) => {
   hd(ctx, s, (g) => {
-    shade(g, 0, 0, s * 0.34, s * 0.31, 0.45);
-    heap(100, o.rnd, s * 0.335, s * 0.31, (x, y, rot) => kernel(g, x, y, s * (0.075 + o.rnd() * 0.014), rot, o.rnd));
-    dome(g, 0, 0, s * 0.39, 0.08, 0.26);
+    puddle(g, s * 0.3, s * 0.27, o.rnd, 0.08);
+    fill(g, '#9c6a14');
+    heap(125, o.rnd, s * 0.315, s * 0.285, (x, y, rot) => kernel(g, x, y, s * (0.082 + o.rnd() * 0.014), rot, o.rnd));
+    dome(g, 0, 0, s * 0.38, 0.08, 0.28);
   });
 });
 
@@ -478,28 +528,60 @@ tray('kobis', (ctx, s, o) => {
 
 tray('kucai', (ctx, s, o) => {
   hd(ctx, s, (g) => {
-    shade(g, 0, 0, s * 0.3, s * 0.26, 0.35);
-    heap(84, o.rnd, s * 0.27, s * 0.24, (x, y) => {
-      // Cut as a bunch, so most strips still lie roughly the same way
-      const rot = -0.5 + (o.rnd() - 0.5) * (o.rnd() > 0.7 ? 3 : 1.1), len = s * (0.17 + o.rnd() * 0.04), w = s * (0.018 + o.rnd() * 0.008);
-      const c = vary(mix([44, 98, 40], [84, 138, 56], o.rnd() ** 2), o.rnd, 0.1);
-      strip(g, x, y, rot, len, w, c, (o.rnd() - 0.5) * 0.3, 0.26);
-      // Pale stalk end on some
-      if (o.rnd() > 0.8) strip(g, x + Math.cos(rot) * len * 0.42, y + Math.sin(rot) * len * 0.42, rot, len * 0.16, w, [186, 206, 142], 0, 0.3);
+    shade(g, 0, 0, s * 0.3, s * 0.26, 0.3);
+    heap(74, o.rnd, s * 0.27, s * 0.23, (x, y) => {
+      // Cut as a bunch, so most blades still lie roughly the same way
+      const rot = -0.5 + (o.rnd() - 0.5) * (o.rnd() > 0.65 ? 3 : 1.2), len = s * (0.2 + o.rnd() * 0.05), w = s * (0.03 + o.rnd() * 0.012);
+      const c = vary(mix([50, 104, 42], [98, 150, 62], o.rnd() ** 1.6), o.rnd, 0.08), pale = o.rnd() > 0.75, up = litUp(rot) ? -1 : 1, b = (o.rnd() - 0.5) * w * 2.6;
+      g.save();
+      g.translate(x, y);
+      g.rotate(rot);
+      const blade = (dy) => {
+        g.beginPath();
+        g.moveTo(-len / 2, -w / 2 + dy);
+        g.quadraticCurveTo(0, b - w / 2 + dy, len / 2 - w * 0.2, -w * 0.42 + dy);
+        g.lineTo(len / 2, w * 0.4 + dy);
+        g.quadraticCurveTo(0, b + w / 2 + dy, -len / 2 + w * 0.15, w / 2 + dy);
+        g.closePath();
+      };
+      g.save();
+      g.rotate(-rot);
+      g.translate(s * 0.004, s * 0.006);
+      g.rotate(rot);
+      blade(0);
+      fill(g, 'rgba(8,22,6,0.4)');
+      g.restore();
+      blade(0);
+      // Flat blade: long gradient, no round edge, faint parallel veins and a centre fold
+      fill(g, lin(g, -len / 2, 0, len / 2, 0, [0, pale ? '#d3dcae' : col(tone(c, 0.12))], [0.3, col(c)], [1, col(tone(c, -0.14))]));
+      g.save();
+      g.clip();
+      g.fillStyle = up < 0 ? 'rgba(235,255,190,0.16)' : 'rgba(0,20,0,0.18)';
+      g.beginPath();
+      g.moveTo(-len / 2, -w);
+      g.lineTo(-len / 2, 0);
+      g.quadraticCurveTo(0, b, len / 2, 0);
+      g.lineTo(len / 2, -w - Math.abs(b));
+      g.lineTo(0, -w - Math.abs(b));
+      g.fill();
+      for (let k = -2; k <= 2; k++) line(g, s * 0.0016, k ? 'rgba(200,232,150,0.22)' : 'rgba(215,240,165,0.5)', -len / 2, k * w * 0.18, 0, b + k * w * 0.18, len / 2, k * w * 0.16);
+      gloss(g, (o.rnd() - 0.5) * len * 0.5, b * 0.4, len * 0.16, w * 0.22, 0, 0.35);
+      g.restore();
+      g.restore();
     });
-    dome(g, 0, 0, s * 0.37, 0.08, 0.24);
+    dome(g, 0, 0, s * 0.37, 0.06, 0.22);
   });
 });
 
 tray('petai', (ctx, s, o) => {
   hd(ctx, s, (g) => {
-    heap(24, o.rnd, s * 0.27, s * 0.25, (x, y, rot, i) => {
-      const d = s * (0.145 + o.rnd() * 0.02), split = i % 5 === 1, c = vary(mix([122, 170, 56], [94, 148, 46], o.rnd()), o.rnd, 0.08);
+    heap(27, o.rnd, s * 0.27, s * 0.245, (x, y, rot, i) => {
+      const d = s * (0.145 + o.rnd() * 0.02), split = i % 5 === 1, c = vary(mix([132, 176, 62], [98, 150, 48], o.rnd()), o.rnd, 0.07);
       const almond = (p, k) => {
         p.beginPath();
-        p.moveTo(-d * 0.48 * k, 0);
-        p.bezierCurveTo(-d * 0.3 * k, -d * 0.38 * k, d * 0.22 * k, -d * 0.4 * k, d * 0.48 * k, d * 0.03);
-        p.bezierCurveTo(d * 0.24 * k, d * 0.38 * k, -d * 0.28 * k, d * 0.38 * k, -d * 0.48 * k, 0);
+        p.moveTo(-d * 0.45 * k, 0);
+        p.bezierCurveTo(-d * 0.42 * k, -d * 0.4 * k, d * 0.14 * k, -d * 0.44 * k, d * 0.5 * k, d * 0.02);
+        p.bezierCurveTo(d * 0.16 * k, d * 0.42 * k, -d * 0.42 * k, d * 0.38 * k, -d * 0.45 * k, 0);
       };
       piece(g, x, y, d, rot, (p) => {
         almond(p, 1);
@@ -507,20 +589,21 @@ tray('petai', (ctx, s, o) => {
         p.save();
         p.clip();
         if (split) {
-          almond(p, 0.86);
-          fill(p, rad(p, 0, 0, 0, 0, 0, d * 0.45, [0, '#d5dfa0'], [0.7, '#c0d283'], [1, '#a3c063']));
-          dot(p, -d * 0.36, 0, d * 0.05, d * 0.03, 0, [226, 214, 150]);
-          line(p, d * 0.02, 'rgba(110,140,50,0.5)', -d * 0.3, 0, 0, d * 0.05, d * 0.34, d * 0.01);
+          almond(p, 0.88);
+          fill(p, rad(p, 0, 0, 0, 0, 0, d * 0.45, [0, '#d5dfa0'], [0.7, '#c3d488'], [1, '#a6c266']));
+          dot(p, d * 0.37, d * 0.01, d * 0.05, d * 0.03, 0, [226, 214, 150]);
+          dot(p, 0, 0, d * 0.24, d * 0.12, 0, [160, 188, 92], 0.4);
         } else {
-          // Flat face inside a rounded rim, faint skin wrinkles
-          almond(p, 0.74);
-          fill(p, tone(c, 0.1), 0.75);
-          for (let k = 0; k < 7; k++) line(p, d * 0.012, k % 2 ? 'rgba(40,80,15,0.3)' : 'rgba(225,245,160,0.4)', -d * 0.4, (o.rnd() - 0.5) * d * 0.2, 0, (o.rnd() - 0.5) * d * 0.7, d * 0.4, (o.rnd() - 0.5) * d * 0.2);
-          dot(p, -d * 0.45, 0, d * 0.04, d * 0.05, 0, [92, 84, 34], 0.8);
+          // Smooth plump face, mottled, with a paler rim and the dark stalk scar
+          p.lineWidth = d * 0.09;
+          p.strokeStyle = 'rgba(210,232,140,0.35)';
+          p.stroke();
+          for (let k = 0; k < 9; k++) shade(p, (o.rnd() - 0.5) * d * 0.7, (o.rnd() - 0.5) * d * 0.5, d * 0.14, d * 0.08, 0.1, o.rnd() * 3);
+          dot(p, d * 0.45, d * 0.015, d * 0.05, d * 0.035, 0, [92, 84, 34], 0.85);
         }
         p.restore();
-      }, 0.22, 0.38);
-      gloss(g, x - d * 0.13, y - d * 0.15, d * 0.2, d * 0.07, -0.6, split ? 0.45 : 0.65);
+      }, split ? 0.1 : 0.2, split ? 0.2 : 0.34);
+      gloss(g, x - d * 0.13, y - d * 0.15, d * 0.16, d * 0.05, -0.6, split ? 0.4 : 0.7);
     });
   });
 });
@@ -528,52 +611,79 @@ tray('petai', (ctx, s, o) => {
 // ---------- pastes, powder, liquids ----------
 tray('kaya', (ctx, s, o) => {
   hd(ctx, s, (g) => {
-    const R = s * 0.35, c = [172, 146, 58];
-    blobPath(g, 0, 0, R, R * 0.92, o.rnd, 0.11, 12);
-    fill(g, rad(g, -R * 0.2, -R * 0.2, 0, 0, 0, R, [0, col(tone(c, 0.06))], [0.75, col(c)], [1, '#8a7430']));
-    dome(g, 0, 0, R, 0.12, 0.42);
+    const R = s * 0.35, c = [178, 156, 76];
+    puddle(g, R, R * 0.9, o.rnd, 0.16);
+    fill(g, rad(g, -R * 0.2, -R * 0.2, 0, 0, 0, R, [0, col(tone(c, 0.08))], [0.75, col(c)], [1, '#9c8640']));
     g.save();
     g.clip();
-    // Knife swirl: a spiral ridge
-    tube(g, (p) => {
+    g.lineWidth = R * 0.06;
+    g.strokeStyle = 'rgba(214,204,120,0.4)';
+    g.stroke();
+    // Knife swirl: one slack, uneven turn and a half that sinks back into the jam
+    const p1 = o.rnd() * TAU;
+    const trace = (p, from = 0, to = 1) => {
       p.beginPath();
-      for (let i = 0; i <= 90; i++) {
-        const t = i / 90, a = 0.6 + t * 13.4, r = R * (0.8 * (1 - t) + 0.05);
-        p.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.9);
+      for (let i = 0; i <= 80; i++) {
+        const t = lerp(from, to, i / 80), a = 0.3 + t * 9.2, r = R * (0.72 * (1 - t) ** 0.8 + 0.06) * (1 + 0.1 * Math.sin(a * 1.7 + p1));
+        p.lineTo(Math.cos(a) * r - R * 0.03, Math.sin(a) * r * 0.84);
       }
-    }, R * 0.21, [122, 100, 36], [204, 180, 88], 10);
-    // Coconut and egg grain
-    scatter(320, o.rnd, R, R * 0.92, (x, y) => dot(g, x, y, s * 0.003, s * 0.0024, 0, o.rnd() > 0.5 ? [236, 220, 140] : [92, 84, 28], 0.35));
-    texture(g, -R, -R, R * 2, R * 2, noiseTex(256, 41, 24, 24, 1.3), 0.3, 'soft-light');
-    g.restore();
-    for (let i = 0; i < 13; i++) {
-      const a = 2.6 + o.rnd() * 2.6, r = R * (0.12 + o.rnd() * 0.62);
-      gloss(g, Math.cos(a) * r, Math.sin(a) * r * 0.9, R * (0.08 + o.rnd() * 0.08), R * 0.03, a + Math.PI / 2, 0.8);
+    };
+    g.lineCap = 'round';
+    for (let k = 0; k < 14; k++) {
+      // Many faint strokes: a soft bank of jam, shadow on the far side
+      const t = k / 13, w = R * 0.34 * (1 - t * 0.86);
+      for (const [d, st] of [[0.05, 'rgba(84,72,16,0.055)'], [-0.045, 'rgba(240,226,142,0.085)']]) {
+        g.save();
+        g.translate(R * d * (1 + t * 0.4), R * d * (1.2 + t * 0.4));
+        trace(g);
+        g.lineWidth = w;
+        g.strokeStyle = st;
+        g.stroke();
+        g.restore();
+      }
     }
-    dome(g, 0, 0, R, 0.08, 0.2);
+    scatter(420, o.rnd, R, R * 0.92, (x, y) => dot(g, x, y, s * (0.002 + o.rnd() * 0.002), s * 0.0022, 0, o.rnd() > 0.5 ? [238, 226, 156] : [96, 96, 32], 0.4));
+    texture(g, -R, -R, R * 2, R * 2, noiseTex(256, 41, 30, 30, 1.2), 0.22, 'soft-light');
+    // Wet light along the lit bank
+    for (const [a, b, w, k] of [[0.29, 0.44, 0.05, 0.2], [0.31, 0.41, 0.022, 0.65], [0.72, 0.84, 0.04, 0.25], [0.74, 0.81, 0.02, 0.7], [0.02, 0.09, 0.02, 0.2]]) {
+      g.save();
+      g.translate(-R * 0.07, -R * 0.09);
+      trace(g, a, b);
+      g.lineWidth = R * w;
+      g.strokeStyle = `rgba(255,255,236,${k})`;
+      g.stroke();
+      g.restore();
+    }
+    g.restore();
+    for (let i = 0; i < 7; i++) gloss(g, (o.rnd() - 0.65) * R, (o.rnd() - 0.65) * R, R * (0.05 + o.rnd() * 0.06), R * 0.03, -0.6, 0.7);
+    dome(g, 0, 0, R, 0.08, 0.36);
   });
 });
 
 tray('mayonis', (ctx, s, o) => {
   hd(ctx, s, (g) => {
-    const j = Array.from({ length: 12 }, () => (o.rnd() - 0.5) * s * 0.025);
-    const trace = (p) => {
+    // One squeezed line swinging side to side down the tray, passes just touching
+    const p1 = o.rnd() * TAU, N = 260;
+    const trace = (p, from = 0, to = 1) => {
       p.beginPath();
-      p.moveTo(-s * 0.3 + j[0], -s * 0.21);
-      for (let i = 0; i < 5; i++) {
-        // Zigzag: each pass overlaps the last a little
-        const y = -s * 0.21 + i * s * 0.098, k = i % 2 ? -1 : 1, w = s * (0.27 - Math.abs(i - 2) * 0.02);
-        p.bezierCurveTo(-k * w * 0.3, y - s * 0.02 + j[i], k * w * 0.5, y - s * 0.01, k * w + j[i + 5], y + s * 0.012);
-        p.bezierCurveTo(k * (w + s * 0.075), y + s * 0.03, k * (w + s * 0.06), y + s * 0.09, k * w * 0.9, y + s * 0.092);
+      for (let i = Math.round(from * N); i <= to * N; i++) {
+        const t = i / N, a = t * Math.PI * 9.3 - 1.2, amp = s * (0.262 + 0.02 * Math.sin(t * 11 + p1)) * Math.min(1, 0.62 + t * 2.4, 1.5 - t * 0.85);
+        p.lineTo(Math.sin(a) * amp + s * 0.012 * Math.sin(t * 7 + p1), s * (-0.25 + t * 0.5) + s * 0.012 * Math.sin(a * 0.5 + p1) - Math.sin(a) * s * 0.012);
       }
     };
-    tube(g, trace, s * 0.092, [196, 180, 134], [254, 250, 234], 12);
-    g.lineWidth = s * 0.009;
-    g.translate(-s * 0.018, -s * 0.024);
-    g.strokeStyle = 'rgba(255,255,255,0.8)';
-    g.setLineDash([s * 0.07, s * 0.05, s * 0.03, s * 0.09]);
-    trace(g);
-    g.stroke();
+    tube(g, trace, s * 0.066, [204, 186, 138], [247, 240, 214], 14);
+    // Fold shadows under each pass, then broken wet shine on top
+    g.lineCap = 'round';
+    for (let i = 0; i < 26; i++) {
+      const f = o.rnd() * 0.94, wide = o.rnd() > 0.5;
+      g.save();
+      g.translate(-s * 0.011, -s * 0.014);
+      trace(g, f, f + 0.012 + o.rnd() * 0.035);
+      g.lineWidth = s * (wide ? 0.014 : 0.006);
+      g.strokeStyle = `rgba(255,255,255,${wide ? 0.4 : 0.95})`;
+      g.stroke();
+      g.restore();
+    }
   }, { blur: 0.03, dx: 0.014, dy: 0.02, a: 0.5 });
 });
 
@@ -614,88 +724,97 @@ tray('kicap', (ctx, s, o) => {
 tray('kopi_pekat', (ctx, s, o) => {
   hd(ctx, s, (g) => {
     const R = s * 0.36;
-    pool(g, R, o.rnd, { deep: [20, 11, 7], mid: [44, 25, 14], edge: [118, 74, 38], wob: 0.02, shine: 0.65 });
-    // Thin froth hugging the edge, with a few bubbles adrift
-    const bubble = (x, y, r) => {
-      dot(g, x, y, r, r, 0, vary([170, 120, 72], o.rnd, 0.14), 0.75);
-      g.lineWidth = Math.max(0.3, r * 0.25);
-      g.strokeStyle = 'rgba(70,38,16,0.6)';
-      g.stroke();
-      gloss(g, x - r * 0.3, y - r * 0.3, r * 0.5, r * 0.4, 0, 0.9);
-    };
-    for (let i = 0; i < 330; i++) {
-      const a = o.rnd() * TAU, clump = 0.6 + 0.4 * Math.sin(a * 3 + 1);
-      const r = R * (0.955 - o.rnd() ** 2 * 0.17 * clump);
-      bubble(Math.cos(a) * r, Math.sin(a) * r * 0.96, s * (0.003 + o.rnd() ** 3 * 0.011));
+    pool(g, R, o.rnd, { deep: [20, 11, 7], mid: [44, 25, 14], edge: [118, 74, 38], wob: 0.015, shine: 0.65 });
+    // Thin froth hugging the edge: a soft tan band, then fine bubbles, a few adrift
+    const band = (a) => 0.45 + 0.4 * Math.sin(a * 2 + 1) + 0.15 * Math.sin(a * 5);
+    for (let i = 0; i < 260; i++) {
+      const a = (i / 260) * TAU, w = R * (0.015 + 0.045 * band(a));
+      dot(g, Math.cos(a) * (R * 0.965 - w), Math.sin(a) * (R * 0.965 - w) * 0.96, w * 1.1, w * 1.1, 0, [158, 110, 64], 0.16);
     }
-    for (let i = 0; i < 16; i++) bubble(R * (0.2 + o.rnd() * 0.35), R * (0.15 + o.rnd() * 0.3), s * (0.003 + o.rnd() * 0.005));
+    const bubble = (x, y, r) => {
+      dot(g, x, y, r, r, 0, vary([150, 102, 58], o.rnd, 0.14), 0.6);
+      g.lineWidth = Math.max(0.25, r * 0.22);
+      g.strokeStyle = 'rgba(214,172,118,0.55)';
+      g.stroke();
+      dot(g, x - r * 0.3, y - r * 0.3, r * 0.25, r * 0.25, 0, [255, 246, 228], 0.8);
+    };
+    for (let i = 0; i < 620; i++) {
+      const a = o.rnd() * TAU, r = R * (0.955 - o.rnd() ** 1.6 * 0.13 * Math.max(0.12, band(a)));
+      bubble(Math.cos(a) * r, Math.sin(a) * r * 0.96, s * (0.0018 + o.rnd() ** 4 * 0.007));
+    }
+    for (let i = 0; i < 18; i++) bubble(R * (0.3 + o.rnd() * 0.25), R * (0.3 + o.rnd() * 0.2), s * (0.002 + o.rnd() ** 2 * 0.004));
   }, { ...SOFT, blur: 0.02, a: 0.35 });
 });
 
 tray('lada_putih', (ctx, s, o) => {
   hd(ctx, s, (g) => {
-    const R = s * 0.29, c = [208, 192, 160];
-    for (let i = 0; i < 420; i++) {
-      const a = o.rnd() * TAU, r = R * (0.86 + o.rnd() ** 2 * 0.42);
-      dot(g, Math.cos(a) * r, Math.sin(a) * r * 0.92, s * 0.003, s * 0.0025, 0, vary(c, o.rnd, 0.15), 0.85);
+    const R = s * 0.31, c = [206, 192, 164];
+    // No outline: the heap is thousands of grains that thin out to a dusting
+    for (let i = 0; i < 5200; i++) {
+      const a = o.rnd() * TAU, lobe = 1 + 0.06 * Math.sin(a * 3 + 1) + 0.04 * Math.sin(a * 5 + 2);
+      const r = R * lobe * Math.min(1.35, 0.62 + Math.abs(o.rnd() + o.rnd() + o.rnd() - 1.5) * 0.52);
+      dot(g, Math.cos(a) * r, Math.sin(a) * r * 0.92, s * 0.0034, s * 0.0028, 0, vary(c, o.rnd, 0.12), 0.9);
     }
-    blobPath(g, 0, 0, R * 0.98, R * 0.9, o.rnd, 0.07, 16);
-    fill(g, col(c));
-    // Cone shape: lit slope, shaded slope, soft peak
-    dome(g, 0, 0, R, 0.3, 0.42);
-    shade(g, R * 0.32, R * 0.36, R * 0.6, R * 0.45, 0.2, 0.7);
-    gloss(g, -R * 0.24, -R * 0.26, R * 0.5, R * 0.36, -0.7, 0.4);
-    scatter(2600, o.rnd, R * 1.0, R * 0.92, (x, y) => {
-      const k = o.rnd(), r = s * (0.0016 + o.rnd() * 0.0022);
-      dot(g, x, y, r, r, 0, k > 0.95 ? [96, 78, 54] : k > 0.45 ? [240, 230, 206] : [160, 140, 106], k > 0.95 ? 0.75 : 0.5);
+    fill((ellipse(g, 0, 0, R * 0.9, R * 0.82), g), rad(g, 0, 0, R * 0.55, 0, 0, R * 0.9, [0, col(c)], [1, col(c, 0)]));
+    // Low cone: lit top-left slope, shaded bottom-right slope, blunt peak
+    g.save();
+    g.globalCompositeOperation = 'source-atop';
+    shade(g, R * 0.4, R * 0.42, R * 0.85, R * 0.6, 0.27, -0.78);
+    gloss(g, -R * 0.34, -R * 0.34, R * 0.72, R * 0.45, -0.78, 0.55);
+    gloss(g, -R * 0.04, -R * 0.06, R * 0.24, R * 0.16, -0.78, 0.4);
+    // Slip lines down the slope
+    for (let i = 0; i < 26; i++) {
+      const a = o.rnd() * TAU, r0 = R * (0.1 + o.rnd() * 0.2), r1 = R * (0.55 + o.rnd() * 0.35);
+      shade(g, Math.cos(a) * (r0 + r1) / 2, Math.sin(a) * (r0 + r1) / 2 * 0.92, (r1 - r0) / 2, R * 0.045, 0.045, a);
+    }
+    g.restore();
+    scatter(3600, o.rnd, R * 1.02, R * 0.94, (x, y) => {
+      const k = o.rnd(), r = s * (0.0014 + o.rnd() * 0.0018);
+      dot(g, x, y, r, r, 0, k > 0.96 ? [92, 74, 52] : k > 0.45 ? [242, 233, 212] : [146, 126, 96], k > 0.96 ? 0.7 : 0.45);
     });
-    // Little slides and lumps
-    scatter(26, o.rnd, R * 0.8, R * 0.72, (x, y) => {
-      const r = s * (0.007 + o.rnd() * 0.009);
-      shade(g, x + r * 0.5, y + r * 0.6, r * 1.3, r, 0.35);
-      dot(g, x, y, r, r * 0.85, o.rnd() * 3, [220, 206, 176]);
-      gloss(g, x - r * 0.3, y - r * 0.3, r * 0.7, r * 0.5, 0, 0.5);
-    });
-  }, { blur: 0.02, dx: 0.008, dy: 0.012, a: 0.35 });
+  }, { blur: 0.02, dx: 0.008, dy: 0.012, a: 0.32 });
 });
 
 // ---------- cheese, shellfish, fish sausage ----------
 tray('keju', (ctx, s, o) => {
   hd(ctx, s, (g) => {
-    shade(g, 0, 0, s * 0.32, s * 0.29, 0.35);
+    shade(g, 0, 0, s * 0.3, s * 0.27, 0.35);
     for (let pass = 0; pass < 3; pass++) {
-      scatter(120, o.rnd, s * 0.32, s * 0.29, (x, y, rot, _i, edge) => {
-        const len = s * (0.06 + o.rnd() * 0.075), c = vary(tone(mix([246, 204, 122], [238, 178, 84], o.rnd()), -0.2 + pass * 0.1 - edge * 0.04), o.rnd, 0.05);
-        strand(g, x - Math.cos(rot) * len / 2, y - Math.sin(rot) * len / 2, x + Math.cos(rot) * len / 2, y + Math.sin(rot) * len / 2, (o.rnd() - 0.5) * 0.5, s * (0.012 + o.rnd() * 0.005), c, 0.35);
-      }, 0.65);
+      scatter(170, o.rnd, s * (0.3 - pass * 0.03), s * (0.27 - pass * 0.03), (x, y, rot, _i, edge) => {
+        // Flat, blunt, matt shreds that sag over each other
+        const c = vary(tone(mix([252, 214, 144], [244, 188, 104], o.rnd()), -0.1 + pass * 0.05 - edge * 0.04), o.rnd, 0.035);
+        strip(g, x, y, rot, s * (0.06 + o.rnd() * 0.09), s * (0.012 + o.rnd() * 0.007), c, (o.rnd() - 0.5) * 0.9, 0.18);
+      }, 0.62);
     }
-    dome(g, 0, 0, s * 0.38, 0.12, 0.3);
+    dome(g, 0, 0, s * 0.37, 0.1, 0.26);
   });
 });
 
 tray('kerang', (ctx, s, o) => {
   hd(ctx, s, (g) => {
-    blobPath(g, 0, 0, s * 0.33, s * 0.3, o.rnd, 0.12, 12);
-    fill(g, 'rgba(120,44,24,0.45)');
-    heap(20, o.rnd, s * 0.26, s * 0.24, (x, y, rot) => {
-      const d = s * (0.15 + o.rnd() * 0.025), c = vary(mix([216, 112, 52], [190, 74, 40], o.rnd()), o.rnd, 0.08);
+    film(g, s * 0.36, s * 0.32, o.rnd, [150, 62, 34], 0.45);
+    heap(27, o.rnd, s * 0.27, s * 0.245, (x, y, rot) => {
+      const d = s * (0.15 + o.rnd() * 0.03), c = vary(mix([222, 122, 62], [196, 78, 42], o.rnd()), o.rnd, 0.08);
       piece(g, x, y, d, rot, (p) => {
-        // Dark frilly mantle, then the plump foot curled over it
-        blobPath(p, 0, d * 0.04, d * 0.48, d * 0.37, o.rnd, 0.13, 13);
-        fill(p, [58, 28, 22]);
-        for (let k = 0; k < 15; k++) {
-          const a = 0.1 + (k / 14) * 2.95;
-          dot(p, Math.cos(a) * d * 0.43, d * 0.05 + Math.sin(a) * d * 0.32, d * 0.05, d * 0.035, a, k % 2 ? [112, 60, 44] : [36, 18, 16]);
-        }
-        blobPath(p, 0, -d * 0.04, d * 0.41, d * 0.27, o.rnd, 0.1, 10);
-        fill(p, rad(p, -d * 0.05, -d * 0.1, 0, 0, 0, d * 0.44, [0, col(tone(c, 0.25))], [0.6, col(c)], [1, col(tone(c, -0.35))]));
+        // Soft dark belly and frill at one end, smooth orange tongue at the other
+        puddle(p, d * 0.47, d * 0.33, o.rnd, 0.22);
+        fill(p, lin(p, -d * 0.45, 0, d * 0.45, 0, [0, '#2c1613'], [0.35, '#54271c'], [0.6, col(tone(c, -0.3))], [1, col(tone(c, -0.12))]));
+        p.save();
+        p.clip();
+        for (let k = 0; k < 16; k++) dot(p, -d * (0.1 + o.rnd() * 0.38), (o.rnd() - 0.5) * d * 0.6, d * (0.03 + o.rnd() * 0.05), d * 0.025, o.rnd() * 3, k % 3 ? [24, 12, 12] : [140, 84, 62], 0.55);
+        p.restore();
+        p.beginPath();
+        const u = (o.rnd() - 0.5) * d * 0.16;
+        p.moveTo(-d * 0.2, u);
+        p.bezierCurveTo(-d * 0.16, -d * 0.3, d * 0.34, -d * 0.36, d * 0.46, u * 0.5);
+        p.bezierCurveTo(d * 0.42, d * 0.24, -d * 0.12, d * 0.26, -d * 0.2, u);
+        fill(p, rad(p, d * 0.12, -d * 0.06, 0, d * 0.12, 0, d * 0.36, [0, col(tone(c, 0.22))], [0.6, col(c)], [1, col(tone(c, -0.28))]));
         p.lineCap = 'round';
-        line(p, d * 0.05, 'rgba(96,28,14,0.5)', -d * 0.3, d * 0.06, 0, d * 0.17, d * 0.32, d * 0.02);
-        line(p, d * 0.03, 'rgba(255,206,150,0.55)', -d * 0.28, d * 0.02, 0, d * 0.12, d * 0.3, -d * 0.02);
-        for (let k = 0; k < 6; k++) line(p, d * 0.015, 'rgba(110,34,16,0.3)', (k - 2.5) * d * 0.1, -d * 0.24, (k - 2.5) * d * 0.12, -d * 0.1, (k - 2.5) * d * 0.11, d * 0.04);
+        line(p, d * 0.03, 'rgba(120,36,16,0.4)', -d * 0.08, u + d * 0.08, d * 0.12, d * 0.15, d * 0.32, d * 0.07);
+        line(p, d * 0.022, 'rgba(255,212,165,0.4)', -d * 0.04, u - d * 0.05, d * 0.14, -d * 0.13, d * 0.34, -d * 0.03);
       }, 0.2, 0.42);
-      gloss(g, x - d * 0.14, y - d * 0.14, d * 0.16, d * 0.07, -0.6, 0.95);
-      gloss(g, x + d * 0.1, y - d * 0.02, d * 0.08, d * 0.04, -0.4, 0.6);
+      gloss(g, x - d * 0.1, y - d * 0.13, d * 0.14, d * 0.055, -0.6, 0.95);
+      gloss(g, x + d * 0.12, y + d * 0.02, d * 0.07, d * 0.04, -0.4, 0.7);
     });
   });
 });
@@ -725,7 +844,7 @@ tray('keropok_lekor', (ctx, s, o) => {
         p.save();
         p.clip();
         // Fish-paste grain, then dusted flour
-        for (let k = 0; k < 190; k++) dot(p, (o.rnd() - 0.5) * len, (o.rnd() - 0.5) * w, s * (0.002 + o.rnd() * 0.004), s * 0.002, o.rnd() * 3, o.rnd() > 0.35 ? [116, 100, 82] : [70, 60, 52], 0.35);
+        for (let k = 0; k < 190; k++) dot(p, (o.rnd() - 0.5) * len, (o.rnd() - 0.5) * w, s * (0.002 + o.rnd() * 0.004), s * 0.002, o.rnd() * 3, o.rnd() > 0.35 ? [128, 112, 92] : [88, 76, 64], 0.24);
         for (let k = 0; k < 15; k++) gloss(p, (o.rnd() - 0.5) * len * 0.9, (o.rnd() - 0.65) * w * 0.8, s * (0.015 + o.rnd() * 0.035), s * (0.007 + o.rnd() * 0.012), (o.rnd() - 0.5) * 0.5, 0.4);
         for (let k = 0; k < 170; k++) dot(p, (o.rnd() - 0.5) * len, (o.rnd() - 0.6) * w, s * 0.0022, s * 0.002, 0, [250, 246, 236], 0.55);
         for (let k = 0; k < 6; k++) {
@@ -754,11 +873,11 @@ function coil(g, x, y, rx, ry, rot, a0, a1, w, c, hi) {
 tray('mee_kuning', (ctx, s, o) => {
   hd(ctx, s, (g) => {
     const R = s * 0.37, w = s * 0.027;
-    blobPath(g, 0, 0, R * 0.9, R * 0.82, o.rnd, 0.1, 12);
+    puddle(g, R * 0.68, R * 0.62, o.rnd);
     fill(g, '#8a6420');
     const pick = (pass) => vary(tone(mix([240, 206, 104], [230, 186, 78], o.rnd()), -0.26 + pass * 0.12), o.rnd, 0.05);
     for (let pass = 0; pass < 3; pass++) {
-      scatter(24, o.rnd, R * 0.6, R * 0.55, (x, y, rot) => curl(g, x, y, rot, R * (0.8 + o.rnd() * 0.5), w, pick(pass), o.rnd, 0.2 + pass * 0.13, 0.26), 0.7);
+      scatter(24, o.rnd, R * 0.48, R * 0.44, (x, y, rot) => curl(g, x, y, rot, R * (0.65 + o.rnd() * 0.4), w, pick(pass), o.rnd, 0.2 + pass * 0.13, 0.26), 0.7);
       // Loose loops, the way the noodles come out of the bag
       scatter(20, o.rnd, R * 0.44, R * 0.4, (x, y, rot) => {
         const r = R * (0.24 + o.rnd() * 0.26), a = o.rnd() * TAU;
@@ -766,7 +885,7 @@ tray('mee_kuning', (ctx, s, o) => {
       }, 0.7);
     }
     dome(g, 0, 0, R, 0.1, 0.3);
-    for (let i = 0; i < 12; i++) gloss(g, (o.rnd() - 0.62) * R * 1.2, (o.rnd() - 0.62) * R * 1.1, s * 0.02, s * 0.007, o.rnd() * 3, 0.7);
+    for (let i = 0; i < 12; i++) gloss(g, (o.rnd() - 0.6) * R, (o.rnd() - 0.6) * R * 0.9, s * 0.02, s * 0.007, o.rnd() * 3, 0.7);
   });
 });
 
@@ -784,52 +903,57 @@ tray('mee_laksa', (ctx, s, o) => {
       }
     }
     // Loose ends lying across
-    for (let i = 0; i < 5; i++) curl(g, R * (o.rnd() - 0.4) * 0.6, R * (o.rnd() - 0.4) * 0.7, rot + (o.rnd() - 0.5), R * 0.9, w, pick(0.02), o.rnd, 0.8, 0.14);
+    for (let i = 0; i < 5; i++) curl(g, R * (o.rnd() - 0.4) * 0.6, R * (o.rnd() - 0.4) * 0.7, rot + (o.rnd() - 0.5), R * 1.1, w, pick(0.02), o.rnd, 0.8, 0.07);
     dome(g, 0, 0, R, 0.06, 0.28);
   });
 });
 
 tray('kuey_teow', (ctx, s, o) => {
   hd(ctx, s, (g) => {
-    const R = s * 0.36;
-    blobPath(g, 0, 0, R * 0.86, R * 0.78, o.rnd, 0.1, 12);
-    fill(g, '#a09a88');
-    // Wide ribbon that waves, with a see-through lit edge
+    const R = s * 0.37;
+    puddle(g, R * 0.6, R * 0.52, o.rnd, 0.08);
+    fill(g, '#b4ad9a');
+    // Flat ribbon as a filled band: smooth, faintly see-through, one lit edge
     const ribbon = (x, y, rot, len, w, c) => {
-      const amp = len * (0.1 + o.rnd() * 0.12) * (o.rnd() > 0.5 ? 1 : -1);
-      g.save();
-      g.translate(x, y);
-      g.lineCap = 'butt';
-      g.lineJoin = 'round';
+      const amp = len * (0.1 + o.rnd() * 0.14), f = 3.4 + o.rnd() * 2.6, ph = o.rnd() * TAU, tw = o.rnd() * TAU;
+      const mid = [], N = 26;
+      for (let i = 0; i <= N; i++) {
+        const t = i / N - 0.5;
+        mid.push([t * len, Math.sin(t * f + ph) * amp, w * 0.5 * (0.86 + 0.16 * Math.sin(t * 7 + tw))]);
+      }
       const cs = Math.cos(rot), sn = Math.sin(rot);
-      const go = (off, lw, st) => {
-        g.beginPath();
-        for (let i = 0; i <= 22; i++) {
-          const t = i / 22 - 0.5, u = t * len, v = Math.sin(t * 5.2) * amp + off;
-          g.lineTo(cs * u - sn * v, sn * u + cs * v);
-        }
-        g.lineWidth = lw;
-        g.strokeStyle = st;
-        g.stroke();
+      const at = (i, k) => {
+        const a = mid[Math.max(0, i - 1)], b = mid[Math.min(N, i + 1)], m = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const u = mid[i][0] - ((b[1] - a[1]) / m) * mid[i][2] * k, v = mid[i][1] + ((b[0] - a[0]) / m) * mid[i][2] * k;
+        return [x + cs * u - sn * v, y + sn * u + cs * v];
       };
-      const k = litUp(rot) ? -1 : 1;
-      g.translate(w * 0.1, w * 0.15);
-      go(0, w * 1.06, 'rgba(50,42,28,0.42)');
-      g.translate(-w * 0.1, -w * 0.15);
-      go(0, w, col(tone(c, -0.16)));
-      go(k * w * 0.05, w * 0.84, col(c));
-      go(k * w * 0.24, w * 0.32, 'rgba(255,255,255,0.4)');
-      go(k * w * 0.4, w * 0.07, 'rgba(255,255,255,0.9)');
-      go(-k * w * 0.3, w * 0.06, 'rgba(150,140,115,0.3)');
-      g.restore();
+      const band = (k0, k1, st, dx = 0, dy = 0) => {
+        g.beginPath();
+        for (let i = 0; i <= N; i++) g.lineTo(at(i, k0)[0] + dx, at(i, k0)[1] + dy);
+        for (let i = N; i >= 0; i--) g.lineTo(at(i, k1)[0] + dx, at(i, k1)[1] + dy);
+        g.closePath();
+        fill(g, st);
+      };
+      const l = litUp(rot) ? -1 : 1, X = cs * len / 2, Y = sn * len / 2;
+      for (const [d, a] of [[0.16, 0.12], [0.1, 0.16], [0.05, 0.2]]) band(-1.04, 1.04, `rgba(56,46,30,${a})`, w * d * 0.8, w * d * 1.2);
+      band(-1, 1, lin(g, x - X, y - Y, x + X, y + Y, [0, col(tone(c, -0.06))], [0.3, col(tone(c, 0.35))], [0.55, col(tone(c, -0.05))], [0.8, col(tone(c, 0.25))], [1, col(tone(c, -0.1))]));
+      band(-l * 0.72, -l, 'rgba(120,108,80,0.2)');
+      band(l * 0.86, l, 'rgba(255,255,255,0.85)');
+      // One long wet streak
+      const i0 = 3 + ((o.rnd() * 12) | 0);
+      g.lineCap = 'round';
+      g.beginPath();
+      for (let i = i0; i < i0 + 8; i++) g.lineTo(...at(i, l * 0.35));
+      g.lineWidth = w * 0.16;
+      g.strokeStyle = 'rgba(255,255,255,0.6)';
+      g.stroke();
     };
     for (let pass = 0; pass < 3; pass++) {
-      scatter(15, o.rnd, R * 0.56, R * 0.5, (x, y, rot) => {
-        ribbon(x, y, rot, R * (0.75 + o.rnd() * 0.45), s * (0.055 + o.rnd() * 0.02), vary(tone([240, 236, 222], -0.13 + pass * 0.06), o.rnd, 0.03));
+      scatter(17, o.rnd, R * 0.52, R * 0.47, (x, y, rot) => {
+        ribbon(x, y, rot, R * (0.75 + o.rnd() * 0.42), s * (0.07 + o.rnd() * 0.02), vary(tone([236, 231, 214], -0.12 + pass * 0.05), o.rnd, 0.03));
       }, 0.75);
     }
-    dome(g, 0, 0, R, 0.06, 0.26);
-    for (let i = 0; i < 9; i++) gloss(g, (o.rnd() - 0.6) * R * 1.1, (o.rnd() - 0.6) * R, s * 0.03, s * 0.009, o.rnd() * 3, 0.8);
+    dome(g, 0, 0, R, 0.04, 0.24);
   });
 });
 
@@ -896,10 +1020,7 @@ tray('limau', (ctx, s, o) => {
 tray('mentega', (ctx, s, o) => {
   hd(ctx, s, (g) => {
     // Melted sheen under the pats
-    blobPath(g, s * 0.01, s * 0.02, s * 0.37, s * 0.31, o.rnd, 0.1, 12);
-    fill(g, rad(g, 0, 0, s * 0.1, 0, 0, s * 0.38, [0, 'rgba(226,180,60,0.75)'], [0.85, 'rgba(238,204,104,0.5)'], [1, 'rgba(250,226,150,0.75)']));
-    gloss(g, -s * 0.24, s * 0.21, s * 0.08, s * 0.018, 0.6, 0.7);
-    gloss(g, s * 0.25, -s * 0.17, s * 0.06, s * 0.016, 0.9, 0.7);
+    film(g, s * 0.32, s * 0.27, o.rnd, [255, 232, 150], 0.45);
     const pat = (x, y, w, h, rot) => piece(g, x, y, s * 0.42, 0, (p) => {
       // Straight down with a hint of the two shaded sides, bottom-right
       const t = s * 0.032;
@@ -912,11 +1033,11 @@ tray('mentega', (ctx, s, o) => {
       fill(p, lin(p, -w / 2, -h / 2, w / 2, h / 2, [0, '#fbeeb6'], [0.5, '#f6e196'], [1, '#ecd07a']));
       p.save();
       p.clip();
-      texture(p, -w, -h, w * 2, h * 2, noiseTex(256, 43, 60, 9, 1.4), 0.3, 'soft-light');
+      texture(p, -w, -h, w * 2, h * 2, noiseTex(256, 43, 60, 40, 1.3), 0.25, 'soft-light');
       // Knife drag lines
-      for (let k = 0; k < 11; k++) {
+      for (let k = 0; k < 6; k++) {
         const yy = (o.rnd() - 0.5) * h;
-        line(p, s * 0.0025, k % 2 ? 'rgba(255,252,225,0.6)' : 'rgba(190,140,50,0.25)', -w / 2, yy, 0, yy + s * 0.008, w / 2, yy - s * 0.003);
+        line(p, s * 0.0025, k % 2 ? 'rgba(255,252,225,0.4)' : 'rgba(190,140,50,0.14)', -w / 2, yy, 0, yy + s * 0.008, w / 2, yy - s * 0.003);
       }
       p.restore();
       roundRect(p, -w / 2 + s * 0.006, -h / 2 + s * 0.006, w - s * 0.012, h - s * 0.012, s * 0.027);
@@ -934,30 +1055,44 @@ tray('mentega', (ctx, s, o) => {
 
 tray('nanas', (ctx, s, o) => {
   hd(ctx, s, (g) => {
-    blobPath(g, 0, s * 0.01, s * 0.35, s * 0.3, o.rnd, 0.12, 12);
-    fill(g, 'rgba(226,180,60,0.35)');
-    heap(24, o.rnd, s * 0.25, s * 0.22, (x, y) => {
-      const d = s * (0.2 + o.rnd() * 0.06), w = s * (0.05 + o.rnd() * 0.012), rot = -0.45 + (o.rnd() - 0.5) * 2, c = vary(mix([246, 214, 92], [236, 190, 62], o.rnd()), o.rnd, 0.06);
+    film(g, s * 0.36, s * 0.32, o.rnd, [226, 184, 76], 0.3);
+    heap(20, o.rnd, s * 0.24, s * 0.21, (x, y) => {
+      const d = s * (0.21 + o.rnd() * 0.05), w = s * (0.078 + o.rnd() * 0.02), rot = -0.45 + (o.rnd() - 0.5) * 2.2, c = vary(mix([252, 228, 126], [245, 208, 88], o.rnd()), o.rnd, 0.04);
       piece(g, x, y, d, rot, (p) => {
-        // Wedge stick: a bright top face and a deeper side face
-        const k = litUp(rot) ? 1 : -1;
-        roundRect(p, -d * 0.48, -w / 2, d * 0.96, w, w * 0.22);
-        fill(p, tone(c, -0.24));
+        // Hand-cut stick: thin at the core end, wide and scalloped where the rind was
+        const j = () => 0.86 + o.rnd() * 0.28, a = w * 0.3 * j(), b = w * 0.5 * j();
+        const shape = (m) => {
+          p.beginPath();
+          p.moveTo(-d * 0.47, -a * m);
+          p.quadraticCurveTo(0, -w * 0.42 * m, d * 0.4, -b * m);
+          p.quadraticCurveTo(d * 0.5, -b * 0.55 * m, d * 0.44, 0);
+          p.quadraticCurveTo(d * 0.51, b * 0.55 * m, d * 0.39, b * m);
+          p.quadraticCurveTo(0, w * 0.4 * m, -d * 0.46, a * m);
+          p.quadraticCurveTo(-d * 0.49, 0, -d * 0.47, -a * m);
+          p.closePath();
+        };
+        shape(1);
+        fill(p, lin(p, -d / 2, 0, d / 2, 0, [0, col(tone(c, 0.42))], [0.3, col(c)], [0.8, col(mix(c, [240, 186, 52], 0.55))], [1, '#d99a2e']));
         p.save();
         p.clip();
-        p.fillStyle = col(c);
-        p.fillRect(-d / 2, -w / 2 - (k > 0 ? w * 0.28 : -w * 0.28), d, w);
-        for (let i = 0; i < 26; i++) {
-          // Fibres run along the stick and fan slightly
-          const yy = (o.rnd() - 0.5) * w, xx = (o.rnd() - 0.5) * d * 0.8, l = d * (0.1 + o.rnd() * 0.2);
-          line(p, w * 0.05, i % 2 ? 'rgba(255,248,196,0.65)' : 'rgba(186,126,20,0.4)', xx - l, yy, xx, yy + w * 0.06, xx + l, yy * 0.8);
+        // Fibres fan out from the core, with juice between them
+        for (let i = 0; i < 44; i++) {
+          const f = (o.rnd() - 0.5) * 2, t0 = o.rnd() * 0.8 - 0.46, t1 = t0 + 0.08 + o.rnd() * 0.25;
+          const yy = (t) => f * lerp(a, b, t + 0.5);
+          line(p, w * (0.018 + o.rnd() * 0.03), i % 2 ? 'rgba(255,252,220,0.55)' : 'rgba(204,138,22,0.34)', t0 * d, yy(t0), t1 * d, yy(t1));
         }
-        dot(p, d * 0.47, 0, d * 0.03, w * 0.5, 0, [250, 232, 150], 0.7);
+        for (let i = 0; i < 3; i++) dot(p, d * (0.1 + o.rnd() * 0.3), (o.rnd() - 0.5) * w * 0.7, w * 0.12, w * 0.05, 0, [206, 140, 30], 0.4);
+        shape(1);
+        p.lineWidth = w * 0.1;
+        p.strokeStyle = 'rgba(255,246,190,0.45)';
+        p.stroke();
         p.restore();
-      }, 0.12, 0.24, 0.5);
-      gloss(g, x - d * 0.08, y - w * 0.2, d * 0.13, w * 0.14, rot, 0.8);
+      }, 0.12, 0.3, 0.5);
+      for (let i = 0; i < 3; i++) {
+        const k = (o.rnd() - 0.5) * d * 0.6;
+        gloss(g, x + k * Math.cos(rot) - w * 0.08, y + k * Math.sin(rot) - w * 0.14, w * (0.12 + o.rnd() * 0.16), w * 0.08, rot, 0.9);
+      }
     });
-    dome(g, 0, 0, s * 0.38, 0.05, 0.16);
   });
 });
 
@@ -981,9 +1116,9 @@ tray('nasi_impit', (ctx, s, o) => {
         p.save();
         p.clip();
         // Pressed grains, all but merged
-        scatter(150, o.rnd, w * 0.7, w * 0.7, (gx, gy, gr) => {
-          dot(p, gx + w * 0.012, gy + w * 0.018, w * 0.06, w * 0.023, gr, [150, 142, 116], 0.3);
-          dot(p, gx, gy, w * 0.058, w * 0.021, gr, vary([249, 247, 238], o.rnd, 0.03), 0.85);
+        scatter(130, o.rnd, w * 0.7, w * 0.7, (gx, gy, gr) => {
+          dot(p, gx + w * 0.012, gy + w * 0.018, w * 0.088, w * 0.036, gr, [150, 138, 104], 0.27);
+          dot(p, gx, gy, w * 0.084, w * 0.032, gr, vary([249, 246, 233], o.rnd, 0.03), 0.8);
         });
         p.restore();
         for (let k = 0; k < 9; k++) shade(p, (o.rnd() - 0.5) * w * 0.8, (o.rnd() - 0.5) * w * 0.8, w * 0.03, w * 0.022, 0.4);
@@ -1011,13 +1146,13 @@ tray('papadom', (ctx, s, o) => {
         p.lineWidth = r * 0.035;
         p.strokeStyle = 'rgba(255,244,200,0.55)';
         p.stroke();
-        texture(p, -r, -r, r * 2, r * 2, noiseTex(256, 47, 36, 36, 1.6), 0.4, 'soft-light');
+        texture(p, -r, -r, r * 2, r * 2, noiseTex(256, 47, 64, 64, 1.3), 0.28, 'soft-light');
         texture(p, -r, -r, r * 2, r * 2, noiseTex(256, 48, 5, 5, 1.6), 0.28, 'soft-light');
         // Slow warps in the dried sheet
         for (let k = 0; k < 5; k++) {
           const a = o.rnd() * TAU, q = r * (0.3 + o.rnd() * 0.4), wx = Math.cos(a) * q, wy = Math.sin(a) * q;
-          shade(p, wx + r * 0.05, wy + r * 0.06, r * 0.32, r * 0.14, 0.13, a);
-          gloss(p, wx, wy, r * 0.3, r * 0.1, a, 0.2);
+          dot(p, wx + r * 0.05, wy + r * 0.06, r * 0.34, r * 0.34, 0, rad(p, wx + r * 0.05, wy + r * 0.06, 0, wx + r * 0.05, wy + r * 0.06, r * 0.34, [0, 'rgba(150,104,34,0.24)'], [1, 'rgba(150,104,34,0)']));
+          gloss(p, wx - r * 0.1, wy - r * 0.1, r * 0.3, r * 0.12, a, 0.24);
         }
         // Lentil flour dust and cracked black pepper, cumin
         scatter(330, o.rnd, r, r, (a, b) => dot(p, a, b, r * 0.007, r * 0.007, 0, o.rnd() > 0.5 ? [250, 236, 190] : [178, 142, 76], 0.5));

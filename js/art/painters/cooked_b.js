@@ -1,7 +1,7 @@
 // Cooked results, M to Z. Same recipe as exemplars.js.
 // Every o.rnd() call must run at every doneness: skipping one makes the food change shape while it cooks.
 import { register } from '../registry.js';
-import { TAU, col, mix, tone, vary, clamp, lerp, cooked, blobPath, ellipse, gloss, shade, dome, layer, scatter, noiseTex, texture, strand, curl, makeCanvas, lin, rad } from '../paint.js';
+import { TAU, col, mix, tone, vary, clamp, lerp, cooked, blobPath, ellipse, gloss, shade, dome, layer, scatter, noiseTex, texture, strand, makeCanvas, lin, rad } from '../paint.js';
 
 const COOK = { group: 'cooked', cook: true };
 const SHADOW = { blur: 0.04, dx: 0.015, dy: 0.022, a: 0.45 };
@@ -9,6 +9,8 @@ const THIN = { blur: 0.022, dx: 0.008, dy: 0.012, a: 0.42 };
 
 // ---------- shared helpers ----------
 const wet = (d) => clamp(d < 1 ? 0.55 + d * 0.45 : 1 - (d - 1) * 1.7);
+// Highlights on dough edges die down as it burns.
+const litAt = (d) => 1 - 0.85 * clamp(d - 1);
 const dough = (d) => cooked([244, 232, 204], [224, 166, 84], [44, 27, 16], d);
 
 function fillBlob(g, x, y, rx, ry, rnd, c, wobble = 0.2, n = 8, rot = 0) {
@@ -16,6 +18,17 @@ function fillBlob(g, x, y, rx, ry, rnd, c, wobble = 0.2, n = 8, rot = 0) {
   g.fillStyle = c;
   g.fill();
 }
+
+// A glint that stays on what is already painted.
+function shine(g, ...at) {
+  g.save();
+  g.globalCompositeOperation = 'source-atop';
+  gloss(g, ...at);
+  g.restore();
+}
+
+// Shadow side of fried batter: darker and redder. Plain black turns yellow into olive.
+const warm = (c, k) => mix(c, [c[0] * 0.5, c[1] * 0.3, c[2] * 0.15], k);
 
 // Soft-edged coloured patch.
 function soft(g, x, y, rx, ry, c, a, rot = 0) {
@@ -30,19 +43,24 @@ function soft(g, x, y, rx, ry, c, a, rot = 0) {
   g.restore();
 }
 
-// Griddle blisters: they appear one by one as d rises, then blacken.
+// Griddle browning: soft uneven patches, then small darker blisters. They appear one by one as d rises.
 function blisters(g, n, rnd, rx, ry, s, d, size = 1, box = false) {
-  const c = cooked([206, 150, 80], [142, 72, 24], [18, 11, 7], d);
-  const one = (x, y, rot) => {
-    const q = rnd(), r = s * size * (0.012 + q * q * 0.05);
-    const a = clamp((d - rnd() * 0.75) * 1.7);
-    blobPath(g, x, y, r, r * (0.6 + rnd() * 0.35), rnd, 0.32, 9, rot);
-    g.fillStyle = rad(g, x, y, 0, x, y, r * 1.15, [0, col(tone(c, -0.3), a * 0.9)], [0.5, col(c, a * 0.72)], [1, col(c, a * 0.08)]);
-    g.fill();
-    gloss(g, x - r * 0.35, y - r * 0.35, r * 0.4, r * 0.25, -0.6, a * 0.22 * wet(d));
+  const c = cooked([214, 162, 92], [156, 82, 28], [18, 11, 7], d);
+  const spread = (m, fn) => {
+    if (box) for (let i = 0; i < m; i++) fn((rnd() * 2 - 1) * rx, (rnd() * 2 - 1) * ry, rnd() * TAU);
+    else scatter(m, rnd, rx, ry, fn);
   };
-  if (box) for (let i = 0; i < n; i++) one((rnd() * 2 - 1) * rx, (rnd() * 2 - 1) * ry, rnd() * TAU);
-  else scatter(n, rnd, rx, ry, one);
+  spread(Math.round(n * 0.4), (x, y, rot) => {
+    const r = s * size * (0.03 + rnd() * 0.055), a = clamp((d - rnd() * 0.6) * 1.4);
+    soft(g, x, y, r, r * (0.55 + rnd() * 0.4), c, a * 0.5, rot);
+  });
+  spread(Math.round(n * 1.8), (x, y, rot) => {
+    const q = rnd(), r = s * size * (0.004 + q * q * q * 0.026), a = clamp((d - rnd() * 0.8) * 1.6);
+    blobPath(g, x, y, r, r * (0.6 + rnd() * 0.4), rnd, 0.3, 8, rot);
+    g.fillStyle = rad(g, x, y, 0, x, y, r * 1.2, [0, col(tone(c, -0.42), a * 0.85)], [0.45, col(tone(c, -0.15), a * 0.6)], [1, col(c, 0)]);
+    g.fill();
+    gloss(g, x - r * 0.4, y - r * 0.4, r * 0.5, r * 0.3, -0.6, a * 0.3 * wet(d));
+  });
 }
 
 // Crumbly batter: overlapping crumbs, each with its own shadow. Touches existing pixels only.
@@ -67,7 +85,7 @@ function line(g, pts, dx = 0, dy = 0) {
 }
 
 // The raised edge of a dough layer: soft shadow on the low side, thin light on the high side. Strength wanders.
-function ridge(g, pts, w, rnd, a = 1, chunk = 7) {
+function ridge(g, pts, w, rnd, a = 1, chunk = 7, lit = 1) {
   g.save();
   g.lineCap = 'round';
   g.lineJoin = 'round';
@@ -80,7 +98,7 @@ function ridge(g, pts, w, rnd, a = 1, chunk = 7) {
       line(g, part, w * 0.3 * ww, w * 0.35 * ww);
       g.stroke();
     }
-    g.strokeStyle = `rgba(255,242,206,${0.5 * k})`;
+    g.strokeStyle = `rgba(255,242,206,${0.5 * k * lit})`;
     g.lineWidth = w * 0.3;
     line(g, part, -w * 0.25, -w * 0.28);
     g.stroke();
@@ -120,20 +138,23 @@ function parcel(g, rx, ry, s, o, eggy) {
   const egg = cooked([252, 206, 96], [246, 178, 44], [58, 36, 18], d);
   for (let i = 0; i < eggy; i++) soft(g, (rnd() * 1.7 - 0.85) * rx, (rnd() * 1.7 - 0.85) * ry, s * (0.05 + rnd() * 0.08), s * (0.035 + rnd() * 0.05), egg, 0.75, rnd() * 3);
   // Onion and filling as dim shapes under the skin
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 9; i++) {
     const x = (rnd() * 1.6 - 0.8) * rx, y = (rnd() * 1.6 - 0.8) * ry, a = rnd() * TAU;
-    strand(g, x, y, x + Math.cos(a) * s * 0.06, y + Math.sin(a) * s * 0.06, 0.4, s * 0.011, mix(cooked([186, 110, 140], [150, 78, 70], [40, 22, 16], d), base, 0.35), 0.1);
+    strand(g, x, y, x + Math.cos(a) * s * 0.06, y + Math.sin(a) * s * 0.06, 0.22, s * 0.008, mix(cooked([186, 110, 140], [170, 92, 60], [40, 22, 16], d), base, 0.55), 0);
   }
   texture(g, -rx, -ry, rx * 2, ry * 2, noiseTex(256, 71, 26, 18, 1.5), 0.42, 'soft-light');
   blisters(g, 75, rnd, rx * 0.95, ry * 0.95, s, d, 1, true);
-  // Overlapping flaps: two side folds under one long top fold, then the small pleats at the corners
-  ridge(g, wavy(-rx * 0.5, -ry * 1.1, -rx * 0.42, ry * 1.1, s * 0.004, rnd), s * 0.017, rnd, 0.55);
-  ridge(g, wavy(rx * 0.55, -ry * 1.1, rx * 0.46, ry * 1.1, s * 0.004, rnd), s * 0.017, rnd, 0.55);
-  ridge(g, wavy(-rx * 1.1, ry * 0.12, rx * 1.1, ry * 0.2, s * 0.007, rnd), s * 0.028, rnd, 1.1);
+  // Flaps: a long one over the middle, side folds that dive under it, pleats at the corners
+  const lit = litAt(d);
+  g.fillStyle = lin(g, 0, -ry, 0, ry * 0.2, [0, 'rgba(255,236,190,0)'], [1, `rgba(255,236,190,${0.2 * lit})`]);
+  g.fillRect(-rx, -ry, rx * 2, ry * 1.16);
+  ridge(g, wavy(-rx * 0.62, ry * 0.2, -rx * 0.5, ry * 1.1, s * 0.006, rnd), s * 0.022, rnd, 0.5, 7, lit);
+  ridge(g, wavy(rx * 0.66, ry * 0.2, rx * 0.5, ry * 1.1, s * 0.006, rnd), s * 0.022, rnd, 0.5, 7, lit);
+  ridge(g, wavy(-rx * 1.1, ry * 0.1, rx * 1.1, ry * 0.22, s * 0.012, rnd), s * 0.036, rnd, 0.85, 5, lit);
   for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
     for (let i = 0; i < 3; i++) {
       const e = 0.35 + rnd() * 0.5;
-      ridge(g, wavy(cx * rx, cy * ry * (1 - i * 0.1), cx * rx * e, cy * ry * (0.5 + rnd() * 0.4), s * 0.003, rnd, 14), s * 0.012, rnd, 0.6);
+      ridge(g, wavy(cx * rx, cy * ry * (1 - i * 0.1), cx * rx * e, cy * ry * (0.5 + rnd() * 0.4), s * 0.004, rnd, 14), s * 0.014, rnd, 0.45, 5, lit);
     }
   }
   // Rolled-over rim
@@ -143,7 +164,7 @@ function parcel(g, rx, ry, s, o, eggy) {
     g.strokeRect(-rx, -ry, rx * 2, ry * 2);
   }
   g.restore();
-  for (let i = 0; i < 9; i++) gloss(g, (rnd() * 1.5 - 0.85) * rx, (rnd() * 1.5 - 0.85) * ry, s * (0.02 + rnd() * 0.03), s * 0.011, -0.6 + rnd() * 0.4, 0.42 * wet(d));
+  for (let i = 0; i < 9; i++) shine(g, (rnd() * 1.5 - 0.85) * rx, (rnd() * 1.5 - 0.85) * ry, s * (0.02 + rnd() * 0.03), s * 0.011, -0.6 + rnd() * 0.4, 0.42 * wet(d));
 }
 
 // Ragged round of dough or batter.
@@ -170,31 +191,47 @@ function spiralPts(R, turns, rnd, wob = 0.05, r0 = 0.04) {
 
 // ---------- roti and friends ----------
 register('roti_canai', (ctx, s, o) => {
-  const { d, rnd } = o, R = s * 0.4, base = dough(d);
+  const { d, rnd } = o, R = s * 0.4, base = cooked([244, 232, 204], [238, 182, 88], [44, 27, 16], d);
   layer(ctx, s, (g) => {
-    // Loose crisp flakes poking out from under the rim
-    for (let i = 0; i < 26; i++) {
-      const a = rnd() * TAU, r = R * (0.95 + rnd() * 0.05);
-      fillBlob(g, Math.cos(a) * r, Math.sin(a) * r, s * (0.02 + rnd() * 0.025), s * 0.014, rnd, col(vary(tone(base, -0.12), rnd, 0.14)), 0.35, 7, a + 1.57);
+    // Two ragged sheets under the coil: crisp torn edges
+    for (const [k, amp] of [[0.99, 0.045], [0.97, 0.03]]) {
+      ragged(g, R * k, rnd, amp, 130);
+      g.fillStyle = rad(g, -R * 0.2, -R * 0.25, 0, 0, 0, R, [0, col(tone(base, 0.2))], [0.6, col(base)], [1, col(warm(base, k > 0.98 ? 0.75 : 0.35))]);
+      g.fill();
     }
-    ragged(g, R * 0.97, rnd, 0.022);
-    g.fillStyle = rad(g, -R * 0.2, -R * 0.25, 0, 0, 0, R, [0, col(tone(base, 0.2))], [0.6, col(base)], [1, col(tone(base, -0.2))]);
-    g.fill();
     g.save();
-    g.globalCompositeOperation = 'source-atop';
-    texture(g, -R * 1.1, -R * 1.1, R * 2.2, R * 2.2, noiseTex(256, 72, 22, 22, 1.6), 0.45, 'soft-light');
-    g.globalCompositeOperation = 'source-atop';
-    blisters(g, 85, rnd, R, R, s, d, 1.1);
-    ridge(g, spiralPts(R * 0.97, 5.2, rnd, 0.035), s * 0.024, rnd, 1.25, 6);
-    // Torn flake edges between the coils
-    for (let i = 0; i < 60; i++) {
-      const a = rnd() * TAU, r = R * Math.sqrt(rnd()) * 0.95, span = 0.15 + rnd() * 0.45, pts = [];
-      for (let k = 0; k <= 8; k++) pts.push([Math.cos(a + (span * k) / 8) * r * (1 + k * 0.007), Math.sin(a + (span * k) / 8) * r * (1 + k * 0.007)]);
-      ridge(g, pts, s * (0.007 + rnd() * 0.009), rnd, 1, 4);
+    g.clip();
+    texture(g, -R * 1.1, -R * 1.1, R * 2.2, R * 2.2, noiseTex(256, 72, 22, 22, 1.6), 0.5, 'soft-light');
+    const lit = litAt(d);
+    // Each coil is a soft roll: bright on top, warm in the groove
+    const coil = spiralPts(R * 0.98, 4.6, rnd, 0.055);
+    g.lineCap = 'round';
+    for (let i = 0; i < coil.length - 1; i += 5) {
+      const k = 0.5 + rnd() * 0.5, part = coil.slice(i, i + 6);
+      for (const [w, a] of [[0.05, 0.12], [0.028, 0.16], [0.012, 0.26]]) {
+        g.lineWidth = s * w;
+        g.strokeStyle = col(warm(base, 1), a * k * (0.5 + 0.5 * clamp(d)));
+        line(g, part, s * 0.004, s * 0.005);
+        g.stroke();
+      }
+      g.lineWidth = s * 0.018;
+      g.strokeStyle = `rgba(255,246,214,${0.24 * k * lit})`;
+      line(g, part, -s * 0.02, -s * 0.022);
+      g.stroke();
+    }
+    blisters(g, 95, rnd, R, R, s, d, 1.15);
+    // Torn flakes following the coil: short, broken, all at slightly different angles
+    for (let i = 0; i < 64; i++) {
+      const a = rnd() * TAU, r0 = R * Math.sqrt(rnd()) * 0.97, arc = (0.1 + rnd() * 0.3) * R / Math.max(r0, R * 0.25), drift = (rnd() - 0.35) * 0.16, pts = [];
+      for (let k = 0; k <= 8; k++) {
+        const rr = r0 * (1 + (drift * k) / 8) + Math.sin(k * 1.9 + a) * s * 0.0022;
+        pts.push([Math.cos(a + (arc * k) / 8) * rr, Math.sin(a + (arc * k) / 8) * rr]);
+      }
+      ridge(g, pts, s * (0.008 + rnd() * 0.016), rnd, 0.6, 4, lit);
     }
     g.restore();
     dome(g, 0, 0, R, 0.14, 0.24);
-    for (let i = 0; i < 12; i++) gloss(g, (rnd() * 1.5 - 0.9) * R, (rnd() * 1.5 - 0.9) * R, s * (0.015 + rnd() * 0.025), s * 0.009, rnd() * 3, 0.5 * wet(d));
+    for (let i = 0; i < 12; i++) shine(g, (rnd() * 1.5 - 0.9) * R, (rnd() * 1.5 - 0.9) * R, s * (0.015 + rnd() * 0.025), s * 0.009, rnd() * 3, 0.5 * wet(d));
   }, SHADOW);
 }, COOK);
 
@@ -202,34 +239,36 @@ register('roti_doh', (ctx, s, o) => {
   const { rnd } = o, R = s * 0.4;
   layer(ctx, s, (g) => {
     ragged(g, R, rnd, 0.035);
-    g.fillStyle = rad(g, 0, 0, R * 0.1, 0, 0, R * 1.05, [0, 'rgba(246,236,210,0.62)'], [0.7, 'rgba(244,232,204,0.78)'], [1, 'rgba(240,226,194,0.97)']);
+    g.fillStyle = rad(g, 0, 0, R * 0.1, 0, 0, R * 1.05, [0, 'rgba(246,236,210,0.62)'], [0.7, 'rgba(244,232,204,0.78)'], [1, 'rgba(240,226,194,0.95)']);
     g.fill();
+    // Thicker rolled rim
+    g.lineWidth = s * 0.014;
+    g.strokeStyle = 'rgba(253,246,226,0.8)';
+    g.stroke();
     g.save();
     g.clip();
     // Thin windows where the dough was stretched furthest
     g.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 9; i++) soft(g, (rnd() * 1.2 - 0.6) * R, (rnd() * 1.2 - 0.6) * R, R * (0.14 + rnd() * 0.2), R * (0.1 + rnd() * 0.12), [0, 0, 0], 0.34, rnd() * 3);
+    for (let i = 0; i < 12; i++) soft(g, (rnd() * 1.3 - 0.65) * R, (rnd() * 1.3 - 0.65) * R, R * (0.18 + rnd() * 0.24), R * (0.14 + rnd() * 0.16), [0, 0, 0], 0.3, rnd() * 3);
     g.globalCompositeOperation = 'source-over';
-    // Ruffles: short gathers running in from the rim
-    for (let i = 0; i < 46; i++) {
-      const a = (i / 46) * TAU + rnd() * 0.12, r1 = R * (0.62 + rnd() * 0.26), b = a + (rnd() - 0.5) * 0.35;
-      ridge(g, wavy(Math.cos(a) * R * 1.05, Math.sin(a) * R * 1.05, Math.cos(b) * r1, Math.sin(b) * r1, s * 0.003, rnd, 12), s * (0.01 + rnd() * 0.012), rnd, 0.42, 4);
+    // Ruffles: soft gathers running in from the rim, each a dark valley beside a lit crest
+    for (let i = 0; i < 54; i++) {
+      const a = (i / 54) * TAU + rnd() * 0.1, len = R * (0.1 + rnd() * rnd() * 0.42), w = R * (0.018 + rnd() * 0.03);
+      const x = Math.cos(a) * (R - len * 0.5), y = Math.sin(a) * (R - len * 0.5), lean = a + (rnd() - 0.5) * 0.5;
+      soft(g, x, y, len, w * 1.3, [128, 92, 48], 0.42, lean);
+      soft(g, x - w * 0.9, y - w * 0.9, len, w, [255, 252, 240], 0.85, lean);
     }
-    // Long stretch creases across the sheet
-    for (let i = 0; i < 6; i++) {
-      const a = rnd() * TAU, b = a + 2 + rnd() * 1.6;
-      ridge(g, wavy(Math.cos(a) * R * 0.85, Math.sin(a) * R * 0.85, Math.cos(b) * R * 0.75, Math.sin(b) * R * 0.75, s * 0.008, rnd), s * 0.012, rnd, 0.32);
+    // Broad, barely visible stretch waves
+    for (let i = 0; i < 7; i++) {
+      const x = (rnd() - 0.5) * R, y = (rnd() - 0.5) * R, a = -0.5 + rnd() * 0.7;
+      soft(g, x, y, R * 0.5, R * 0.045, [140, 104, 60], 0.2, a);
+      soft(g, x - R * 0.03, y - R * 0.05, R * 0.5, R * 0.04, [255, 252, 240], 0.45, a);
     }
     g.restore();
-    // Thicker rolled rim
-    ragged(g, R * 0.985, rnd, 0.03);
-    g.lineWidth = s * 0.016;
-    g.strokeStyle = 'rgba(252,244,222,0.6)';
-    g.stroke();
     dome(g, 0, 0, R, 0.08, 0.14);
     gloss(g, -R * 0.35, -R * 0.4, R * 0.42, R * 0.13, -0.7, 0.75);
     gloss(g, R * 0.3, R * 0.28, R * 0.34, R * 0.09, -0.7, 0.5);
-    for (let i = 0; i < 16; i++) gloss(g, (rnd() * 1.4 - 0.75) * R, (rnd() * 1.4 - 0.75) * R, s * (0.012 + rnd() * 0.025), s * 0.009, rnd() * 3, 0.7);
+    for (let i = 0; i < 16; i++) shine(g, (rnd() * 1.4 - 0.75) * R, (rnd() * 1.4 - 0.75) * R, s * (0.012 + rnd() * 0.025), s * 0.009, rnd() * 3, 0.7);
   }, THIN);
 }, { group: 'cooked' });
 
@@ -237,12 +276,12 @@ register('roti_telur', (ctx, s, o) => {
   const { d, rnd } = o, r = s * 0.345;
   layer(ctx, s, (g) => {
     g.rotate(-0.12);
-    // Egg that ran out of the folds and set into a frill
-    const egg = cooked([252, 214, 110], [244, 186, 62], [50, 32, 18], d);
-    for (let i = 0; i < 24; i++) {
-      const side = Math.floor(rnd() * 4), t = rnd() * 1.7 - 0.85;
-      const [x, y] = [[t, -1], [1, t], [t, 1], [-1, t]][side];
-      fillBlob(g, x * r * 1.02, y * r * 1.0, s * (0.02 + rnd() * 0.03), s * (0.018 + rnd() * 0.02), rnd, col(vary(egg, rnd, 0.14)), 0.3, 9);
+    // Egg that ran out of the folds and set into a thin frill
+    const egg = cooked([252, 214, 110], [240, 178, 62], [50, 32, 18], d);
+    for (const [k, c] of [[1.05, tone(egg, -0.18)], [1.03, egg]]) {
+      squarish(g, r * k, r * k * 0.97, rnd, 0.026, 90, 5);
+      g.fillStyle = col(c);
+      g.fill();
     }
     dome(g, 0, 0, r * 1.45, 0.1, 0.2);
     layer(g, s, (h) => {
@@ -267,10 +306,13 @@ register('murtabak', (ctx, s, o) => {
   const whole = makeCanvas(side, side), w = whole.getContext('2d');
   w.translate(side / 2, side / 2);
   parcel(w, rx, ry, s, o, 20);
-  const gap = s * lerp(0.004, 0.026, clamp(d));
+  const gap = s * lerp(0.004, 0.036, clamp(d));
   layer(ctx, s, (g) => {
     g.rotate(0.07);
     const cw = (rx * 2) / 3;
+    g.fillStyle = col(cooked([170, 104, 74], [104, 54, 26], [24, 15, 10], d));
+    g.fillRect(-cw * 0.7, -gap, cw * 1.4, gap * 2);
+    for (const x of [-0.5, 0.5]) for (let k = 0; k < 6; k++) mince(g, x * (cw + gap) + (rnd() - 0.5) * gap, (rnd() - 0.5) * gap, s * 0.95, d, rnd);
     const pieces = [];
     for (const j of [0, 1]) for (const i of [0, 1, 2]) pieces.push([i, j, (rnd() - 0.5) * 0.05, (rnd() - 0.5) * s * 0.008]);
     for (const [i, j, rot, off] of pieces) {
@@ -281,11 +323,12 @@ register('murtabak', (ctx, s, o) => {
       // Cut faces lean outwards at the bottom and right, so the filling shows there
       const lean = gap * 0.85;
       g.fillStyle = col(cooked([170, 104, 74], [104, 54, 26], [24, 15, 10], d));
-      if (gap > s * 0.006) g.fillRect(-cw / 2 + lean * 0.3, -ry / 2 + lean * 0.3, cw - lean * 0.3 + (i < 2 ? lean : 0), ry - lean * 0.3 + (j < 1 ? lean : 0));
-      for (let k = 0; k < 13; k++) {
-        const t = rnd() - 0.5, u = rnd() * 0.8;
-        if (i < 2) mince(g, cw / 2 + lean * u, t * ry * 0.96, s * 0.85, d, rnd);
-        if (j < 1) mince(g, t * cw * 0.96, ry / 2 + lean * u, s * 0.85, d, rnd);
+      if (i < 2) g.fillRect(0, -ry * 0.47, cw / 2 + lean, ry * 0.94);
+      if (j < 1) g.fillRect(-cw * 0.47, 0, cw * 0.94, ry / 2 + lean);
+      for (let k = 0; k < 22; k++) {
+        const t = rnd() - 0.5, u = rnd() * 0.95;
+        if (i < 2) mince(g, cw / 2 + lean * u, t * ry * 0.92, s * 0.95, d, rnd);
+        if (j < 1) mince(g, t * cw * 0.96, ry / 2 + lean * u, s * 0.95, d, rnd);
       }
       layer(g, Math.max(cw, ry), (h) => {
         h.save();
@@ -306,7 +349,7 @@ register('murtabak', (ctx, s, o) => {
     // Crumbs that fell out
     for (let i = 0; i < 9; i++) {
       const a = rnd() * TAU;
-      mince(g, Math.cos(a) * rx * 1.12, Math.sin(a) * ry * 1.12, s * 0.6 * clamp(d + 0.05), d, rnd);
+      mince(g, Math.cos(a) * rx * 1.2, Math.sin(a) * ry * 1.17, s * 0.7 * clamp(d + 0.05), d, rnd);
     }
   }, SHADOW);
 }, COOK);
@@ -353,7 +396,7 @@ register('roti_tisu', (ctx, s, o) => {
     texture(g, -s * 0.5, -s * 0.5, s, s, noiseTex(256, 73, 12, 34, 1.7), 0.4, 'soft-light');
     g.save();
     g.translate(0, s * 0.12);
-    blisters(g, 95, rnd, s * 0.38, s * 0.27, s, d, 0.62);
+    blisters(g, 120, rnd, s * 0.38, s * 0.27, s, d, 0.6);
     g.restore();
     // The wrapped seam: the sheet winds round the cone
     const seam = [];
@@ -361,7 +404,7 @@ register('roti_tisu', (ctx, s, o) => {
       const t = i / 40;
       seam.push([lerp(tip[0], s * 0.2, t) - Math.sin(t * Math.PI) * s * 0.1 + Math.sin(t * 15) * s * 0.004, lerp(tip[1], s * 0.4, t)]);
     }
-    ridge(g, seam, s * 0.03, rnd, 1.3, 6);
+    ridge(g, seam, s * 0.03, rnd, 1.1, 6, litAt(d));
     // Darker, crisper rim
     g.lineJoin = 'round';
     for (const [w, a] of [[0.07, 0.16], [0.03, 0.26], [0.01, 0.4]]) {
@@ -374,12 +417,12 @@ register('roti_tisu', (ctx, s, o) => {
     shade(g, tip[0] + s * 0.012, tip[1] + s * 0.03, s * 0.02, s * 0.04, 0.25, 0.1);
     // Long sheen down the lit side
     gloss(g, -s * 0.13, s * 0.06, s * 0.2, s * 0.028, -1.15, 0.6 * wet(d));
-    for (let i = 0; i < 12; i++) gloss(g, (rnd() - 0.62) * s * 0.55, s * (0.02 + rnd() * 0.3), s * (0.012 + rnd() * 0.02), s * 0.006, -1.2 + rnd() * 0.5, 0.55 * wet(d));
+    for (let i = 0; i < 12; i++) shine(g, (rnd() - 0.62) * s * 0.55, s * (0.02 + rnd() * 0.3), s * (0.012 + rnd() * 0.02), s * 0.006, -1.2 + rnd() * 0.5, 0.55 * wet(d));
   }, { blur: 0.06, dx: 0.035, dy: 0.04, a: 0.42 });
 }, COOK);
 
 register('tosai', (ctx, s, o) => {
-  const { d, rnd } = o, R = s * 0.41, base = cooked([244, 238, 220], [234, 188, 108], [50, 31, 18], d);
+  const { d, rnd } = o, R = s * 0.41, base = cooked([244, 238, 220], [240, 204, 134], [50, 31, 18], d);
   const side = Math.ceil(s), disc = makeCanvas(side, side), g0 = disc.getContext('2d');
   g0.translate(side / 2, side / 2);
   ragged(g0, R * 0.97, rnd, 0.014, 120);
@@ -401,7 +444,7 @@ register('tosai', (ctx, s, o) => {
       g0.stroke();
     }
     g0.lineWidth = s * 0.006;
-    g0.strokeStyle = `rgba(255,250,226,${0.4 * k})`;
+    g0.strokeStyle = `rgba(255,250,226,${0.4 * k * litAt(d)})`;
     line(g0, part, -s * 0.013, -s * 0.014);
     g0.stroke();
   }
@@ -412,7 +455,7 @@ register('tosai', (ctx, s, o) => {
     g0.fillStyle = col(tone(band, -0.25), 0.2 + rnd() * 0.45);
     g0.fill();
     ellipse(g0, x + r * 0.7, y + r * 0.8, r * 0.6, r * 0.5, rot);
-    g0.fillStyle = 'rgba(255,248,222,0.4)';
+    g0.fillStyle = `rgba(255,248,222,${0.4 * litAt(d)})`;
     g0.fill();
   }, 0.42);
   blisters(g0, 40, rnd, R * 0.9, R * 0.9, s, d, 0.6);
@@ -440,10 +483,10 @@ register('tosai', (ctx, s, o) => {
       h.fillStyle = col(cooked([238, 230, 208], [196, 116, 44], [26, 16, 10], d), 0.42);
       h.fillRect(-s, -s, s * 2, s * 2);
       // Rounded fold: bright along the bend
-      h.fillStyle = lin(h, cut - s * 0.13, 0, cut, 0, [0, 'rgba(255,240,200,0)'], [0.6, 'rgba(255,240,200,0.42)'], [0.85, 'rgba(120,60,14,0.05)'], [1, 'rgba(90,40,8,0.5)']);
+      h.fillStyle = lin(h, cut - s * 0.13, 0, cut, 0, [0, 'rgba(255,240,200,0)'], [0.6, `rgba(255,240,200,${0.42 * litAt(d)})`], [0.85, 'rgba(120,60,14,0.05)'], [1, 'rgba(90,40,8,0.5)']);
       h.fillRect(cut - s * 0.13, -s, s * 0.14, s * 2);
     }, { blur: 0.03, dx: 0.004, dy: 0.012, a: 0.5 });
-    for (let i = 0; i < 9; i++) gloss(g, (rnd() * 1.1 - 0.85) * R, (rnd() * 1.4 - 0.75) * R, s * (0.02 + rnd() * 0.03), s * 0.01, rnd() * 3, 0.35 * wet(d));
+    for (let i = 0; i < 9; i++) shine(g, (rnd() * 1.1 - 0.85) * R, (rnd() * 1.4 - 0.75) * R, s * (0.02 + rnd() * 0.03), s * 0.01, rnd() * 3, 0.35 * wet(d));
   }, THIN);
 }, COOK);
 
@@ -454,7 +497,7 @@ register('papadom_goreng', (ctx, s, o) => {
     layer(ctx, s, (g) => {
       g.translate(cx * s, cy * s);
       const r = R * s;
-      ragged(g, r * lerp(0.86, 0.97, puff), rnd, lerp(0.006, 0.026, puff), 100);
+      ragged(g, r * lerp(0.86, 0.97, puff), rnd, lerp(0.006, 0.034, puff), 100);
       g.fillStyle = rad(g, -r * 0.2, -r * 0.2, 0, 0, 0, r, [0, col(tone(base, 0.24))], [0.7, col(base)], [1, col(tone(base, -0.2))]);
       g.fill();
       g.save();
@@ -462,15 +505,15 @@ register('papadom_goreng', (ctx, s, o) => {
       // Warps: the disc buckles in the oil
       for (let i = 0; i < 7; i++) {
         const a = rnd() * TAU, x = Math.cos(a) * r * 0.75, y = Math.sin(a) * r * 0.75;
-        soft(g, x, y, r * 0.42, r * 0.17, i % 2 ? [255, 246, 208] : [120, 62, 14], (i % 2 ? 0.5 : 0.3) * puff, a);
+        soft(g, x, y, r * 0.42, r * 0.17, i % 2 ? [255, 246, 208] : [120, 62, 14], (i % 2 ? 0.5 * litAt(d) : 0.3) * puff, a);
       }
       // Bubbles, big ones last
-      scatter(150, rnd, r * 0.95, r * 0.95, (x, y, rot, i) => {
-        const q = rnd(), b = r * (0.022 + q * q * 0.1);
+      scatter(210, rnd, r * 0.95, r * 0.95, (x, y, rot, i) => {
+        const q = rnd(), b = r * (0.014 + q * q * q * 0.12);
         const k = puff * (0.6 + rnd() * 0.4);
-        soft(g, x + b * 0.35, y + b * 0.45, b * 1.1, b * 0.95, tone(base, -0.6), 0.5 * k, rot);
+        soft(g, x + b * 0.35, y + b * 0.45, b * 1.1, b * 0.95, warm(base, 0.9), 0.45 * k, rot);
         ellipse(g, x, y, b, b * 0.85, rot);
-        g.fillStyle = rad(g, x - b * 0.35, y - b * 0.4, 0, x, y, b, [0, col(tone(base, 0.5), k)], [0.55, col(tone(base, 0.12), k * 0.85)], [1, col(tone(base, -0.22), k * 0.55)]);
+        g.fillStyle = rad(g, x - b * 0.35, y - b * 0.4, 0, x, y, b, [0, col(tone(base, 0.5 * litAt(d)), k)], [0.55, col(tone(base, 0.12 * litAt(d)), k * 0.85)], [1, col(warm(base, 0.4), k * 0.55)]);
         g.fill();
         if (i % 3 === 0) gloss(g, x - b * 0.35, y - b * 0.38, b * 0.4, b * 0.24, -0.6, 0.75 * k * wet(d));
       });
@@ -480,7 +523,7 @@ register('papadom_goreng', (ctx, s, o) => {
         g.fillStyle = 'rgba(70,40,16,0.7)';
         g.fill();
       });
-      blisters(g, 16, rnd, r * 1.02, r * 1.02, s, d * 0.62, 0.7);
+      blisters(g, 16, rnd, r * 1.02, r * 1.02, s, d < 1 ? d * 0.6 : d - 0.4, 0.7);
       g.restore();
       dome(g, 0, 0, r, 0.1, 0.24);
     }, SHADOW);
@@ -522,7 +565,7 @@ function slice(g, s, w, o, top, crust, marks, soft2) {
       c.fillStyle = col(tone(top, -0.5), soft2 ? 0.2 : 0.38);
       c.fill();
       ellipse(c, x + r * 0.6, y + r * 0.8, r, r * 0.6, rot);
-      c.fillStyle = `rgba(255,250,232,${soft2 ? 0.55 : 0.28})`;
+      c.fillStyle = `rgba(255,250,232,${(soft2 ? 0.55 : 0.26) * litAt(d)})`;
       c.fill();
     });
     if (marks > 0) {
@@ -635,7 +678,7 @@ function bun(ctx, s, R, rnd, c, shine, stain) {
     // Over-steamed: yellow-brown wrinkled skin
     for (let i = 0; i < 26; i++) {
       const a = rnd() * TAU, r = R * Math.sqrt(rnd());
-      soft(g, Math.cos(a) * r, Math.sin(a) * r, R * (0.08 + rnd() * 0.18), R * 0.07, [66, 40, 18], 0.5 * stain, rnd() * 3);
+      soft(g, Math.cos(a) * r, Math.sin(a) * r, R * (0.12 + rnd() * 0.16), R * (0.1 + rnd() * 0.08), [66, 40, 18], 0.42 * stain, rnd() * 3);
     }
     g.restore();
     dome(g, 0, 0, R, 0.12 + shine * 0.14, 0.2);
@@ -666,25 +709,31 @@ register('pisang_goreng', (ctx, s, o) => {
       // Lumpy batter body with a few crisp drips
       for (let i = 0; i <= 26; i++) {
         const t = i / 26, [x, y] = spine(t), r = W * (0.72 + 0.4 * Math.sin(Math.PI * clamp(t * 0.88 + 0.06))) * (0.93 + rnd() * 0.16);
-        fillBlob(g, x, y, r, r, rnd, col(tone(crust, -0.18)), 0.1, 10);
+        fillBlob(g, x, y, r, r, rnd, col(warm(crust, 0.3)), 0.1, 10);
       }
       for (let i = 0; i < 20; i++) {
         const [x, y] = spine(rnd()), sd = rnd() > 0.5 ? 1 : -1, r = s * (0.008 + rnd() * 0.016);
-        fillBlob(g, x + (rnd() - 0.5) * W, y + sd * W * (0.98 + rnd() * 0.22), r * 1.5, r, rnd, col(vary(tone(crust, -0.06), rnd, 0.14)), 0.35, 8);
+        fillBlob(g, x + (rnd() - 0.5) * W, y + sd * W * (0.9 + rnd() * 0.12), r * 1.7, r * 1.1, rnd, col(vary(tone(crust, -0.06), rnd, 0.14)), 0.35, 8);
       }
       g.save();
       g.globalCompositeOperation = 'source-atop';
       // Craggy crust, following the curve
-      for (let i = 0; i < 620; i++) {
-        const [x, y] = spine(rnd()), v = (rnd() + rnd() - 1) * 1.35, k = rnd();
-        const r = s * (0.006 + k * k * 0.02), px = x + (rnd() - 0.5) * s * 0.03, py = y + v * W;
-        const c = vary(tone(crust, -Math.abs(v) * 0.16), rnd, 0.17), a = rnd() * TAU;
-        ellipse(g, px + r * 0.45, py + r * 0.55, r, r * 0.72, a);
-        g.fillStyle = col(tone(crust, -0.5), 0.38);
+      for (let i = 0; i < 700; i++) {
+        const [x, y] = spine(rnd() * 1.22 - 0.11), v = (rnd() + rnd() - 1) * 1.35, k = rnd();
+        const r = s * (0.004 + k * k * k * 0.016), px = x + (rnd() - 0.5) * s * 0.03, py = y + v * W;
+        const c = vary(warm(crust, Math.abs(v) * 0.22), rnd, 0.1), a = rnd() * TAU;
+        ellipse(g, px + r * 0.4, py + r * 0.5, r, r * 0.72, a);
+        g.fillStyle = col(warm(crust, 0.8), 0.3);
         g.fill();
         ellipse(g, px, py, r, r * 0.72, a);
         g.fillStyle = col(c);
         g.fill();
+      }
+      // Lumps in the batter: a lit top and a warm hollow below it
+      for (let i = 0; i < 34; i++) {
+        const [x, y] = spine(rnd() * 1.1 - 0.05), v = (rnd() * 2 - 1) * 0.8, q = s * (0.012 + rnd() * 0.022);
+        soft(g, x + q * 0.5, y + v * W + q * 0.6, q, q * 0.6, warm(crust, 0.9), 0.5, -0.3);
+        soft(g, x - q * 0.1, y + v * W - q * 0.2, q, q * 0.65, tone(crust, 0.4 * litAt(d)), 0.6, -0.3);
       }
       // Deeper browning on the high spots, soft roundness across the width
       for (let i = 0; i < 16; i++) {
@@ -694,7 +743,7 @@ register('pisang_goreng', (ctx, s, o) => {
       for (let i = 0; i <= 18; i++) {
         const [x, y] = spine(i / 18);
         soft(g, x - s * 0.01, y - W * 0.5, W * 0.9, W * 0.5, [255, 240, 196], d > 1.6 ? 0.04 : 0.11);
-        soft(g, x + s * 0.01, y + W * 0.95, W * 0.95, W * 0.55, [50, 20, 2], 0.17);
+        soft(g, x + s * 0.01, y + W * 0.95, W * 0.95, W * 0.55, [50, 20, 2], 0.24);
       }
       g.restore();
       for (let i = 0; i < 9; i++) {
@@ -705,36 +754,33 @@ register('pisang_goreng', (ctx, s, o) => {
   }
 }, COOK);
 
-// One battered loop (squid ring) or, with open = true, a curled tentacle.
-function squid(ctx, s, x, y, r, o, open) {
-  const { d, rnd } = o, crust = cooked([246, 238, 214], [234, 184, 100], [52, 31, 17], d);
-  const flat = 0.72 + rnd() * 0.24, rot = rnd() * TAU, w = r * (open ? 0.32 : 0.46), a0 = rnd() * TAU;
+// One battered squid ring.
+function squid(ctx, s, r, o) {
+  const { d, rnd } = o, crust = cooked([248, 238, 206], [242, 188, 96], [52, 31, 17], d);
+  const flat = 0.72 + rnd() * 0.24, rot = rnd() * TAU, w = r * 0.62, a0 = rnd() * TAU;
   layer(ctx, r * 2.6, (g) => {
     g.rotate(rot);
-    const n = open ? 26 : 34, span = open ? 4.1 : TAU, pts = [];
+    const n = 34, pts = [];
     for (let i = 0; i < n; i++) {
-      const t = i / n, a = a0 + t * span, rr = open ? r * (1 - t * 0.55) : r;
-      pts.push([Math.cos(a) * rr, Math.sin(a) * rr * flat, open ? w * (1 - t * 0.6) : w]);
+      const a = a0 + (i / n) * TAU;
+      pts.push([Math.cos(a) * r, Math.sin(a) * r * flat, w * (0.86 + rnd() * 0.28)]);
     }
     // White squid showing on the inner lip
-    if (!open) {
-      ellipse(g, 0, 0, r * 0.68, r * flat * 0.66);
-      g.lineWidth = r * 0.16;
-      g.strokeStyle = col(cooked([236, 226, 220], [252, 244, 226], [70, 46, 30], d));
-      g.stroke();
-    }
-    for (const [px, py, pw] of pts) fillBlob(g, px, py, pw * (0.56 + rnd() * 0.12), pw * (0.56 + rnd() * 0.12), rnd, col(tone(crust, -0.16)), 0.18, 8);
+    ellipse(g, 0, 0, r * 0.62, r * flat * 0.58);
+    g.lineWidth = r * 0.17;
+    g.strokeStyle = col(cooked([236, 226, 220], [252, 244, 226], [70, 46, 30], d));
+    g.stroke();
+    for (const [px, py, pw] of pts) fillBlob(g, px, py, pw * (0.56 + rnd() * 0.12), pw * (0.56 + rnd() * 0.12), rnd, col(warm(crust, 0.3)), 0.18, 8);
     g.save();
     g.globalCompositeOperation = 'source-atop';
-    const m = open ? 100 : 190;
-    for (let i = 0; i < m; i++) {
-      const [px, py, pw] = pts[Math.floor(rnd() * n)], k = rnd(), q = s * (0.0045 + k * k * 0.012);
+    for (let i = 0; i < 210; i++) {
+      const [px, py, pw] = pts[Math.floor(rnd() * n)], k = rnd(), q = s * (0.004 + k * k * k * 0.012);
       const cx = px + (rnd() - 0.5) * pw * 1.1, cy = py + (rnd() - 0.5) * pw * 1.1, a = rnd() * TAU;
       ellipse(g, cx + q * 0.45, cy + q * 0.55, q, q * 0.75, a);
-      g.fillStyle = col(tone(crust, -0.5), 0.33);
+      g.fillStyle = col(warm(crust, 0.8), 0.32);
       g.fill();
       ellipse(g, cx, cy, q, q * 0.75, a);
-      g.fillStyle = col(vary(crust, rnd, 0.17));
+      g.fillStyle = col(vary(crust, rnd, 0.11));
       g.fill();
     }
     for (let i = 0; i < 7; i++) {
@@ -752,45 +798,63 @@ function squid(ctx, s, x, y, r, o, open) {
       const [px, py, pw] = pts[Math.floor(rnd() * n)];
       gloss(g, px + lx * pw * 0.25, py + ly * pw * 0.25, s * 0.012, s * 0.007, rnd() * 3, 0.65 * wet(d));
     }
-    // Two little legs on the tentacle
   }, { blur: 0.09, dx: 0.045, dy: 0.065, a: 0.5 }, 1.35);
-  void x; void y;
+}
+
+// The crown of the squid: tapered legs that curl outwards from a knot.
+function tentacles(ctx, s, x, y, rot, o) {
+  const { d, rnd } = o, crust = cooked([244, 230, 204], [222, 150, 74], [46, 27, 15], d);
+  ctx.save();
+  ctx.translate(x, y);
+  layer(ctx, s * 0.36, (g) => {
+    g.rotate(rot);
+    for (let k = 0; k < 7; k++) {
+      const a = (k - 3) * 0.36 + (rnd() - 0.5) * 0.2, len = s * (0.095 + rnd() * 0.045), turn = (k < 3 ? -1 : 1) * (1.2 + rnd() * 1.6);
+      let px = 0, py = 0;
+      for (let i = 0; i <= 16; i++) {
+        const t = i / 16, b = a + turn * t * t, w = s * lerp(0.017, 0.005, t), c = vary(crust, rnd, 0.14);
+        px += (Math.cos(b) * len) / 16;
+        py += (Math.sin(b) * len) / 16;
+        fillBlob(g, px + w * 0.4, py + w * 0.5, w, w, rnd, col(tone(c, -0.5), 0.5), 0.2, 7);
+        fillBlob(g, px, py, w, w, rnd, rad(g, px - w * 0.4, py - w * 0.4, 0, px, py, w * 1.1, [0, col(tone(c, 0.35 * litAt(d)))], [0.6, col(c)], [1, col(tone(c, -0.25))]), 0.2, 7);
+      }
+    }
+  }, { blur: 0.06, dx: 0.03, dy: 0.05, a: 0.5 });
+  ctx.restore();
 }
 
 register('sotong_goreng', (ctx, s, o) => {
   const { rnd } = o;
-  const at = (x, y, r, open) => {
+  const at = (x, y, r) => {
     ctx.save();
     ctx.translate(x * s, y * s);
-    squid(ctx, s, 0, 0, r * s, o, open);
+    squid(ctx, s, r * s, o);
     ctx.restore();
   };
   shade(ctx, 0, s * 0.02, s * 0.36, s * 0.33, 0.4);
-  const n = 8;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU + rnd() * 0.3;
-    at(Math.cos(a) * 0.255, Math.sin(a) * 0.235, 0.098 + rnd() * 0.022, i % 4 === 2);
-  }
-  at(-0.1, 0.07, 0.115, false);
-  at(0.12, 0.05, 0.108, false);
-  at(0.0, -0.1, 0.12, false);
-  at(0.03, 0.11, 0.09, true);
+  // Tumbled, not arranged: three loose layers with different sizes
+  const put = (list) => list.forEach(([x, y, r]) => at(x + (rnd() - 0.5) * 0.03, y + (rnd() - 0.5) * 0.03, r));
+  put([[-0.24, -0.17, 0.105], [0.05, -0.27, 0.09], [0.26, -0.12, 0.11], [0.27, 0.13, 0.085], [0.1, 0.27, 0.105], [-0.17, 0.25, 0.09], [-0.29, 0.06, 0.1]]);
+  tentacles(ctx, s, 0.2 * s, -0.24 * s, 0.4, o);
+  tentacles(ctx, s, -0.27 * s, 0.17 * s, 2.7, o);
+  put([[-0.13, -0.1, 0.12], [0.13, 0.09, 0.125], [-0.07, 0.14, 0.095], [0.1, -0.1, 0.085]]);
+  tentacles(ctx, s, 0.0, 0.02 * s, 1.5, o);
 }, COOK);
 
 // ---------- rice, grill, sambal ----------
 register('nasi_goreng', (ctx, s, o) => {
-  const { d, rnd } = o, base = cooked([244, 236, 214], [208, 142, 74], [42, 26, 16], d), R = s * 0.385;
+  const { d, rnd } = o, base = cooked([244, 236, 214], [222, 164, 94], [42, 26, 16], d), R = s * 0.385;
   layer(ctx, s, (g) => {
     blobPath(g, 0, 0, R * 0.9, R * 0.84, rnd, 0.1, 14);
     g.fillStyle = col(tone(base, -0.5));
     g.fill();
     const grain = (x, y, rot, k) => {
-      const len = s * 0.021 * (0.8 + rnd() * 0.45), wid = len * 0.4;
+      const len = s * 0.0185 * (0.8 + rnd() * 0.4), wid = len * 0.43;
       ellipse(g, x + s * 0.004, y + s * 0.006, len, wid, rot);
-      g.fillStyle = 'rgba(48,20,4,0.4)';
+      g.fillStyle = 'rgba(70,32,8,0.32)';
       g.fill();
       ellipse(g, x, y, len, wid, rot);
-      g.fillStyle = col(vary(tone(base, k), rnd, 0.15));
+      g.fillStyle = col(vary(tone(base, k), rnd, 0.12));
       g.fill();
       ellipse(g, x - wid * 0.25, y - wid * 0.4, len * 0.55, wid * 0.25, rot);
       g.fillStyle = `rgba(255,246,220,${0.3 * wet(d)})`;
@@ -799,30 +863,30 @@ register('nasi_goreng', (ctx, s, o) => {
     const bits = (rr) => {
       // Kangkung: soft wilted leaves and stems
       scatter(9, rnd, R * rr, R * rr, (x, y, rot) => {
-        const c = vary(cooked([82, 150, 60], [50, 98, 34], [24, 24, 14], d), rnd, 0.12), l = s * (0.03 + rnd() * 0.018);
+        const c = vary(cooked([82, 150, 60], [50, 98, 34], [24, 24, 14], d), rnd, 0.12), l = s * (0.042 + rnd() * 0.022);
         shade(g, x + s * 0.006, y + s * 0.01, l * 1.2, l * 0.7, 0.35, rot);
         fillBlob(g, x, y, l, l * 0.42, rnd, col(c), 0.22, 9, rot);
         strand(g, x - Math.cos(rot) * l * 1.5, y - Math.sin(rot) * l * 1.5, x + Math.cos(rot) * l * 0.7, y + Math.sin(rot) * l * 0.7, 0.12, s * 0.007, tone(c, 0.25), 0.25);
       });
       // Egg curds
       scatter(9, rnd, R * rr, R * rr, (x, y) => {
-        const r = s * (0.02 + rnd() * 0.016), c = cooked([252, 226, 120], [248, 200, 82], [72, 48, 26], d);
+        const r = s * (0.026 + rnd() * 0.02), c = cooked([252, 226, 120], [248, 200, 82], [72, 48, 26], d);
         fillBlob(g, x + r * 0.2, y + r * 0.35, r, r * 0.75, rnd, 'rgba(50,20,4,0.4)', 0.25, 8);
         fillBlob(g, x, y, r, r * 0.75, rnd, col(vary(c, rnd, 0.1)), 0.28, 8);
         gloss(g, x - r * 0.3, y - r * 0.3, r * 0.5, r * 0.25, -0.6, 0.5 * wet(d));
       });
       // Ikan bilis
       scatter(10, rnd, R * rr, R * rr, (x, y, rot) => {
-        const l = s * (0.055 + rnd() * 0.025), x1 = x + Math.cos(rot) * l, y1 = y + Math.sin(rot) * l;
-        strand(g, x, y, x1, y1, 0.2, s * 0.014, vary(cooked([190, 176, 150], [150, 92, 40], [38, 24, 16], d), rnd, 0.1), 0.25);
+        const l = s * (0.07 + rnd() * 0.03), x1 = x + Math.cos(rot) * l, y1 = y + Math.sin(rot) * l;
+        strand(g, x, y, x1, y1, 0.2, s * 0.018, vary(cooked([190, 176, 150], [150, 92, 40], [38, 24, 16], d), rnd, 0.1), 0.25);
         strand(g, x, y, lerp(x, x1, 0.7), lerp(y, y1, 0.7), 0.2, s * 0.004, cooked([236, 232, 220], [226, 206, 170], [70, 52, 38], d), 0);
       });
       // Chilli rings and slivers
       scatter(9, rnd, R * rr, R * rr, (x, y, rot, i) => {
         const c = cooked([224, 40, 26], [198, 32, 18], [52, 18, 12], d);
-        if (i % 2) strand(g, x, y, x + Math.cos(rot) * s * 0.034, y + Math.sin(rot) * s * 0.034, 0.2, s * 0.011, c, 0.45);
+        if (i % 2) strand(g, x, y, x + Math.cos(rot) * s * 0.042, y + Math.sin(rot) * s * 0.042, 0.2, s * 0.014, c, 0.45);
         else {
-          ellipse(g, x, y, s * 0.012, s * 0.009, rot);
+          ellipse(g, x, y, s * 0.015, s * 0.012, rot);
           g.lineWidth = s * 0.007;
           g.strokeStyle = col(c);
           g.stroke();
@@ -833,21 +897,21 @@ register('nasi_goreng', (ctx, s, o) => {
     bits(0.86);
     scatter(560, rnd, R * 0.93, R * 0.87, (x, y, rot, _i, e) => grain(x, y, rot, 0.04 - e * 0.08), 0.6);
     bits(0.8);
-    scatter(130, rnd, R * 0.85, R * 0.8, (x, y, rot) => grain(x, y, rot, 0.1), 0.6);
+    scatter(90, rnd, R * 0.85, R * 0.8, (x, y, rot) => grain(x, y, rot, 0.1), 0.6);
     dome(g, 0, 0, R, 0.14, 0.32);
-    for (let i = 0; i < 12; i++) gloss(g, (rnd() * 1.4 - 0.85) * R, (rnd() * 1.4 - 0.85) * R, s * 0.014, s * 0.007, rnd() * 3, 0.45 * wet(d));
+    for (let i = 0; i < 12; i++) shine(g, (rnd() * 1.4 - 0.85) * R, (rnd() * 1.4 - 0.85) * R, s * 0.014, s * 0.007, rnd() * 3, 0.45 * wet(d));
   }, { blur: 0.04, dx: 0.015, dy: 0.02, a: 0.45 });
 }, COOK);
 
 register('satay_masak', (ctx, s, o) => {
   const { d, rnd } = o;
-  const meat = cooked([236, 190, 104], [192, 104, 32], [38, 22, 13], d);
+  const meat = cooked([238, 196, 116], [198, 120, 40], [38, 22, 13], d);
   const char = cooked([190, 130, 60], [48, 22, 10], [8, 6, 5], d);
   const stick = cooked([226, 196, 142], [208, 168, 106], [84, 58, 36], d);
   ctx.save();
   ctx.rotate(-0.5);
   for (let k = 0; k < 4; k++) {
-    const y0 = (k - 1.5) * s * 0.158, slip = (rnd() - 0.5) * s * 0.05, tilt = (rnd() - 0.5) * 0.07;
+    const y0 = (k - 1.5) * s * 0.15, slip = (rnd() - 0.5) * s * 0.05, tilt = (rnd() - 0.5) * 0.07;
     // Outer sticks are shorter so all four stay inside a round plate
     const half = s * (k === 0 || k === 3 ? 0.35 : 0.41);
     layer(ctx, s, (g) => {
@@ -855,12 +919,15 @@ register('satay_masak', (ctx, s, o) => {
       g.rotate(tilt);
       strand(g, -half, 0, half, 0, 0, s * 0.015, stick, 0.45);
       soft(g, -half, 0, s * 0.03, s * 0.012, [30, 16, 8], 0.6 * clamp(d));
-      const n = 5, x0 = -half + s * 0.03, x1 = half - s * 0.24, step = (x1 - x0) / (n - 1);
+      const n = 6, x0 = -half + s * 0.03, x1 = half - s * 0.24, step = (x1 - x0) / (n - 1);
       for (let i = 0; i < n; i++) {
         const cx = x0 + i * step + s * 0.015, cy = (rnd() - 0.5) * s * 0.016;
-        const rx = step * (0.56 + rnd() * 0.1), ry = s * (0.052 + rnd() * 0.013), c = vary(meat, rnd, 0.09), sd = rnd();
+        const rx = step * (0.66 + rnd() * 0.16), ry = s * (0.05 + rnd() * 0.02), c = vary(meat, rnd, 0.09), sd = rnd();
+        g.save();
+        g.translate(cx, cy);
         layer(g, s * 0.2, (h) => {
-          blobPath(h, 0, 0, rx, ry, rnd, 0.17, 10, rnd());
+          h.rotate((rnd() - 0.5) * 0.5);
+          blobPath(h, 0, 0, rx, ry * 1.12, rnd, 0.24, 7, 0.4);
           h.fillStyle = rad(h, -rx * 0.3, -ry * 0.4, 0, 0, 0, rx * 1.15, [0, col(tone(c, 0.16))], [0.6, col(c)], [1, col(tone(c, -0.4))]);
           h.fill();
           h.save();
@@ -876,9 +943,9 @@ register('satay_masak', (ctx, s, o) => {
             h.stroke();
           }
           // Char bites the corners and the raised edges
-          for (let f = 0; f < 7; f++) {
-            const a = (f / 7) * TAU + sd * 3, q = rnd();
-            soft(h, Math.cos(a) * rx * 0.92, Math.sin(a) * ry * 0.95, s * (0.014 + q * 0.024), s * (0.01 + q * 0.012), char, clamp(d * 1.1 - q * 0.35) * 0.95, a + 1.57);
+          for (let f = 0; f < 9; f++) {
+            const a = (f / 9) * TAU + sd * 3, q = rnd();
+            soft(h, Math.cos(a) * rx * 0.92, Math.sin(a) * ry * 0.95, s * (0.016 + q * 0.03), s * (0.012 + q * 0.016), char, clamp(d * 1.1 - q * 0.35) * 0.95, a + 1.57);
           }
           for (let f = 0; f < 12; f++) {
             ellipse(h, (rnd() * 2 - 1) * rx, (rnd() * 2 - 1) * ry, s * 0.004, s * 0.0028, rnd() * 3);
@@ -888,45 +955,62 @@ register('satay_masak', (ctx, s, o) => {
           h.restore();
           gloss(h, -rx * 0.3, -ry * 0.42, rx * 0.4, ry * 0.2, -0.25, 0.7 * wet(d));
           gloss(h, rx * 0.3, -ry * 0.1, rx * 0.16, ry * 0.11, 0.3, 0.6 * wet(d));
-        // drawn at the chunk's own spot
         }, null, 1.4);
-        void cx; void cy;
+        g.restore();
       }
     }, SHADOW, 1.2);
   }
   ctx.restore();
 }, COOK);
 
-// A curled, peeled prawn: overlapping segments from the thick head end to the tail fan.
+// A curled, peeled prawn: smooth tapered body with orange bands, thick at the head end, tail fan at the other.
 function prawn(ctx, s, r, o) {
   const { d, rnd } = o;
-  const body = cooked([176, 186, 190], [246, 146, 88], [66, 32, 20], d), stripe = cooked([120, 136, 150], [212, 66, 32], [30, 14, 10], d);
+  const body = cooked([184, 194, 198], [250, 164, 108], [66, 32, 20], d), band = cooked([118, 134, 150], [222, 74, 34], [28, 13, 9], d);
   layer(ctx, r * 3, (g) => {
-    const n = 8, a0 = -2.6, span = 4.1;
-    const at = (t) => { const a = a0 + span * t, rr = r * (1 - t * 0.22); return [Math.cos(a) * rr, Math.sin(a) * rr, a]; };
-    const [tx, ty, ta] = at(1.05);
-    for (const k of [-0.45, 0.1, 0.6]) {
-      const a = ta + 1.57 + k;
-      ellipse(g, tx + Math.cos(a) * r * 0.3, ty + Math.sin(a) * r * 0.3, r * 0.3, r * 0.11, a);
-      g.fillStyle = col(vary(stripe, rnd, 0.1));
+    const a0 = -2.7, sweep = 3.7;
+    const at = (t, off) => { const a = a0 + sweep * t, rr = r * (1 - t * 0.16) + off * r * lerp(0.42, 0.17, t * t); return [Math.cos(a) * rr, Math.sin(a) * rr * 0.92]; };
+    const [tx, ty] = at(1, 0), ta = a0 + sweep + 1.5;
+    for (const k of [-0.55, 0, 0.55]) {
+      const a = ta + k;
+      ellipse(g, tx + Math.cos(a) * r * 0.24, ty + Math.sin(a) * r * 0.24, r * 0.36, r * 0.14, a);
+      g.fillStyle = lin(g, tx, ty, tx + Math.cos(a) * r * 0.5, ty + Math.sin(a) * r * 0.5, [0, col(tone(band, 0.12))], [1, col(tone(band, 0.3 * litAt(d)))]);
       g.fill();
     }
-    for (let i = n; i >= 0; i--) {
-      const t = i / n, [x, y, a] = at(t), w = r * lerp(0.5, 0.22, t);
-      ellipse(g, x, y, w, r * 0.29, a);
-      g.fillStyle = rad(g, x - r * 0.12, y - r * 0.15, 0, x, y, w * 1.1, [0, col(tone(body, 0.4))], [0.5, col(body)], [1, col(tone(stripe, -0.12))]);
-      g.fill();
-      g.lineWidth = r * 0.075;
-      g.strokeStyle = col(stripe, 0.55);
-      const e = a + 1.57;
-      g.beginPath();
-      g.moveTo(x + Math.cos(a) * w * 0.92 + Math.cos(e) * r * 0.16, y + Math.sin(a) * w * 0.92 + Math.sin(e) * r * 0.16);
-      g.lineTo(x - Math.cos(a) * w * 0.8 + Math.cos(e) * r * 0.2, y - Math.sin(a) * w * 0.8 + Math.sin(e) * r * 0.2);
+    g.beginPath();
+    for (let i = 0; i <= 24; i++) g.lineTo(...at(i / 24, 1 + 0.1 * Math.abs(Math.sin((i / 24) * Math.PI * 6))));
+    for (let i = 24; i >= 0; i--) g.lineTo(...at(i / 24, -1));
+    g.closePath();
+    g.fillStyle = col(body);
+    g.fill();
+    ellipse(g, ...at(0, 0), r * 0.4, r * 0.32, a0);
+    g.fill();
+    g.save();
+    g.globalCompositeOperation = 'source-atop';
+    g.lineCap = 'round';
+    // Bands along the back, fading towards the belly
+    for (let i = 0; i < 6; i++) {
+      const t = 0.06 + i * 0.168, p = at(t, 1.15), q = at(t + 0.035, -0.9), m = at(t + 0.06, 0.1);
+      for (const [w, al] of [[0.24, 0.35], [0.11, 0.6]]) {
+        g.lineWidth = r * w;
+        g.strokeStyle = lin(g, p[0], p[1], q[0], q[1], [0, col(band, al)], [0.6, col(band, al * 0.55)], [1, col(band, 0)]);
+        g.beginPath();
+        g.moveTo(...p);
+        g.quadraticCurveTo(m[0], m[1], q[0], q[1]);
+        g.stroke();
+      }
+    }
+    // Round the tube: dark belly and back edge, light along the crown
+    for (const [off, w, c] of [[-0.95, 0.3, 'rgba(90,20,4,0.28)'], [1.1, 0.16, 'rgba(90,20,4,0.26)'], [0.35, 0.22, `rgba(255,244,226,${0.34 * litAt(d)})`]]) {
+      g.lineWidth = r * w;
+      g.strokeStyle = c;
+      line(g, Array.from({ length: 21 }, (_, i) => at(i / 20, off)));
       g.stroke();
     }
+    g.restore();
     for (let i = 0; i < 4; i++) {
-      const [x, y, a] = at(0.08 + i * 0.22);
-      gloss(g, x + Math.cos(a) * r * 0.12, y + Math.sin(a) * r * 0.12, r * 0.2, r * 0.08, a + 1.57, 0.75 * wet(d));
+      const [x, y] = at(0.05 + i * 0.24 + rnd() * 0.05, 0.4);
+      gloss(g, x, y, r * 0.2, r * 0.075, a0 + sweep * (0.05 + i * 0.24) + 1.57, 0.85 * wet(d));
     }
   }, { blur: 0.04, dx: 0.02, dy: 0.03, a: 0.55 }, 1.2);
 }
@@ -934,8 +1018,8 @@ function prawn(ctx, s, r, o) {
 register('sambal_udang_petai', (ctx, s, o) => {
   const { d, rnd } = o, R = s * 0.37, red = cooked([214, 52, 28], [150, 24, 12], [34, 13, 9], d);
   layer(ctx, s, (g) => {
-    fillBlob(g, 0, 0, R * 1.1, R * 1.0, rnd, col(cooked([224, 96, 50], [226, 98, 18], [50, 24, 12], d), 0.72 * clamp(d + 0.25)), 0.09, 14);
-    blobPath(g, 0, 0, R, R * 0.91, rnd, 0.12, 14);
+    fillBlob(g, 0, 0, R * 1.07, R * 0.98, rnd, col(cooked([224, 96, 50], [226, 98, 18], [50, 24, 12], d), 0.72 * clamp(d + 0.25)), 0.05, 16);
+    blobPath(g, 0, 0, R * 1.0, R * 0.91, rnd, 0.055, 16);
     g.fillStyle = rad(g, -R * 0.25, -R * 0.25, 0, 0, 0, R, [0, col(tone(red, 0.14))], [0.65, col(red)], [1, col(tone(red, -0.38))]);
     g.fill();
     // Paste texture: pulp, seeds, cooked-down onion
@@ -960,27 +1044,27 @@ register('sambal_udang_petai', (ctx, s, o) => {
       g.fillStyle = rad(g, -l * 0.2, -l * 0.15, 0, 0, 0, l, [0, col(tone(c, 0.3))], [0.6, col(c)], [1, col(tone(c, -0.35))]);
       g.fill();
       // Seam of the split bean, or the smooth back
-      g.lineWidth = l * 0.07;
-      g.strokeStyle = split ? col(tone(c, -0.5), 0.8) : col(tone(c, 0.35), 0.45);
+      g.lineWidth = l * 0.06;
+      g.strokeStyle = split ? col(tone(c, -0.4), 0.45) : col(tone(c, 0.35), 0.3);
       g.beginPath();
-      g.moveTo(-l * 0.8, 0);
-      g.quadraticCurveTo(0, l * (split ? 0.1 : -0.35), l * 0.82, 0);
+      g.moveTo(-l * 0.82, l * 0.1);
+      g.quadraticCurveTo(0, l * 0.62, l * 0.84, l * 0.08);
       g.stroke();
       g.restore();
       gloss(g, x - l * 0.25, y - l * 0.22, l * 0.4, l * 0.15, -0.5, 0.75 * wet(d));
     };
     scatter(11, rnd, R * 0.92, R * 0.84, (x, y, rot) => petai(x, y, rot), 0.35);
-    [[-0.5, -0.38, 0.4], [0.42, -0.5, 2.0], [0.6, 0.22, 3.6], [-0.04, 0.55, 5.1], [-0.62, 0.3, 0.9], [0.02, -0.02, 2.9]].forEach(([x, y, rot]) => {
+    [[-0.5, -0.4, 0.3], [0.44, -0.46, 1.9], [0.56, 0.32, 3.4], [-0.1, 0.52, 5.0], [-0.02, -0.06, 2.6]].forEach(([x, y, rot]) => {
       g.save();
       g.translate(x * R, y * R);
       g.rotate(rot + rnd() * 0.5);
-      prawn(g, s, R * 0.22, o);
+      prawn(g, s, R * 0.285, o);
       g.restore();
     });
-    [[-0.3, 0.02, 0.6], [0.32, -0.12, 2.2], [0.24, 0.42, 1.2], [-0.12, -0.62, 0.2], [-0.32, 0.64, 2.7], [0.78, -0.2, 1.4], [-0.86, -0.05, 1.8]].forEach(([x, y, rot]) => petai(x * R, y * R, rot + rnd() * 0.4));
-    paste(60, 0.9);
+    [[-0.3, 0.02, 0.6], [0.32, -0.12, 2.2], [0.24, 0.42, 1.2], [-0.02, -0.68, 0.2], [-0.6, 0.55, 2.7], [0.8, -0.08, 1.4], [-0.82, 0.06, 1.8]].forEach(([x, y, rot]) => petai(x * R, y * R, rot + rnd() * 0.4));
+    paste(26, 0.9);
     dome(g, 0, 0, R, 0.08, 0.26);
-    for (let i = 0; i < 16; i++) gloss(g, (rnd() * 1.6 - 0.9) * R, (rnd() * 1.6 - 0.9) * R * 0.9, R * (0.03 + rnd() * 0.05), R * 0.024, -0.6, 0.8 * wet(d));
+    for (let i = 0; i < 16; i++) shine(g, (rnd() * 1.6 - 0.9) * R, (rnd() * 1.6 - 0.9) * R * 0.9, R * (0.03 + rnd() * 0.05), R * 0.024, -0.6, 0.8 * wet(d));
   }, SHADOW);
 }, COOK);
 
@@ -1024,16 +1108,13 @@ register('telur_separuh', (ctx, s, o) => {
       gloss(g, cx - q * 0.36, cy - q * 0.42, q * 0.36, q * 0.2, -0.65, 0.95 * wet(d));
       gloss(g, cx + q * 0.42, cy + q * 0.3, q * 0.15, q * 0.08, -0.65, 0.6 * wet(d));
     }
-    // One yolk has started to run
+    // One yolk has started to run into the white
     const run = clamp(d) * clamp(2 - d);
-    g.fillStyle = col(yolk, 0.92 * run);
-    blobPath(g, R * 0.08, R * 0.42, R * 0.15, R * 0.055, rnd, 0.2, 9, 0);
-    g.fill();
-    soft(g, R * 0.16, R * 0.36, R * 0.14, R * 0.1, yolk, 0.9 * run, -0.6);
-    gloss(g, R * 0.03, R * 0.405, R * 0.06, R * 0.02, -0.1, 0.8 * run);
+    for (let i = 0; i < 8; i++) soft(g, R * (-0.4 - i * 0.012), R * (0.08 + i * 0.045), R * (0.11 + i * 0.008), R * (0.08 + i * 0.004), mix(yolk, [255, 190, 60], i / 10), 0.6 * run, 0.4);
+    gloss(g, -R * 0.47, R * 0.28, R * 0.06, R * 0.025, -0.9, 0.7 * run);
     // Dried brown skin once it is ruined
-    for (let i = 0; i < 18; i++) soft(g, (rnd() * 1.4 - 0.7) * R, (rnd() * 1.3 - 0.65) * R, R * (0.08 + rnd() * 0.14), R * 0.07, [40, 24, 12], 0.65 * clamp(d - 1), rnd() * 3);
-    for (let i = 0; i < 9; i++) gloss(g, (rnd() * 1.2 - 0.65) * R, (rnd() * 1.2 - 0.6) * R, R * (0.04 + rnd() * 0.06), R * 0.022, -0.6, 0.85 * wet(d));
+    for (let i = 0; i < 18; i++) soft(g, (rnd() * 1.4 - 0.7) * R, (rnd() * 1.3 - 0.65) * R, R * (0.12 + rnd() * 0.16), R * (0.09 + rnd() * 0.09), [40, 24, 12], 0.5 * clamp(d - 1), rnd() * 3);
+    for (let i = 0; i < 9; i++) shine(g, (rnd() * 1.2 - 0.65) * R, (rnd() * 1.2 - 0.6) * R, R * (0.04 + rnd() * 0.06), R * 0.022, -0.6, 0.85 * wet(d));
     g.restore();
     g.lineWidth = R * 0.035;
     g.strokeStyle = lin(g, -R, -R, R, R, [0, 'rgba(255,255,255,0.95)'], [0.5, 'rgba(255,255,255,0)'], [1, 'rgba(90,84,74,0.35)']);
@@ -1047,11 +1128,11 @@ register('rempah_tumbuk', (ctx, s, o) => {
   const { rnd } = o, R = s * 0.36, base = [146, 52, 26];
   layer(ctx, s, (g) => {
     // Loose smear: a heap dragged down to the right by the pestle
-    const heap = [[-0.18, -0.12, 0.72, 0.6], [0.3, 0.16, 0.6, 0.48], [0.62, 0.42, 0.36, 0.26], [-0.55, 0.22, 0.38, 0.34]];
+    const heap = [[-0.06, -0.04, 0.86, 0.72], [0.34, 0.2, 0.58, 0.5], [-0.42, 0.24, 0.46, 0.42], [0.72, 0.4, 0.24, 0.16], [0.1, -0.5, 0.46, 0.3]];
     for (const [x, y, rx, ry] of heap) fillBlob(g, x * R, y * R, rx * R, ry * R, rnd, col(tone(base, -0.3)), 0.16, 13, 0);
-    for (let i = 0; i < 26; i++) {
-      const a = rnd() * TAU, r = s * (0.006 + rnd() * 0.013);
-      fillBlob(g, Math.cos(a) * R * (0.88 + rnd() * 0.24), Math.sin(a) * R * (0.66 + rnd() * 0.24), r, r * 0.75, rnd, col(vary(base, rnd, 0.2)), 0.3, 7);
+    for (let i = 0; i < 90; i++) {
+      const a = rnd() * TAU, r = s * (0.004 + rnd() * rnd() * 0.017);
+      fillBlob(g, Math.cos(a) * R * (0.82 + rnd() * 0.26), Math.sin(a) * R * (0.7 + rnd() * 0.26), r, r * 0.75, rnd, col(vary(base, rnd, 0.2)), 0.3, 7);
     }
     const lump = (x, y, r, c, a = 0.5) => {
       fillBlob(g, x + r * 0.4, y + r * 0.5, r, r * 0.78, rnd, `rgba(36,8,2,${a})`, 0.25, 7);
@@ -1079,13 +1160,14 @@ register('rempah_tumbuk', (ctx, s, o) => {
       g.fillStyle = '#efcf8a';
       g.fill();
     });
-    // Pestle drag marks
-    for (let i = 0; i < 4; i++) {
-      const y = (i - 1.5) * R * 0.27;
-      ridge(g, wavy(-R * 0.4, y - R * 0.18, R * 0.75, y + R * 0.3, s * 0.006, rnd), s * 0.026, rnd, 0.55);
+    // Hollows and humps left by the pestle
+    for (let i = 0; i < 9; i++) {
+      const x = (rnd() * 1.3 - 0.65) * R, y = (rnd() * 1.1 - 0.55) * R, q = R * (0.16 + rnd() * 0.16);
+      soft(g, x + q * 0.4, y + q * 0.5, q, q * 0.6, [30, 6, 2], 0.42, 0.4);
+      soft(g, x - q * 0.2, y - q * 0.3, q, q * 0.55, [240, 130, 80], 0.2, 0.4);
     }
     g.restore();
     dome(g, 0, 0, R, 0.1, 0.3);
-    for (let i = 0; i < 18; i++) gloss(g, (rnd() * 1.5 - 0.85) * R, (rnd() * 1.2 - 0.7) * R, s * (0.007 + rnd() * 0.012), s * 0.006, -0.6, 0.5);
+    for (let i = 0; i < 18; i++) shine(g, (rnd() * 1.5 - 0.85) * R, (rnd() * 1.2 - 0.7) * R, s * (0.007 + rnd() * 0.012), s * 0.006, -0.6, 0.5);
   }, SHADOW);
 }, { group: 'cooked' });

@@ -1,6 +1,6 @@
 // Tray ingredients, P to U: raw food as it sits in a steel tray or lands in the pan. No container drawn.
 import { register } from '../registry.js';
-import { TAU, makeCanvas, rng, col, mix, tone, vary, lerp, blobPath, roundRect, ellipse, gloss, shade, dome, layer, scatter, noiseTex, texture, strand, rad, lin } from '../paint.js';
+import { TAU, makeCanvas, rng, col, mix, tone, vary, lerp, blobPath, ellipse, gloss, shade, dome, layer, scatter, noiseTex, texture, strand, rad, lin } from '../paint.js';
 
 const tray = (id, fn) => register(id, fn, { group: 'tray' });
 const SOFT = { blur: 0.035, dx: 0.012, dy: 0.018, a: 0.42 };
@@ -154,10 +154,10 @@ tray('susu_cair', (ctx, s, o) => pool(ctx, s, o, {
   shadow: { blur: 0.02, dx: 0.006, dy: 0.009, a: 0.35 },
   top(g, R) {
     // Thin liquid: ripples and stray drops
-    for (let i = 0; i < 5; i++) {
-      const r = R * (0.16 + i * 0.13), a = o.rnd() * TAU;
-      glint(g, r, a, a + 3.6, R * 0.013, 0.2, [196, 168, 118]);
-      glint(g, r - R * 0.022, a + 0.2, a + 3.3, R * 0.012, 0.4);
+    for (let i = 0; i < 3; i++) {
+      const r = R * (0.2 + i * 0.2), a = o.rnd() * TAU;
+      glint(g, r, a, a + 2.6, R * 0.02, 0.16, [196, 168, 118]);
+      glint(g, r - R * 0.034, a + 0.2, a + 2.3, R * 0.02, 0.3);
     }
     [[0.86, -0.78, 0.055], [0.98, -0.6, 0.03], [-0.86, 0.8, 0.045]].forEach(([x, y, r]) => {
       blobPath(g, x * R, y * R, r * R * 1.2, r * R, o.rnd, 0.08, 8);
@@ -226,7 +226,7 @@ tray('sos_cili', (ctx, s, o) => pool(ctx, s, o, {
   stops: [[0, [196, 44, 18]], [0.7, [208, 52, 20]], [0.94, [220, 72, 28]], [1, [190, 48, 18]]],
   thick: 0.075, light: 0.5, dark: 0.5, dc: [84, 8, 0], shine: 0.9,
   inside(g, R) {
-    texture(g, -R * 1.1, -R * 1.1, R * 2.2, R * 2.2, noiseTex(256, 71, 9, 9, 1.2), 0.18, 'soft-light');
+    texture(g, -R * 1.1, -R * 1.1, R * 2.2, R * 2.2, noiseTex(256, 71, 48, 48, 1.4), 0.2, 'soft-light');
     flecks(g, o, R, 50, 0.013, [[226, 110, 50], [150, 22, 8], [238, 176, 92]]);
   },
   top(g, R) {
@@ -250,7 +250,7 @@ tray('sos_mee', (ctx, s, o) => pool(ctx, s, o, {
   stops: [[0, [74, 18, 9]], [0.7, [92, 25, 12]], [0.88, [122, 38, 14]], [0.93, [176, 72, 18], 0.95], [1, [204, 104, 26], 0.8]],
   thick: 0.045, light: 0.35, dark: 0.45, shine: 0.6,
   inside(g, R) {
-    texture(g, -R * 1.1, -R * 1.1, R * 2.2, R * 2.2, noiseTex(256, 72, 14, 14, 1.5), 0.4, 'soft-light');
+    texture(g, -R * 1.1, -R * 1.1, R * 2.2, R * 2.2, noiseTex(256, 72, 40, 40, 1.6), 0.4, 'soft-light');
     flecks(g, o, R * 0.92, 130, 0.02, [[134, 34, 16], [48, 10, 5], [160, 52, 20], [38, 8, 4]]);
     flecks(g, o, R * 0.88, 34, 0.019, [[232, 190, 116], [218, 164, 88]]);
     // Chilli skins
@@ -341,22 +341,25 @@ tray('tepung_goreng', (ctx, s, o) => pool(ctx, s, o, {
 
 tray('rempah', (ctx, s, o) => {
   layer(ctx, s, (g) => {
-    const R = s * 0.36, base = [196, 128, 30];
-    blobPath(g, 0, 0, R * 1.08, R * 0.99, o.rnd, 0.1, 13);
-    fill(g, [206, 128, 22], 0.5);
-    blobPath(g, 0, 0, R * 1.0, R * 0.92, o.rnd, 0.12, 13);
+    const R = s * 0.36, base = [206, 142, 30];
+    const seed = o.rnd() * 1e9;
+    blobPath(g, 0, 0, R * 1.02, R * 0.94, rng(seed), 0.09, 13);
+    fill(g, [204, 128, 16], 0.85);
+    blobPath(g, 0, 0, R * 0.98, R * 0.9, rng(seed), 0.09, 13);
     fill(g, tone(base, -0.3));
-    g.save();
-    g.clip();
     // Coarse pounded paste: lit crumbs over a damp base
-    scatter(1500, o.rnd, R * 1.02, R * 0.94, (x, y, rot, _i, e) => {
+    scatter(1500, o.rnd, R * 0.98, R * 0.9, (x, y, rot, _i, e) => {
       const r = R * (0.01 + o.rnd() ** 2 * 0.034);
       ellipse(g, x + r * 0.45, y + r * 0.55, r, r * 0.8, rot);
-      fill(g, tone(base, -0.6), 0.5);
+      fill(g, tone(base, -0.6), 0.32);
       ellipse(g, x, y, r, r * 0.75, rot);
-      fill(g, vary(mix(base, o.rnd() > 0.65 ? [170, 86, 22] : [214, 158, 54], o.rnd() * 0.8), o.rnd, 0.12 + e * 0.04));
+      fill(g, vary(mix(base, o.rnd() > 0.6 ? [176, 98, 24] : [224, 170, 52], o.rnd() * 0.8), o.rnd, 0.08 + e * 0.04), 0.8);
     }, 0.55);
-    g.restore();
+    // Smears of smooth ground paste between the coarse bits
+    scatter(60, o.rnd, R * 0.86, R * 0.78, (x, y, rot) => {
+      blobPath(g, x, y, R * (0.06 + o.rnd() * 0.08), R * (0.03 + o.rnd() * 0.05), o.rnd, 0.3, 9, rot);
+      fill(g, vary([216, 156, 36], o.rnd, 0.1), 0.6);
+    });
     // Clumps: soft lit rises and dark hollows
     scatter(34, o.rnd, R * 0.8, R * 0.72, (x, y) => {
       const r = R * (0.1 + o.rnd() * 0.1);
@@ -377,7 +380,7 @@ tray('rempah', (ctx, s, o) => {
     });
     dome(g, 0, 0, R * 1.02, 0.2, 0.36);
     puff(g, R * 0.05, 0.25, 0.4, [50, 20, 0]);
-    for (let i = 0; i < 22; i++) gloss(g, (o.rnd() - 0.6) * R * 1.3, (o.rnd() - 0.6) * R * 1.2, R * 0.05, R * 0.022, o.rnd() * 3, 0.5);
+    for (let i = 0; i < 34; i++) gloss(g, (o.rnd() - 0.56) * R * 1.4, (o.rnd() - 0.56) * R * 1.3, R * (0.03 + o.rnd() * 0.04), R * 0.02, -0.6 + o.rnd(), 0.75);
   }, SOFT);
 });
 
@@ -432,13 +435,21 @@ tray('telur_mata', (ctx, s, o) => {
     const R = s * 0.4, seed = o.rnd() * 1e9;
     const edge = (k, w = 0.11) => blobPath(g, 0, 0, R * k, R * 0.92 * k, rng(seed), w, 17);
     // Crisp brown lace: rim first, then the white set over it
-    edge(0.97);
-    fill(g, [150, 82, 26]);
-    for (let i = 0; i < 420; i++) {
-      const a = o.rnd() * TAU, r = R * (0.88 + o.rnd() * 0.1), q = R * (0.01 + o.rnd() * 0.022);
+    edge(1);
+    fill(g, [168, 98, 34]);
+    g.save();
+    g.globalCompositeOperation = 'source-atop';
+    for (let i = 0; i < 520; i++) {
+      const a = o.rnd() * TAU, r = R * (0.84 + o.rnd() * 0.24), q = R * (0.01 + o.rnd() * 0.024);
       blobPath(g, Math.cos(a) * r, Math.sin(a) * r * 0.92, q, q * 0.8, o.rnd, 0.3, 7);
-      fill(g, vary(mix([198, 128, 48], [104, 50, 14], o.rnd()), o.rnd, 0.1), 0.85);
+      fill(g, vary(mix([214, 148, 62], [98, 46, 12], o.rnd()), o.rnd, 0.1), 0.85);
     }
+    g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 150; i++) {
+      const a = o.rnd() * TAU, r = R * (0.96 + o.rnd() * 0.14), q = R * (0.008 + o.rnd() * 0.022);
+      dot(g, Math.cos(a) * r, Math.sin(a) * r * 0.92, q, [0, 0, 0]);
+    }
+    g.restore();
     edge(0.93);
     g.save();
     g.clip();
@@ -468,7 +479,7 @@ tray('telur_mata', (ctx, s, o) => {
     g.fill();
     yolk(g, -R * 0.03, -R * 0.03, R * 0.33, o);
     for (let i = 0; i < 12; i++) {
-      const a = o.rnd() * TAU, r = R * (0.55 + o.rnd() * 0.35);
+      const a = o.rnd() * TAU, r = R * (0.52 + o.rnd() * 0.24);
       gloss(g, Math.cos(a) * r, Math.sin(a) * r, R * 0.05, R * 0.02, -0.6, 0.85);
     }
   }, { blur: 0.03, dx: 0.012, dy: 0.018, a: 0.45 });
@@ -497,19 +508,19 @@ tray('roti_burger', (ctx, s, o) => {
       g.fillStyle = rad(g, 0, 0, r * 0.8, 0, 0, r, [0, 'rgb(206,140,66)'], [0.6, 'rgb(186,112,42)'], [1, 'rgb(142,76,24)']);
       g.fill();
       // Cut face, toasted in butter
-      blobPath(g, 0, 0, r * 0.89, r * 0.86, o.rnd, 0.022, 16);
+      blobPath(g, 0, 0, r * 0.93, r * 0.9, o.rnd, 0.025, 16);
       g.save();
       g.clip();
-      g.fillStyle = rad(g, -r * 0.05, 0, 0, 0, 0, r * 0.9, [0, 'rgb(250,234,194)'], [0.5, 'rgb(246,224,176)'], [0.74, 'rgb(224,174,104)'], [0.88, 'rgb(202,140,70)'], [0.95, 'rgb(236,206,150)'], [1, 'rgb(222,180,116)']);
+      g.fillStyle = rad(g, -r * 0.05, 0, 0, 0, 0, r * 0.9, [0, 'rgb(251,241,216)'], [0.7, 'rgb(248,234,200)'], [0.9, 'rgb(240,216,166)'], [1, 'rgb(222,176,108)']);
       g.fillRect(-r, -r, r * 2, r * 2);
       texture(g, -r, -r, r * 2, r * 2, noiseTex(256, 74, 26, 26, 1.7), 0.45, 'soft-light');
       // Patchy browning
-      scatter(20, o.rnd, r * 0.85, r * 0.8, (px, py) => {
+      scatter(26, o.rnd, r * 0.8, r * 0.76, (px, py) => {
         const q = r * (0.12 + o.rnd() * 0.18);
-        g.fillStyle = rad(g, px, py, 0, px, py, q, [0, 'rgba(178,106,40,0.26)'], [1, 'rgba(178,106,40,0)']);
+        g.fillStyle = rad(g, px, py, 0, px, py, q, [0, 'rgba(186,112,42,0.3)'], [1, 'rgba(178,106,40,0)']);
         g.fillRect(px - q, py - q, q * 2, q * 2);
       }, 0.3);
-      crumb(g, o, r * 0.86, r * 0.84, 520, r * 0.016, [160, 108, 52], [255, 246, 218]);
+      crumb(g, o, r * 0.92, r * 0.88, 700, r * 0.022, [166, 122, 66], [255, 250, 232]);
       g.restore();
       glint(g, r * 0.95, Math.PI * 1.05, Math.PI * 1.5, r * 0.018, 0.5);
     }, { depth: 0.03, light: 0.3, dark: 0.45 });
@@ -881,8 +892,8 @@ function prawn(ctx, x, y, rot, r, o, flip) {
       g.restore();
     }
     ribbon(g, at, w, 60);
-    const c = vary([204, 196, 192], o.rnd, 0.05);
-    g.fillStyle = rad(g, 0, 0, r * 0.25, 0, 0, r * 1.05, [0, 'rgb(240,220,206)'], [0.45, col(c)], [0.8, 'rgb(172,172,176)'], [1, 'rgb(134,142,152)']);
+    const c = vary([222, 200, 188], o.rnd, 0.05);
+    g.fillStyle = rad(g, 0, 0, r * 0.25, 0, 0, r * 1.05, [0, 'rgb(244,214,196)'], [0.45, col(c)], [0.78, 'rgb(192,178,174)'], [1, 'rgb(132,138,150)']);
     g.fill();
     g.save();
     g.clip();
@@ -892,7 +903,7 @@ function prawn(ctx, x, y, rot, r, o, flip) {
       g.save();
       g.translate(px, py);
       g.rotate(a);
-      for (const [d, m, lw] of [[0, 'rgba(84,84,98,0.16)', 0.09], [0, 'rgba(84,80,94,0.3)', 0.03], [0.07, 'rgba(255,250,244,0.35)', 0.07]]) {
+      for (const [d, m, lw] of [[0, 'rgba(110,84,92,0.13)', 0.1], [0, 'rgba(100,80,90,0.22)', 0.025], [0.08, 'rgba(255,248,240,0.24)', 0.09]]) {
         g.strokeStyle = m;
         g.lineWidth = r * lw;
         g.beginPath();
@@ -925,7 +936,7 @@ function prawn(ctx, x, y, rot, r, o, flip) {
 
 tray('udang', (ctx, s, o) => {
   shade(ctx, s * 0.01, s * 0.02, s * 0.38, s * 0.36, 0.25);
-  [[-0.23, -0.2, 0.2, 0], [0.05, -0.25, 1.4, 1], [0.27, -0.08, 2.6, 0], [-0.26, 0.1, -1.2, 1], [0.19, 0.22, 0.6, 1], [-0.07, 0.25, 3.4, 0], [0.0, 0.0, -0.4, 0]].forEach(([x, y, rot, flip]) => {
-    prawn(ctx, x * s, y * s, rot + (o.rnd() - 0.5) * 0.3, s * (0.148 + o.rnd() * 0.012), o, flip);
+  [[-0.2, -0.2, 0.1, 0], [0.21, -0.18, 0.75, 0], [-0.2, 0.2, -0.45, 0], [0.21, 0.2, 0.25, 0], [0.0, 0.0, -0.1, 0]].forEach(([x, y, rot, flip]) => {
+    prawn(ctx, x * s, y * s, rot + (o.rnd() - 0.5) * 0.3, s * (0.168 + o.rnd() * 0.014), o, flip);
   });
 });
