@@ -16,7 +16,7 @@ export function createTickets(root, { onSelect }) {
     const strip = el('i');
     const node = press(el('button', { class: `docket${tk.vip ? ' vip' : ''}`, 'data-ticket': tk.id, 'aria-label': `Ticket ${tk.no}, ${dish.name}${mods.length ? `, ${mods.join(', ')}` : ''}` },
       el('span', { class: 'docket-paper' },
-        el('span', { class: 'docket-top' }, el('b', null, `#${tk.no}`), el('span', null, tk.vip ? 'KRITIK' : `MEJA ${tk.table}`)),
+        el('span', { class: 'docket-top' }, el('b', null, `#${tk.no}`), el('span', null, tk.vip ? 'CRITIC' : `TABLE ${tk.table}`)),
         el('span', { class: 'docket-who' }, tk.customer),
         el('span', { class: 'docket-dish' }, dish.short),
         mods.map((m) => el('span', { class: 'docket-mod' }, m)),

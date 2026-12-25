@@ -6,7 +6,7 @@ import { dishIcon } from '../../art/compose.js';
 import { setBackdrop } from '../../app/stage.js';
 import '../../art/painters/index.js';
 
-export const CATEGORY = { drink: 'Drinks', rice: 'Rice', noodle: 'Noodles', bread: 'Roti', grill: 'Grill', snack: 'Snacks', soup: 'Soup', dessert: 'Dessert' };
+export const CATEGORY = { drink: 'Drinks', rice: 'Rice', noodle: 'Noodles', bread: 'Bread', grill: 'Grill', snack: 'Snacks', soup: 'Soup', dessert: 'Dessert' };
 
 // Paper fibre and metal grain, made once and shared with the CSS as custom properties.
 function noiseUrl(w, h, alpha) {

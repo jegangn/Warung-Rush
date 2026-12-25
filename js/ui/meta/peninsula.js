@@ -76,12 +76,12 @@ export function peninsulaSvg() {
     <path class="exp-case" d="${EXPRESSWAY.map(line).join('')}"/><path class="exp" d="${EXPRESSWAY.map(line).join('')}"/>
     ${STATE_NAMES.map(([n, lon, lat]) => text('state-name', X(lon), Y(lat), n)).join('')}
     ${TOWNS.map(([n, lon, lat, side]) => `<circle class="town" cx="${X(lon)}" cy="${Y(lat)}" r="4"/>` + text('town-name', X(lon) + side * 9, Y(lat) + 5, n, side < 0 ? 'text-anchor="end"' : '')).join('')}
-    ${text('sea', 0, 0, 'SELAT MELAKA', `transform="translate(${X(100.95)} ${Y(3.0)}) rotate(52)"`)}
-    ${text('sea', 0, 0, 'LAUT CHINA SELATAN', `transform="translate(${X(104.02)} ${Y(4.0)}) rotate(86)"`)}
+    ${text('sea', 0, 0, 'STRAIT OF MALACCA', `transform="translate(${X(100.72)} ${Y(2.86)}) rotate(50)"`)}
+    ${text('sea', 0, 0, 'SOUTH CHINA SEA', `transform="translate(${X(104.02)} ${Y(4.0)}) rotate(86)"`)}
     <g transform="translate(24 ${H - 118})">
       <rect class="legend" width="254" height="96"/>
-      ${text('legend-title', 12, 28, 'SEMENANJUNG MALAYSIA')}
-      ${text('legend-text', 12, 51, 'Peta Jalan Raya')}
+      ${text('legend-title', 12, 28, 'PENINSULAR MALAYSIA')}
+      ${text('legend-text', 12, 51, 'Road Map')}
       <path class="scale" d="M12 74h40v7h-40zM92 74h40v7h-40z"/><path class="scale-line" d="M12 74h160v7h-160z"/>
       ${text('legend-text', 180, 83, '200 km')}
     </g>

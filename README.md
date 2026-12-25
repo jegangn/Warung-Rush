@@ -1,6 +1,6 @@
 # Warung Rush
 
-A Malaysian cooking game for the browser. You take over your grandfather's stall and cook through 5 venues and 40 days: read the dockets, build each dish the way it is really made, keep the batch food fresh and the kitchen clean. There is also a shop, a recipe book with practice mode, an endless mode per venue and a relaxed mode (Santai) where customers never lose patience.
+A Malaysian cooking game for the browser. You take over your grandfather's stall and cook through 5 venues and 40 days: read the dockets, build each dish the way it is really made, keep the batch food fresh and the kitchen clean. There is also a shop, a recipe book with practice mode, an endless mode per venue and a relaxed mode where customers never lose patience.
 
 It is made for an iPad held sideways, and works with a mouse, a keyboard or a phone in landscape. All pictures and sounds are made in code. There is no build step and nothing to install.
 

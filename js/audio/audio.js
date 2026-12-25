@@ -461,6 +461,10 @@ export function createAudio() {
   return {
     // Call from a user gesture, as often as you like: it also revives a context iOS has interrupted.
     unlock() {
+      // iOS plays Web Audio on the ringer channel, which Silent Mode mutes. 'playback' is the media channel.
+      try {
+        if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
+      } catch {}
       if (!ctx) build();
       if (!ctx || ctx.state === 'running') return;
       unlockedAt = performance.now();

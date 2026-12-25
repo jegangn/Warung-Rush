@@ -16,7 +16,7 @@ const CARDS = {
   1: [42, 662, 1.8, ['nasi_lemak', 'mee_goreng']],
   2: [782, 40, 2, ['satay', 'apam_balik']],
 };
-const TWIST = { rain: 'HUJAN', kenduri: 'KENDURI', critic: 'PENGKRITIK', inspector: 'PEMERIKSA', gas: 'GAS KURANG', festival: 'PESTA' };
+const TWIST = { rain: 'RAIN', kenduri: 'BIG PARTY', critic: 'CRITIC', inspector: 'INSPECTOR', gas: 'LOW GAS', festival: 'FESTIVAL' };
 
 function cork() {
   const { canvas, ctx } = canvasEl(1600, 900);
@@ -68,7 +68,7 @@ export function mount(root, params, app) {
   const points = medalPoints(save);
   const daysOf = (v) => DAYS.filter((d) => d.venue === v.id);
   const tally = (v) => daysOf(v).reduce((sum, d) => sum + (save.medals[d.id]?.medal ?? 0), 0);
-  const missing = (v) => `perlu ${v.unlockPoints - points} mata lagi`;
+  const missing = (v) => `needs ${v.unlockPoints - points} more points`;
   const asked = VENUES.find((v) => v.id === +params.venue);
   // Open on the venue being played: the latest one unlocked.
   let chosen = asked ?? VENUES.findLast((v) => venueUnlocked(save, v));
@@ -84,7 +84,7 @@ export function mount(root, params, app) {
       el('span', { class: 'day-title' }, day.title),
       day.twist && el('span', { class: 'day-twist' }, TWIST[day.twist]),
       open ? medal(best?.medal ?? 0) : el('i', { class: 'padlock' }),
-      best?.santai && best.medal > 0 && el('span', { class: 'day-santai' }, 'santai'),
+      best?.santai && best.medal > 0 && el('span', { class: 'day-santai' }, 'relaxed'),
     ), () => nav(app, 'briefing', { dayId: day.id }));
   }
 
@@ -105,7 +105,7 @@ export function mount(root, params, app) {
       el('div', { class: 'days' }, daysOf(venue).map(dayRow)),
       late
         ? onTap(el('button', { class: 'endless' },
-          el('b', null, 'BUKA SAMPAI LEWAT'),
+          el('b', null, 'OPEN LATE'),
           el('span', null, score == null ? 'No closing time' : `Best: ${score} orders`)),
         () => nav(app, 'kitchen', { endless: venue.id }))
         : el('p', { class: 'endless shut' }, open ? 'A medal on day 8 opens the late shift.' : venue.blurb),
@@ -139,13 +139,13 @@ export function mount(root, params, app) {
     el('div', { class: 'map-sheet' }, sheet),
     ...Object.values(cards), thread, ...Object.values(pins),
     el('div', { class: 'paper sticky map-purse' },
-      el('span', null, 'Pingat'), el('b', null, `${points} mata`),
-      el('span', null, 'Tunai'), el('b', null, rm(save.rm))),
+      el('span', null, 'Medals'), el('b', null, `${points} points`),
+      el('span', null, 'Cash'), el('b', null, rm(save.rm))),
     list,
     el('nav', { class: 'map-tags' },
-      tag('KELUAR', () => nav(app, 'title'), 'back'),
-      tag('BUKU RESIPI', () => nav(app, 'recipes', { from: 'map' })),
-      tag('KEDAI', () => nav(app, 'shop', { from: 'map' }))),
+      tag('EXIT', () => nav(app, 'title'), 'back'),
+      tag('RECIPE BOOK', () => nav(app, 'recipes', { from: 'map' })),
+      tag('SHOP', () => nav(app, 'shop', { from: 'map' }))),
   );
   choose(chosen);
 }

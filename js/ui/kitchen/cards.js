@@ -85,7 +85,7 @@ function demo(key, g, t, about, L) {
   } else if (key === 'batch') {
     const left = 4 - Math.floor(beat(t, 4) * 5), well = L.wells[0].s;
     fit(g, well, () => drawWell(g, { batchId: about.batchId, state: left ? 'ready' : 'empty', portions: left, portionsMax: 5 }, 0, 0, well), W / 2, 138, 200);
-    plate(g, left ? String(left) : 'HABIS', W / 2, 264, { size: 30, bg: left ? '#23262a' : '#a51226' });
+    plate(g, left ? String(left) : 'OUT', W / 2, 264, { size: 30, bg: left ? '#23262a' : '#a51226' });
   } else if (key === 'chores') {
     const k = clamp(beat(t, 2.6) * 1.3), s = L.chores.plates.s;
     fit(g, s, () => {

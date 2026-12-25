@@ -9,14 +9,14 @@ export const UPGRADES = [
   { id: 'gas', group: 'kitchen', name: 'Bigger Gas Cylinder', desc: ['Gas lasts 50% longer.', 'Gas lasts twice as long.'], costs: [150, 250], art: 'prop_gas' },
   { id: 'fans', group: 'front', name: 'Fans and TV', desc: ['Customers wait 10% longer.', 'Customers wait 20% longer.', 'Customers wait 30% longer.'], costs: [150, 250, 350], art: 'prop_fan' },
   { id: 'tipjar', group: 'front', name: 'Tip Jar', desc: ['Tips are 20% bigger.', 'Tips are 40% bigger.', 'Tips are 60% bigger.'], costs: [150, 250, 350], art: 'prop_tipjar' },
-  { id: 'helper', group: 'staff', name: 'Adik the Helper', desc: ['Adik washes a plate every few seconds.', 'Adik also swaps the gas and empties the bin.'], costs: [500, 3000], art: 'prop_apron' },
+  { id: 'helper', group: 'staff', name: 'Kitchen Helper', desc: ['Washes a plate every few seconds.', 'Also swaps the gas and empties the bin.'], costs: [500, 3000], art: 'prop_apron' },
 ];
 
 // Cost 0 = owned from the start (matches defaultSave in app/save.js).
 export const COSMETICS = [
   { id: 'counter_steel', kind: 'counter', name: 'Steel Counter', cost: 0, art: 'counter_steel' },
-  { id: 'counter_wood', kind: 'counter', name: 'Kampung Wood Counter', cost: 100, art: 'counter_wood' },
-  { id: 'counter_marble', kind: 'counter', name: 'Kopitiam Marble Counter', cost: 150, art: 'counter_marble' },
+  { id: 'counter_wood', kind: 'counter', name: 'Village Wood Counter', cost: 100, art: 'counter_wood' },
+  { id: 'counter_marble', kind: 'counter', name: 'Coffee Shop Marble', cost: 150, art: 'counter_marble' },
   { id: 'classic', kind: 'plates', name: 'Classic White Plates', cost: 0, art: 'vessel_plate' },
   { id: 'floral', kind: 'plates', name: 'Floral Plates', cost: 100, art: 'vessel_plate' },
   { id: 'enamel', kind: 'plates', name: 'Enamel Plates', cost: 150, art: 'vessel_plate' },

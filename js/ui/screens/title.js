@@ -65,14 +65,14 @@ export function mount(root, params, app) {
     el('header', { class: 'signboard' },
       el('i', { class: 'screw' }), el('i', { class: 'screw' }), el('i', { class: 'screw' }), el('i', { class: 'screw' }),
       el('h1', null, 'WARUNG RUSH'),
-      el('p', null, 'Dapur sebenar. Pesanan sebenar.')),
+      el('p', null, 'Real kitchen. Real orders.')),
     el('nav', { class: 'chalkboard' },
-      line('MULA', 'open the stall', 'map'),
-      line('BUKU RESIPI', 'how every dish is made', 'recipes'),
-      line('TETAPAN', 'sound and controls', 'settings')),
+      line('START', 'open the stall', 'map'),
+      line('RECIPE BOOK', 'how every dish is made', 'recipes'),
+      line('SETTINGS', 'sound and controls', 'settings')),
     ...(points > 0 || save.rm > 0 ? [el('div', { class: 'paper title-tally' },
-      el('span', null, 'Pingat', el('b', null, `${points} mata`)),
-      el('span', null, 'Tunai', el('b', null, rm(save.rm))))] : []),
+      el('span', null, 'Medals', el('b', null, `${points} points`)),
+      el('span', null, 'Cash', el('b', null, rm(save.rm))))] : []),
   );
   return vapour.stop;
 }

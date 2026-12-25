@@ -57,7 +57,7 @@ export function mount(root, params, app) {
       el('header', null,
         el('div', { class: 'snapshot' }, dishPic(dish, 250), tape('t1'), tape('t2')),
         el('div', { class: 'dish-title' }, el('h1', null, dish.name), el('b', null, rm(dish.price)), el('p', null, dish.desc)),
-        onTap(el('button', { class: 'enamel-btn' }, 'LATIHAN'), () => nav(app, 'kitchen', { practice: dish.id }))),
+        onTap(el('button', { class: 'enamel-btn' }, 'PRACTICE'), () => nav(app, 'kitchen', { practice: dish.id }))),
       el('div', { class: 'recipe-body' },
         el('ol', { class: 'steps scroll' }, steps.map((s, i) => el('li', null, el('b', { class: 'num' }, i + 1), el('div', null, el('h3', null, s.title), s.body)))),
         el('aside', { class: 'requests' }, el('h3', null, 'Customers say'),
@@ -67,7 +67,7 @@ export function mount(root, params, app) {
   const index = VENUES.map((v) => [
     el('h3', null, v.name),
     Object.values(DISHES).filter((d) => d.venue === v.id).map((d) => {
-      if (!known(d)) return el('p', { class: 'entry unknown' }, '???', venueUnlocked(save, v) && el('small', null, 'di kedai'));
+      if (!known(d)) return el('p', { class: 'entry unknown' }, '???', venueUnlocked(save, v) && el('small', null, 'in the shop'));
       const b = onTap(el('button', { class: 'entry' }, d.name), () => { app.audio.play('page'); open(d); });
       entries.set(d.id, b);
       return b;
@@ -77,10 +77,10 @@ export function mount(root, params, app) {
   root.append(
     surface('counter_wood'),
     el('div', { class: 'notebook' },
-      el('section', { class: 'paper note-left' }, el('h2', null, 'Buku Resipi'), el('p', { class: 'owner' }, 'Tok Wan punya. Jangan ambil.'), el('div', { class: 'index scroll' }, index)),
+      el('section', { class: 'paper note-left' }, el('h2', null, 'Recipe Book'), el('p', { class: 'owner' }, "Tok Wan's. Hands off."), el('div', { class: 'index scroll' }, index)),
       right,
       el('div', { class: 'spiral' })),
-    tag('KEMBALI', () => nav(app, params.from ?? 'map'), 'back note-back'),
+    tag('BACK', () => nav(app, params.from ?? 'map'), 'back note-back'),
   );
   if (entries.has(params.dishId)) {
     const row = entries.get(params.dishId), index = row.parentElement;

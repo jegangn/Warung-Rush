@@ -77,7 +77,7 @@ export function warmJobs({ config, state }, L, plates) {
 
 /** Paper note with a bar over the empty kitchen while the jobs run. Returns a function that cancels it. */
 export function showLoading(root, jobs, done) {
-  const bar = el('i'), veil = el('div', { class: 'k-loading' }, el('div', { class: 'loading-note', role: 'status' }, el('b', null, 'Menyiapkan dapur...'), el('span', null, bar)));
+  const bar = el('i'), veil = el('div', { class: 'k-loading' }, el('div', { class: 'loading-note', role: 'status' }, el('b', null, 'Setting up the kitchen...'), el('span', null, bar)));
   root.append(veil);
   let next = 0, frame = requestAnimationFrame(function work() {
     const end = performance.now() + FRAME_MS;

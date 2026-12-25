@@ -5,12 +5,12 @@ import { appliancesOf } from '../../core/recipe.js';
 import { CATEGORY, begin, dishPic, nav, surface, tag, tape } from '../meta/kit.js';
 
 const TWIST = {
-  rain: ['Hujan', 'Hot drinks and soup sell three times as fast. Put a hot drink on the menu.'],
-  kenduri: ['Kenduri', 'Twice today, three orders land at the same moment. Keep the wells full.'],
-  critic: ['Pengkritik', 'One gold-edged docket at midday pays triple. Anything less than Sempurna counts as Gagal.'],
-  inspector: ['Pemeriksaan', 'RM 10 fine each time the bin stays full or the clean plates run out.'],
-  gas: ['Gas kurang', 'The cylinder drains twice as fast. Swap it before the flames die.'],
-  festival: ['Pesta', 'Orders come faster all day. Easy dishes keep the line moving.'],
+  rain: ['Rain', 'Hot drinks and soup sell three times as fast. Put a hot drink on the menu.'],
+  kenduri: ['Big party', 'Twice today, three orders land at the same moment. Keep the wells full.'],
+  critic: ['Food critic', 'One gold-edged docket at midday pays triple. Anything less than Perfect counts as Failed.'],
+  inspector: ['Inspection', 'RM 10 fine each time the bin stays full or the clean plates run out.'],
+  gas: ['Low gas', 'The cylinder drains twice as fast. Swap it before the flames die.'],
+  festival: ['Festival', 'Orders come faster all day. Easy dishes keep the line moving.'],
 };
 
 // What the crowd will ask for, strongest first. Rain splits the drinks, because only hot ones gain.
@@ -42,7 +42,7 @@ export function mount(root, params, app) {
   const isDrink = (id) => data.DISHES[id].category === 'drink';
   const slots = el('div', { class: `slots n${total}` });
   const note = el('p', { class: 'menu-note', role: 'status' });
-  const start = onTap(el('button', { class: 'enamel-btn' }, 'MULA MASAK'), () => {
+  const start = onTap(el('button', { class: 'enamel-btn' }, 'START COOKING'), () => {
     app.commit({ ...save, lastMenu: { ...save.lastMenu, [day.id]: menu } });
     nav(app, 'kitchen', { dayId: day.id, menu });
   });
@@ -67,7 +67,7 @@ export function mount(root, params, app) {
       const id = menu[i];
       if (!id) return el('div', { class: 'slot empty' }, el('span', null, i + 1));
       const dish = data.DISHES[id];
-      if (day.required.includes(id)) return el('div', { class: 'slot fixed' }, dishPic(dish, 104), el('b', { class: 'wajib' }, 'WAJIB'), el('span', { class: 'sr' }, dish.name));
+      if (day.required.includes(id)) return el('div', { class: 'slot fixed' }, dishPic(dish, 104), el('b', { class: 'wajib' }, 'FIXED'), el('span', { class: 'sr' }, dish.name));
       return onTap(el('button', { class: 'slot', 'aria-label': `Take ${dish.name} off the menu` }, dishPic(dish, 104), el('i', { class: 'cross' })), () => toggle(id));
     }));
     for (const [id, card] of cards) {
@@ -99,21 +99,21 @@ export function mount(root, params, app) {
     surface(venue.counter),
     el('div', { class: 'clipboard' }, el('i', { class: 'clip' }, el('i'))),
     el('section', { class: 'paper brief-left' },
-      el('p', { class: 'form-head' }, el('span', null, venue.name), el('span', null, `Hari ${day.n} / 8`)),
+      el('p', { class: 'form-head' }, el('span', null, venue.name), el('span', null, `Day ${day.n} / 8`)),
       el('h1', null, day.title),
       el('p', { class: 'blurb' }, day.blurb),
       day.twist && el('div', { class: 'twist-slip' }, tape(), el('b', null, TWIST[day.twist][0]), el('p', null, TWIST[day.twist][1])),
       el('h3', null, 'Who is coming'),
       el('ul', { class: 'forecast' }, crowd.map(([label, w]) =>
         el('li', null, el('span', null, label), el('i', { style: `width:${Math.round((w / busiest) * 270)}px` })))),
-      save.settings.santai && el('p', { class: 'santai-note' }, el('b', null, 'SANTAI'), 'Nobody loses patience.'),
+      save.settings.santai && el('p', { class: 'santai-note' }, el('b', null, 'RELAXED'), 'Nobody loses patience.'),
       ),
     el('section', { class: 'paper brief-right' },
-      el('div', { class: 'menu-head' }, el('h2', null, 'Menu hari ini'), el('span', null, `${total} dishes, at least one drink`)),
+      el('div', { class: 'menu-head' }, el('h2', null, "Today's menu"), el('span', null, `${total} dishes, at least one drink`)),
       slots,
       el('div', { class: 'dish-grid scroll' }, [...cards.values()]),
       el('footer', null, note, start)),
-    tag('PETA', () => nav(app, 'map', { venue: venue.id }), 'back brief-back'),
+    tag('MAP', () => nav(app, 'map', { venue: venue.id }), 'back brief-back'),
   );
   render();
 }

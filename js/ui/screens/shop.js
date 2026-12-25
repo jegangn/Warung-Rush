@@ -3,12 +3,12 @@ import * as data from '../../data/index.js';
 import { buy, venueUnlocked } from '../../core/progress.js';
 import { artPic, begin, dishPic, nav, ringgit, surface, tag } from '../meta/kit.js';
 
-const TABS = [['kitchen', 'DAPUR'], ['front', 'DEPAN'], ['staff', 'STAF'], ['dishes', 'HIDANGAN'], ['look', 'RUPA']];
+const TABS = [['kitchen', 'KITCHEN'], ['front', 'FRONT'], ['staff', 'STAFF'], ['dishes', 'DISHES'], ['look', 'LOOK']];
 const NOTE = {
   front: 'Happy customers wait longer and tip better.',
   staff: 'Hard-working boy. Never late.',
 };
-const REASON = { unknown: 'Tiada', owned: 'Dah ada', max: 'Penuh' };
+const REASON = { unknown: 'None', owned: 'Owned', max: 'Maxed' };
 
 const VENUE_COUNTER = { id: 'venue', kind: 'counter', name: 'Venue Default', cost: 0, art: data.VENUES[0].counter, desc: 'Every kitchen keeps its own counter.' };
 
@@ -22,8 +22,8 @@ export function mount(root, params, app) {
 
   function sticker(kind, id, cost, blocked) {
     const short = cost - app.save.rm;
-    const why = blocked ?? (short > 0 ? `Kurang ${ringgit(Math.ceil(short))}` : null);
-    return onTap(el('button', { class: 'sticker', disabled: !!why }, el('b', null, cost == null ? why : ringgit(cost)), cost != null && el('span', null, why ?? 'BELI')), () => {
+    const why = blocked ?? (short > 0 ? `${ringgit(Math.ceil(short))} short` : null);
+    return onTap(el('button', { class: 'sticker', disabled: !!why }, el('b', null, cost == null ? why : ringgit(cost)), cost != null && el('span', null, why ?? 'BUY')), () => {
       const out = buy(app.save, kind, id, data);
       if (!out.ok) return;
       const c = kind === 'cosmetic' && data.COSMETICS.find((x) => x.id === id);
@@ -52,7 +52,7 @@ export function mount(root, params, app) {
     const owned = app.save.dishes.includes(d.id);
     return item(dishPic(d, 136), d.name, d.desc, el('span', { class: 'sells' }, `Sells for ${rm(d.price)}`),
       owned ? sticker('dish', d.id, null, REASON.owned)
-        : sticker('dish', d.id, d.premium, venueUnlocked(app.save, venue) ? undefined : `Buka venue ${venue.id} dulu`));
+        : sticker('dish', d.id, d.premium, venueUnlocked(app.save, venue) ? undefined : `Open venue ${venue.id} first`));
   });
 
   const looks = () => [VENUE_COUNTER, ...data.COSMETICS].map((c) => {
@@ -60,8 +60,8 @@ export function mount(root, params, app) {
     const inUse = c.id === app.save.cosmetics[c.kind];
     const pic = c.kind === 'counter' ? surface(c.art, 132, 112) : artPic(c.art, 136, { variant: c.id });
     const action = !mine ? sticker('cosmetic', c.id, c.cost)
-      : inUse ? el('span', { class: 'in-use' }, 'DIPAKAI')
-      : onTap(el('button', { class: 'sticker use' }, el('b', null, 'PAKAI')), () => commit(equipped(app.save, c)));
+      : inUse ? el('span', { class: 'in-use' }, 'IN USE')
+      : onTap(el('button', { class: 'sticker use' }, el('b', null, 'USE')), () => commit(equipped(app.save, c)));
     return item(pic, c.name, c.desc ?? (c.kind === 'counter' ? 'Counter surface for every kitchen.' : 'Plate set for every kitchen.'), null, action, c.kind);
   });
 
@@ -82,11 +82,11 @@ export function mount(root, params, app) {
     surface('counter_wood'),
     el('div', { class: 'catalogue' }, tabs,
       el('section', { class: 'paper pages' },
-        el('header', null, el('h1', null, 'SENARAI HARGA'), el('p', null, 'Pembekal Peralatan Dapur & Kedai Makan')),
+        el('header', null, el('h1', null, 'PRICE LIST'), el('p', null, 'Kitchen & Restaurant Supplies')),
         list)),
-    el('div', { class: 'cash-tin' }, el('i', { class: 'handle' }), el('div', { class: 'tin-label' }, el('span', null, 'TUNAI'), cash)),
+    el('div', { class: 'cash-tin' }, el('i', { class: 'handle' }), el('div', { class: 'tin-label' }, el('span', null, 'CASH'), cash)),
     el('div', { class: 'shop-prop' }, artPic('prop_plates', 270, { amount: 0.7 })),
-    tag('KEMBALI', () => nav(app, params.from ?? 'map'), 'back shop-back'),
+    tag('BACK', () => nav(app, params.from ?? 'map'), 'back shop-back'),
   );
   render();
 }

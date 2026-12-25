@@ -52,7 +52,7 @@ async function run(name) {
       await page.evaluate(([key, s]) => localStorage.setItem(key, JSON.stringify(s)), [KEY, save]);
       await page.reload();
       await screen('title');
-      await tap('.chalk-line', { hasText: 'MULA' });
+      await tap('.chalk-line', { hasText: 'START' });
       await screen('map');
     }
 
@@ -89,7 +89,7 @@ async function run(name) {
 
     await start({ v: 1, seen });
     await playDay('v1d1');
-    await tap('.torn', { hasText: 'KEDAI' });
+    await tap('.torn', { hasText: 'SHOP' });
     await screen('shop');
     assert.ok((await savedGame()).rm > 0, 'no money in the shop');
     assert.notEqual(await page.locator('.cash-tin b').textContent(), 'RM 0.00');
@@ -100,7 +100,7 @@ async function run(name) {
     await start(RICH);
     for (const id of ['v2d3', 'v3d4', 'v4d5', 'v5d8']) {
       await playDay(id);
-      await tap('.torn', { hasText: 'PETA' });
+      await tap('.torn', { hasText: 'MAP' });
       await screen('map');
     }
     assert.deepEqual(errors, []);

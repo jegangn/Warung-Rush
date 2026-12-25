@@ -31,14 +31,14 @@ export function createPrep(root, service, layout, { title, onPick, onOpen }) {
     batchPicture(id, 84), el('span', null, el('b', null, BATCHES[id].name), el('small', null, usedBy(config.menu, id))), el('i', { class: 'prep-tick' })), () => onPick(id)) }));
   const board = el('section', { class: 'prep', style: `left:${layout.trays[0].x > layout.vessel.x ? 424 : 14}px` },
     el('div', { class: 'prep-sheet' },
-      el('header', null, el('h2', null, 'Persiapan'), el('p', null, title)),
+      el('header', null, el('h2', null, 'Prep'), el('p', null, title)),
       el('div', { class: 'prep-menu' }, config.menu.map((id) => {
         const icon = dishIcon(DISHES[id], PREP_ICON);
         return el('figure', null, picture((ctx, s) => ctx.drawImage(icon, 0, 0, s, s), PREP_ICON), el('figcaption', null, DISHES[id].name));
       })),
       el('p', { class: 'prep-how' }, batches.length ? 'Fill the wells with food you cooked this morning. Tap a food, or tap a well to choose.' : 'Nothing to cook ahead today. Open when you are ready.'),
       el('div', { class: 'prep-batches' }, rows.map((r) => r.node))),
-    onTap(el('button', { class: 'open-sign', 'data-action': 'open' }, el('small', null, 'Tutup'), el('b', null, 'BUKA KEDAI')), onOpen));
+    onTap(el('button', { class: 'open-sign', 'data-action': 'open' }, el('small', null, 'Closed'), el('b', null, 'OPEN THE STALL')), onOpen));
   root.append(board);
   return {
     batches,
@@ -61,7 +61,7 @@ export function openWellMenu(root, service, layout, index, { batches, onPick, on
     const how = prep ? `${b.portions + service.config.kitchen.portionsBonus} portions, ready` : a ? `${b.portions + service.config.kitchen.portionsBonus} portions, uses the ${a.name}` : `${b.portions + service.config.kitchen.portionsBonus} portions, ${Math.round(b.cookTime * service.config.kitchen.cookMul)} s`;
     return onTap(el('button', { class: 'well-option', 'data-batch': id }, batchPicture(id, 80), el('span', null, el('b', null, b.name), el('small', null, how))), choose(() => onPick(id)));
   });
-  if (full) options.push(onTap(el('button', { class: 'well-option bin' }, el('span', null, el('b', null, prep ? 'Kosongkan' : 'Buang'), el('small', null, prep ? 'Leave this well empty' : `Throw away ${w.portions} portions of ${BATCHES[w.batchId].name}`))), choose(onBin)));
+  if (full) options.push(onTap(el('button', { class: 'well-option bin' }, el('span', null, el('b', null, prep ? 'Empty it' : 'Bin it'), el('small', null, prep ? 'Leave this well empty' : `Throw away ${w.portions} portions of ${BATCHES[w.batchId].name}`))), choose(onBin)));
   const tall = Math.min(620, options.length * 104 + 76);
   const card = el('section', { class: 'well-menu', style: `left:${left}px;top:${Math.max(180, Math.min(888 - tall, c.top - 40))}px;width:${width}px;max-height:${tall}px` },
     el('h3', null, full && !prep ? BATCHES[w.batchId].name : prep ? 'Fill this well' : 'Cook for this well'),

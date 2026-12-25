@@ -38,14 +38,14 @@ export function mount(root, params, app) {
     danger.replaceChildren(
       el('div', { class: 'engraved', role: 'status' }, el('b', null, sure ? 'Sure? This cannot be undone.' : 'Start over'), el('span', null, sure ? 'All medals, money and upgrades go in the bin.' : 'Erases this save.')),
       ...(sure ? [
-        onTap(el('button', { class: 'steel-btn' }, 'BATAL'), () => ask(false)),
-        onTap(el('button', { class: 'steel-btn red' }, 'PADAM'), () => {
+        onTap(el('button', { class: 'steel-btn' }, 'CANCEL'), () => ask(false)),
+        onTap(el('button', { class: 'steel-btn red' }, 'DELETE'), () => {
           app.commit(resetSave());
           app.audio.setVolumes(app.save.settings);
           app.audio.play('bin');
           nav(app, 'title');
         }),
-      ] : [onTap(el('button', { class: 'steel-btn' }, 'PADAM SEMUA'), () => ask(true))]));
+      ] : [onTap(el('button', { class: 'steel-btn' }, 'DELETE ALL'), () => ask(true))]));
   }
   ask(false);
 
@@ -54,13 +54,13 @@ export function mount(root, params, app) {
     el('div', { class: 'panel' },
       surface('counter_steel', 1080, 800),
       [1, 2, 3, 4].map(() => el('i', { class: 'screw' })),
-      el('h1', null, 'TETAPAN'),
+      el('h1', null, 'SETTINGS'),
       slider('sfx', 'Kitchen sounds'),
       slider('music', 'Music'),
-      lever('santai', 'Santai', 'Customers never lose patience.'),
+      lever('santai', 'Relaxed mode', 'Customers never lose patience.'),
       lever('hints', 'Recipe hints', 'Off pays 15% more in tips.'),
       lever('lefty', 'Left-handed', 'Puts the ingredient trays on the left.'),
       danger),
-    tag('KEMBALI', () => nav(app, params.from ?? 'title'), 'back settings-back'),
+    tag('BACK', () => nav(app, params.from ?? 'title'), 'back settings-back'),
   );
 }

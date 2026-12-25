@@ -19,9 +19,9 @@ import { canCoach, COACHED, createCoach, lessonSeed } from '../kitchen/coach.js'
 import { createCards, markSeen } from '../kitchen/cards.js';
 
 const { APPLIANCES, BATCHES, DAYS, DISHES, INGREDIENTS, VENUES } = data;
-const GRADE_NAMES = { sempurna: 'SEMPURNA', sedap: 'SEDAP', bolehlah: 'BOLEH LAH', gagal: 'GAGAL' };
-const POUR_WORDS = { perfect: ['Tepat!', 'good'], ok: ['Boleh lah', ''], bad: ['Lari garisan', 'bad'] };
-const HIT_WORDS = { perfect: ['Cantik!', 'good'], ok: ['Boleh lah', ''], bad: ['Tersasar', 'bad'] };
+const GRADE_NAMES = { sempurna: 'PERFECT', sedap: 'GOOD', bolehlah: 'OKAY', gagal: 'FAILED' };
+const POUR_WORDS = { perfect: ['Spot on!', 'good'], ok: ['Okay', ''], bad: ['Missed the line', 'bad'] };
+const HIT_WORDS = { perfect: ['Nice!', 'good'], ok: ['Okay', ''], bad: ['Missed', 'bad'] };
 
 const SLOW_FRAME = 0.024, SLOW_FOR = 2; // seconds
 
@@ -47,7 +47,7 @@ function plan({ dayId, menu, practice, endless }, save) {
     const needs = new Set([...appliancesOf(dish, BATCHES), ...batches.map((b) => BATCHES[b].cookAt).filter((a) => a !== 'well')]);
     kitchen.bays = [...kitchen.bays, ...[...needs].filter((a) => !kitchen.bays.includes(a))].slice(-6);
     kitchen.wells = Math.max(kitchen.wells, batches.length);
-    return { mode: 'practice', venue, kitchen, day: { modChance: 0.25 }, menu: [practice], title: `Latihan: ${dish.name}` };
+    return { mode: 'practice', venue, kitchen, day: { modChance: 0.25 }, menu: [practice], title: `Practice: ${dish.name}` };
   }
   const day = DAYS.find((d) => d.id === dayId);
   const venue = VENUES.find((v) => v.id === (endless ? +endless : day.venue)), kitchen = kitchenConfig(save, venue);
@@ -55,12 +55,12 @@ function plan({ dayId, menu, practice, endless }, save) {
   if (endless) {
     const last = DAYS.filter((d) => d.venue === venue.id).at(-1);
     return {
-      mode: 'endless', venue, kitchen, title: `Buka Sampai Lewat: ${venue.name}`, resultId: venue.id,
+      mode: 'endless', venue, kitchen, title: `Open Late: ${venue.name}`, resultId: venue.id,
       day: { ...last, twist: null, rushes: [] }, menu: endlessMenu(open, venue),
     };
   }
   return {
-    mode: save.settings.santai ? 'santai' : 'normal', day, venue, kitchen, title: `Hari ${day.n}: ${day.title}`, resultId: day.id,
+    mode: save.settings.santai ? 'santai' : 'normal', day, venue, kitchen, title: `Day ${day.n}: ${day.title}`, resultId: day.id,
     menu: menu?.length ? menu : [...new Set([...day.required, ...open.map((d) => d.id)])].slice(0, day.slots),
   };
 }
@@ -108,12 +108,12 @@ export function mount(root, params, app) {
     pump(); // shows wrong_item and plates_out at once
     const tk = selected(), y = from.y - 76;
     const say = (text) => { audio.play('wrong'); notes.note(text, from.x, y); };
-    if (r.reason === 'no_ticket') say('Pilih tiket dulu');
-    if (r.reason === 'not_add') say(tk.status === 'ready' ? 'Dah siap: tekan loceng' : 'Bukan sekarang');
-    if (r.reason === 'no_bay') say(`Tiada ${APPLIANCES[tk.stages[tk.stageIndex].appliance].name.toLowerCase()} kosong`);
+    if (r.reason === 'no_ticket') say('Pick a docket first');
+    if (r.reason === 'not_add') say(tk.status === 'ready' ? 'Done: ring the bell' : 'Not now');
+    if (r.reason === 'no_bay') say(`No free ${APPLIANCES[tk.stages[tk.stageIndex].appliance].name.toLowerCase()}`);
     if (r.reason === 'no_portion') {
       const cooking = state.wells.some((w) => w.batchId === id && w.state === 'cooking');
-      say(cooking ? `${BATCHES[id].name} belum siap` : `${BATCHES[id].name} habis: masak lagi`);
+      say(cooking ? `${BATCHES[id].name} still cooking` : `Out of ${BATCHES[id].name.toLowerCase()}: cook more`);
     }
   }
 
@@ -122,7 +122,7 @@ export function mount(root, params, app) {
     const { item } = state.bays[i], spot = L.bays[i];
     const r = service.tapBay(i);
     if (r.what === 'pull' && item.ticketId) service.selectTicket(item.ticketId);
-    if (r.what === 'too_early') { audio.play('tap'); notes.note('Belum masak', spot.x, spot.y - 110); }
+    if (r.what === 'too_early') { audio.play('tap'); notes.note('Not cooked yet', spot.x, spot.y - 110); }
     if (r.what === 'none') { audio.play('tap'); scene.animateBay(i, 'nudge'); }
     if (item?.state === 'loading' && item.ticketId) service.selectTicket(item.ticketId);
     pump();
@@ -136,7 +136,7 @@ export function mount(root, params, app) {
       if (w.state === 'ready' && selected()?.need.includes(w.batchId)) return addItem(w.batchId, spot);
       if (w.state === 'cooking') {
         const at = APPLIANCES[BATCHES[w.batchId].cookAt];
-        return notes.note(at ? `Masih dalam ${at.name.toLowerCase()}` : 'Masih masak', spot.x + 60, spot.top);
+        return notes.note(at ? `Still in the ${at.name.toLowerCase()}` : 'Still cooking', spot.x + 60, spot.top);
       }
     }
     closeMenu?.();
@@ -153,7 +153,7 @@ export function mount(root, params, app) {
     const r = service.startBatch(i, id), spot = wellSpot(i);
     pump();
     if (r.ok) { if (BATCHES[id].cookAt === 'well') audio.play('ignite'); return; }
-    if (r.reason === 'no_bay') { audio.play('wrong'); notes.note(`Tiada ${APPLIANCES[BATCHES[id].cookAt].name.toLowerCase()} kosong`, spot.x + 70, spot.top); }
+    if (r.reason === 'no_bay') { audio.play('wrong'); notes.note(`No free ${APPLIANCES[BATCHES[id].cookAt].name.toLowerCase()}`, spot.x + 70, spot.top); }
   }
 
   const act = {
@@ -185,7 +185,7 @@ export function mount(root, params, app) {
         const { appliance } = tk.stages[tk.stageIndex], i = state.bays.findIndex((b) => b.type === appliance && !b.item);
         if (i >= 0) { tapBay(i); return false; }
         audio.play('wrong');
-        notes.note(`Tiada ${APPLIANCES[appliance].name.toLowerCase()} kosong`, L.vessel.x, L.vessel.y - 150);
+        notes.note(`No free ${APPLIANCES[appliance].name.toLowerCase()}`, L.vessel.x, L.vessel.y - 150);
       }
       pump();
       return pouring;
@@ -233,7 +233,7 @@ export function mount(root, params, app) {
     root.append(hold(area(c.x - 64, c.y - 57, 128, 118, { 'data-chore': kind, 'aria-label': `${name}, hold` }), () => {
       if (!live()) return false;
       if (service.choreStart(kind).ok) return audio.play(sound);
-      if (!state.chores.active) { audio.play('tap'); notes.note({ plates: 'Tiada pinggan kotor', gas: 'Gas masih penuh', bin: 'Tong kosong' }[kind], c.x, c.y - 74); }
+      if (!state.chores.active) { audio.play('tap'); notes.note({ plates: 'No dirty plates', gas: 'Gas is still full', bin: 'Bin is empty' }[kind], c.x, c.y - 74); }
       return false;
     }, () => { if (state.chores.active?.kind === kind) service.choreStop(); }));
   }
@@ -260,7 +260,7 @@ export function mount(root, params, app) {
           if (set >= 0) return setWell(set, null);
           const free = state.wells.findIndex((w) => !w.batchId);
           if (free >= 0) setWell(free, id);
-          else notes.note('Semua bekas dah penuh', wellSpot(0).x + 130, wellSpot(0).top);
+          else notes.note('All wells are full', wellSpot(0).x + 130, wellSpot(0).top);
         },
         onOpen() { service.open(); },
       });
@@ -281,12 +281,12 @@ export function mount(root, params, app) {
     switch (e.type) {
       case 'ticket_new':
         audio.play('docket');
-        if (e.vip) notes.banner('PENGKRITIK DAH SAMPAI', 'This one must be perfect');
+        if (e.vip) notes.banner('THE CRITIC IS HERE', 'This one must be perfect');
         if (e.mods.length) cards.want('mods', { dish: DISHES[e.dishId], labels: DISHES[e.dishId].mods.filter((m) => e.mods.includes(m.id)).map((m) => m.label) });
         break;
       case 'ticket_expired':
         audio.play('expire');
-        notes.note([`#${e.id} dah balik`, 'Lambat sangat'], 180, 224, 'bad', 1900);
+        notes.note([`#${e.id} walked out`, 'Too late'], 180, 224, 'bad', 1900);
         coach?.freeDone();
         break;
       case 'served': {
@@ -334,7 +334,7 @@ export function mount(root, params, app) {
         if (e.grade === 'perfect') scene.fx.spark(spot.x, spot.y);
         break;
       }
-      case 'cue_missed': notes.note('Terlepas!', spot.x, spot.y - 110, 'bad', 1000); break;
+      case 'cue_missed': notes.note('Missed it!', spot.x, spot.y - 110, 'bad', 1000); break;
       case 'pulled':
         audio.play('pull');
         if (lastItems[e.bay]) scene.flyPulled(e.bay, lastItems[e.bay]);
@@ -342,20 +342,20 @@ export function mount(root, params, app) {
       case 'burnt':
         audio.play('burnt');
         scene.fx.smoke(spot.x, spot.y, 1.4);
-        notes.note('Hangus!', spot.x, spot.y - 110, 'bad');
+        notes.note('Burnt!', spot.x, spot.y - 110, 'bad');
         break;
       case 'binned': audio.play('bin'); break;
-      case 'bin_full': audio.play('wrong'); notes.note('Tong sampah penuh', L.chores.bin.x, L.chores.bin.y - 80, 'bad'); break;
-      case 'batch_ready': audio.play('bell', { gain: 0.4 }); notes.note(`${BATCHES[state.wells[e.well].batchId].name} siap`, well.x + 40, well.top, 'good', 1200); break;
-      case 'batch_stale': notes.note(`${BATCHES[state.wells[e.well].batchId].name} dah basi`, well.x + 40, well.top, 'bad'); break;
-      case 'well_empty': notes.note(`${BATCHES[state.wells[e.well].batchId].name} habis`, well.x + 40, well.top); cards.want('batch', { batchId: state.wells[e.well].batchId }); break;
-      case 'plates_out': audio.play('wrong'); notes.note('Pinggan habis: basuh dulu', L.chores.plates.x + 60, L.chores.plates.y - 80, 'bad'); break;
-      case 'gas_low': notes.note('Gas nak habis', L.chores.gas.x, L.chores.gas.y - 80); break;
-      case 'gas_out': audio.play('wrong'); notes.note('Gas habis: tukar tong', L.chores.gas.x, L.chores.gas.y - 80, 'bad', 2400); break;
+      case 'bin_full': audio.play('wrong'); notes.note('Bin is full', L.chores.bin.x, L.chores.bin.y - 80, 'bad'); break;
+      case 'batch_ready': audio.play('bell', { gain: 0.4 }); notes.note(`${BATCHES[state.wells[e.well].batchId].name} ready`, well.x + 40, well.top, 'good', 1200); break;
+      case 'batch_stale': notes.note(`${BATCHES[state.wells[e.well].batchId].name} gone stale`, well.x + 40, well.top, 'bad'); break;
+      case 'well_empty': notes.note(`Out of ${BATCHES[state.wells[e.well].batchId].name.toLowerCase()}`, well.x + 40, well.top); cards.want('batch', { batchId: state.wells[e.well].batchId }); break;
+      case 'plates_out': audio.play('wrong'); notes.note('No clean plates: wash up first', L.chores.plates.x + 60, L.chores.plates.y - 80, 'bad'); break;
+      case 'gas_low': notes.note('Gas running low', L.chores.gas.x, L.chores.gas.y - 80); break;
+      case 'gas_out': audio.play('wrong'); notes.note('Out of gas: swap it', L.chores.gas.x, L.chores.gas.y - 80, 'bad', 2400); break;
       case 'chore_done': if (e.helper) audio.play(e.kind === 'plates' ? 'wash' : e.kind, { gain: 0.4 }); break;
-      case 'fine': audio.play('wrong'); notes.note(['Kompaun!', `-${rm(e.amount)}`], 1420, 230, 'bad', 2200); break;
-      case 'rush_start': audio.play('rush'); notes.banner('WAKTU SIBUK', 'Orders come faster now'); break;
-      case 'closing': notes.banner('TUTUP PINTU', 'Finish what is on the rail'); break;
+      case 'fine': audio.play('wrong'); notes.note(['Fined!', `-${rm(e.amount)}`], 1420, 230, 'bad', 2200); break;
+      case 'rush_start': audio.play('rush'); notes.banner('RUSH HOUR', 'Orders come faster now'); break;
+      case 'closing': notes.banner('DOORS CLOSED', 'Finish what is on the rail'); break;
       case 'day_end': finishDay(e.result); break;
     }
   }
@@ -372,7 +372,7 @@ export function mount(root, params, app) {
   function finishDay(result) {
     over = true;
     robot?.resolve(result);
-    notes.banner('KEDAI TUTUP', mode === 'endless' ? 'Three orders lost' : 'Time to count the till', true);
+    notes.banner('CLOSED', mode === 'endless' ? 'Three orders lost' : 'Time to count the till', true);
     // Saved now, not on the receipt: the app may be closed while the banner hangs.
     const before = app.save;
     app.commit(applyDayResult(before, resultId, result, mode));

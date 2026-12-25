@@ -2,30 +2,30 @@ import { BATCHES } from './batches.js';
 
 const TRAY = {
   // Drinks and ice
-  teh_pekat: 'Teh Pekat', kopi_pekat: 'Kopi Pekat', susu_pekat: 'Susu Pekat', susu_cair: 'Susu Cair',
-  gula: 'Gula', ais: 'Ais', ais_kisar: 'Ais Kisar', air_panas: 'Air Panas', air_sejuk: 'Air Sejuk',
-  halia: 'Halia', limau: 'Limau Kasturi', asam_boi: 'Asam Boi', sirap: 'Sirap Ros', cincau: 'Cincau',
+  teh_pekat: 'Strong Tea', kopi_pekat: 'Strong Coffee', susu_pekat: 'Condensed Milk', susu_cair: 'Evaporated Milk',
+  gula: 'Sugar', ais: 'Ice', ais_kisar: 'Shaved Ice', air_panas: 'Hot Water', air_sejuk: 'Cold Water',
+  halia: 'Ginger', limau: 'Lime', asam_boi: 'Sour Plum', sirap: 'Rose Syrup', cincau: 'Grass Jelly',
   // Aromatics, sauces and seasoning
-  bawang_putih: 'Bawang Putih', bawang_merah: 'Bawang Merah', bawang_goreng: 'Bawang Goreng', acar_bawang: 'Acar Bawang',
-  cili_padi: 'Cili Padi', cili_giling: 'Cili Giling', belacan: 'Belacan', rempah: 'Rempah Goreng', lada_putih: 'Lada Putih',
-  kicap: 'Kicap', sos_cili: 'Sos Cili', sos_mee: 'Sos Mee', sambal_kicap: 'Sambal Kicap', mayonis: 'Mayonis',
-  petis: 'Petis Udang', mentega: 'Mentega', keju: 'Keju', chutney_kelapa: 'Chutney Kelapa',
+  bawang_putih: 'Garlic', bawang_merah: 'Shallots', bawang_goreng: 'Fried Shallots', acar_bawang: 'Pickled Onion',
+  cili_padi: "Bird's Eye Chilli", cili_giling: 'Chilli Paste', belacan: 'Belacan', rempah: 'Spice Rub', lada_putih: 'White Pepper',
+  kicap: 'Soy Sauce', sos_cili: 'Chilli Sauce', sos_mee: 'Noodle Sauce', sambal_kicap: 'Soy Chilli Dip', mayonis: 'Mayonnaise',
+  petis: 'Prawn Paste', mentega: 'Butter', keju: 'Cheese', chutney_kelapa: 'Chutney',
   // Meat, fish and eggs
-  telur: 'Telur', telur_mata: 'Telur Mata', telur_rebus: 'Telur Rebus',
-  udang: 'Udang', kerang: 'Kerang', sotong: 'Sotong', ikan: 'Ikan Kembung', ikan_bilis: 'Ikan Bilis', kacang_bilis: 'Kacang & Bilis',
-  ayam_mentah: 'Ayam', satay_ayam: 'Satay Ayam', satay_daging: 'Satay Daging',
-  daging_burger: 'Daging Burger', ayam_burger: 'Ayam Burger', daging_cincang: 'Daging Cincang', inti_ayam: 'Inti Ayam',
+  telur: 'Egg', telur_mata: 'Fried Egg', telur_rebus: 'Boiled Egg',
+  udang: 'Prawns', kerang: 'Cockles', sotong: 'Squid', ikan: 'Mackerel', ikan_bilis: 'Anchovies', kacang_bilis: 'Nuts & Anchovies',
+  ayam_mentah: 'Chicken', satay_ayam: 'Chicken Satay', satay_daging: 'Beef Satay',
+  daging_burger: 'Beef Patty', ayam_burger: 'Chicken Patty', daging_cincang: 'Minced Beef', inti_ayam: 'Chicken Filling',
   // Vegetables, fruit and leaves
-  timun: 'Timun', taugeh: 'Taugeh', kucai: 'Kucai', kangkung: 'Kangkung', kobis: 'Kobis', bendi: 'Bendi', petai: 'Petai',
-  tauhu: 'Tauhu Goreng', jagung: 'Jagung Manis', jagung_tongkol: 'Jagung Tongkol', pisang: 'Pisang', nanas: 'Nanas',
-  daun_kari: 'Daun Kari', daun_pudina: 'Daun Pudina', daun_pisang: 'Daun Pisang', bunga_kantan: 'Bunga Kantan',
+  timun: 'Cucumber', taugeh: 'Bean Sprouts', kucai: 'Chives', kangkung: 'Water Spinach', kobis: 'Cabbage', bendi: 'Okra', petai: 'Petai',
+  tauhu: 'Fried Tofu', jagung: 'Sweetcorn', jagung_tongkol: 'Corn Cob', pisang: 'Banana', nanas: 'Pineapple',
+  daun_kari: 'Curry Leaves', daun_pudina: 'Mint', daun_pisang: 'Banana Leaf', bunga_kantan: 'Torch Ginger',
   // Noodles, bread, dough and batter
-  mee_kuning: 'Mee Kuning', kuey_teow: 'Kuey Teow', mee_laksa: 'Mee Laksa', nasi_impit: 'Nasi Impit',
-  roti_putih: 'Roti', roti_burger: 'Roti Burger', tepung_goreng: 'Tepung Goreng', adunan_apam: 'Adunan Apam', adunan_tosai: 'Adunan Tosai',
-  doh_pau: 'Doh Pau', keropok_lekor: 'Keropok Lekor', papadom: 'Papadom',
+  mee_kuning: 'Yellow Noodles', kuey_teow: 'Flat Noodles', mee_laksa: 'Laksa Noodles', nasi_impit: 'Rice Cubes',
+  roti_putih: 'Bread', roti_burger: 'Burger Bun', tepung_goreng: 'Frying Flour', adunan_apam: 'Pancake Batter', adunan_tosai: 'Tosai Batter',
+  doh_pau: 'Pau Dough', keropok_lekor: 'Fish Sausage', papadom: 'Papadom',
   // Sweet things
-  kacang_tumbuk: 'Kacang Tumbuk', kacang_merah: 'Kacang Merah', cendol_hijau: 'Cendol', gula_melaka: 'Gula Melaka',
-  santan: 'Santan', kaya: 'Kaya', coklat: 'Coklat',
+  kacang_tumbuk: 'Peanuts', kacang_merah: 'Red Beans', cendol_hijau: 'Cendol', gula_melaka: 'Palm Sugar',
+  santan: 'Coconut Milk', kaya: 'Kaya', coklat: 'Chocolate',
 };
 
 export const INGREDIENTS = Object.fromEntries([

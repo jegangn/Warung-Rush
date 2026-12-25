@@ -10,6 +10,8 @@ const picture = (id, s) => {
   return canvas;
 };
 const knob = (word, ...extra) => el('button', { class: 'knob', 'data-action': 'main' }, el('span', null, el('b', null, word), ...extra));
+// Stage actions keep their ids; these are the words on the knob.
+const KNOB = { tarik: 'PULL', lipat: 'FOLD', tebar: 'SPREAD', kacau: 'STIR', potong: 'CUT', tepuk: 'FLUFF', tumbuk: 'POUND', kisar: 'SHAVE' };
 const rgb = (c) => `rgb(${c.join(',')})`;
 
 /** Side of one ingredient picture on the slip. Few items: a list with names. Many: pictures only. */
@@ -21,7 +23,7 @@ export function createBoard(root, layout, { hints, act }) {
   const hit = hold(el('button', { class: 'k-hit k-round', 'aria-label': 'Work on this dish', style: `left:${V.x - 150}px;top:${V.y - 150}px;width:300px;height:300px` }), act.contextDown, act.contextUp);
   const slip = el('section', { class: 'work-slip', style: `left:${S.x}px;top:544px`, 'aria-live': 'polite' });
   const bell = press(el('button', { class: 'k-hit k-round', 'data-action': 'serve', 'aria-label': 'Serve', style: `left:${B.x - 62}px;top:${B.y - 60}px;width:124px;height:124px` }), act.serve);
-  const bin = press(el('button', { class: 'scrap', 'data-action': 'bin', style: `left:${S.x}px;top:782px` }, el('b', null, 'BUANG'), el('span', null, 'start over')), act.bin);
+  const bin = press(el('button', { class: 'scrap', 'data-action': 'bin', style: `left:${S.x}px;top:782px` }, el('b', null, 'BIN'), el('span', null, 'start over')), act.bin);
   root.append(hit, slip, bell, bin);
 
   let key, live = () => {};
@@ -35,7 +37,7 @@ export function createBoard(root, layout, { hints, act }) {
     const head = (title, sub) => slip.append(el('h3', null, title), sub ? el('p', null, sub) : '');
 
     if (tk.status === 'ready') {
-      head('Siap!', 'Ring the bell to serve.');
+      head('Done!', 'Ring the bell to serve.');
       return;
     }
     if (stage.type === 'add') {
@@ -67,7 +69,7 @@ export function createBoard(root, layout, { hints, act }) {
       head(stage.label);
       const level = el('i', { style: `background:${rgb(dish.drink.liquid)}` });
       const band = (tol, cls) => el('em', { class: cls, style: `bottom:${(stage.target - tol) * 90}%;height:${tol * 180}%` });
-      const button = hold(knob('TUANG', el('small', null, 'hold')), act.contextDown, act.contextUp);
+      const button = hold(knob('POUR', el('small', null, 'hold')), act.contextDown, act.contextUp);
       slip.append(el('div', { class: 'pour' }, el('div', { class: 'gauge' }, level, band(stage.tol * 2, 'near'), band(stage.tol, 'exact')), button));
       live = () => {
         level.style.height = `${Math.min(1, tk.fill?.level ?? 0) * 90}%`;
@@ -76,7 +78,7 @@ export function createBoard(root, layout, { hints, act }) {
     } else {
       const total = stage.count ?? stage.hits;
       const left = el('strong');
-      const button = press(knob(stage.action.toUpperCase(), left), act.contextDown);
+      const button = press(knob(KNOB[stage.action], left), act.contextDown);
       head(stage.label);
       if (stage.type === 'timing') {
         const mark = el('i');

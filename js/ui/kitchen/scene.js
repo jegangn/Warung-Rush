@@ -339,7 +339,7 @@ export function createScene({ root, service, layout: L, venue, save }) {
       if (!item && sel?.status === 'needs_bay' && stage.appliance === bay.type) {
         const p = 0.5 + 0.5 * Math.sin(time * 6);
         panRing(ctx, bay.type, b.x, b.y, b.s * 0.57, 1, `rgba(240,178,44,${0.45 + p * 0.5})`, 7);
-        plate(ctx, 'MASAK SINI', b.x, b.y, { size: 34, bg: TURMERIC, fg: '#22201c' });
+        plate(ctx, 'COOK HERE', b.x, b.y, { size: 34, bg: TURMERIC, fg: '#22201c' });
       }
       if (!item || (item.state === 'loading' && T < 1.15)) plate(ctx, a.name.toUpperCase(), b.x, 498, { size: 20, bg: '#1c1f22', fg: '#d8d2c2' });
     }
@@ -349,12 +349,12 @@ export function createScene({ root, service, layout: L, venue, save }) {
     const { item } = bay, { type } = bay, r = b.s * 0.575;
     if (item.state === 'burnt') {
       panRing(ctx, type, b.x, b.y, r, 1, 'rgba(60,20,16,.85)', 9);
-      tags.push(['BUANG', b.x, b.y + 4, { size: 42, bg: '#a51226', alpha: 0.9 + 0.1 * Math.sin(time * 7) }]);
+      tags.push(['BIN IT', b.x, b.y + 4, { size: 42, bg: '#a51226', alpha: 0.9 + 0.1 * Math.sin(time * 7) }]);
       return;
     }
     panRing(ctx, type, b.x, b.y, r, 1, 'rgba(10,11,12,.72)', 11);
     if (!lit) {
-      plate(ctx, 'TIADA GAS', b.x, 498, { size: 24, bg: '#a51226' });
+      plate(ctx, 'NO GAS', b.x, 498, { size: 24, bg: '#a51226' });
       return;
     }
     if (item.zone === 'perfect') {
@@ -387,7 +387,7 @@ export function createScene({ root, service, layout: L, venue, save }) {
       }
       const name = w.batchId ? BATCHES[w.batchId].name : '';
       const share = w.state === 'ready' ? w.fresh / w.freshMax : w.state === 'cooking' ? clamp(w.t / w.time) : 0;
-      const note = w.state === 'stale' ? 'BASI' : w.state === 'cooking' ? 'MASAK' : w.state === 'empty' ? (name ? 'HABIS' : 'KOSONG') : null;
+      const note = w.state === 'stale' ? 'STALE' : w.state === 'cooking' ? 'COOKING' : w.state === 'empty' ? (name ? 'OUT' : 'EMPTY') : null;
       const barColor = w.state === 'cooking' ? '#d9d2c0' : share > 0.5 ? GREEN : share > 0.2 ? TURMERIC : RED;
       ctx.save();
       ctx.textBaseline = 'middle';
@@ -436,11 +436,11 @@ export function createScene({ root, service, layout: L, venue, save }) {
 
   function drawChores(ctx) {
     const { chores } = state, C = L.chores, needs = choreNeeds(chores);
-    plate(ctx, `${chores.plates.clean} PINGGAN`, L.plates.x, L.plates.y + 84, { size: 22, bg: chores.plates.clean ? '#23262a' : '#a51226' });
+    plate(ctx, `${chores.plates.clean} PLATES`, L.plates.x, L.plates.y + 84, { size: 22, bg: chores.plates.clean ? '#23262a' : '#a51226' });
     const labels = {
-      plates: chores.plates.dirty ? `BASUH ${chores.plates.dirty}` : 'SINKI',
-      gas: chores.gas.level > 0 ? 'GAS' : 'GAS HABIS',
-      bin: chores.bin.level >= chores.bin.max ? 'PENUH' : 'TONG',
+      plates: chores.plates.dirty ? `WASH ${chores.plates.dirty}` : 'SINK',
+      gas: chores.gas.level > 0 ? 'GAS' : 'NO GAS',
+      bin: chores.bin.level >= chores.bin.max ? 'FULL' : 'BIN',
     };
     for (const [kind, [art, o]] of Object.entries(choreProps(chores))) {
       const c = C[kind], active = chores.active?.kind === kind;

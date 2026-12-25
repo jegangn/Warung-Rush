@@ -90,7 +90,7 @@
 .small .plate-name:not(.out) i { display: none; }
 .small .work-slip h3 { font-size: 33px; }
 .small .work-slip p { font-size: 26px; line-height: 1.1; }
-.small .need-name { font-size: 29px; }
+.small .need-name { font-size: 29px; letter-spacing: -.7px; }
 .small .knob b { font-size: 40px; }
 .small .knob small { font-size: 28px; }
 .small .scrap b { font-size: 32px; }

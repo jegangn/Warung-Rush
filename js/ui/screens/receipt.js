@@ -33,13 +33,13 @@ export function mount(root, params, app) {
   const lines = [
     el('h1', null, venue.name),
     el('p', { class: 'mid' }, venue.place),
-    row(today(), mode === 'santai' ? 'SANTAI' : ''),
-    el('p', { class: 'mid day-name' }, endless ? 'BUKA SAMPAI LEWAT' : `HARI ${day.n}: ${day.title}`),
+    row(today(), mode === 'santai' ? 'RELAXED' : ''),
+    el('p', { class: 'mid day-name' }, endless ? 'OPEN LATE' : `DAY ${day.n}: ${day.title}`),
     rule(),
-    row('Sempurna', stats.sempurna), row('Sedap', stats.sedap), row('Boleh Lah', stats.bolehlah), row('Gagal', stats.gagal), row('Tak sempat', stats.expired),
+    row('Perfect', stats.sempurna), row('Good', stats.sedap), row('Okay', stats.bolehlah), row('Failed', stats.gagal), row('Too late', stats.expired),
     rule(),
-    row('Jualan', rm(result.earnings)), row('Tip', rm(result.tips)), row('Denda', `${result.fines ? '-' : ''}${rm(result.fines)}`),
-    row('JUMLAH', rm(result.total), 'total'),
+    row('Sales', rm(result.earnings)), row('Tips', rm(result.tips)), row('Fines', `${result.fines ? '-' : ''}${rm(result.fines)}`),
+    row('TOTAL', rm(result.total), 'total'),
     rule(),
     row('Best streak', stats.bestStreak),
     endless ? row('Orders served', score) : row('Rating', `${Math.floor(result.rating * 100 + 1e-6)}%`),
@@ -47,10 +47,10 @@ export function mount(root, params, app) {
   ].filter(Boolean);
   lines.forEach((l, i) => l.style.setProperty('--at', `${Math.round((i / lines.length) * PRINT_MS)}ms`));
 
-  const verdict = endless ? el('div', { class: 'ink-stamp' }, `${score} ORDER`)
+  const verdict = endless ? el('div', { class: 'ink-stamp' }, `${score} ORDERS`)
     : result.medal ? el('div', { class: 'medal-stamp' }, medal(result.medal, 'huge'))
-    : el('div', { class: 'ink-stamp' }, 'TIADA PINGAT');
-  const slip = el('div', { class: 'slip' }, lines, el('p', { class: 'mid thanks' }, 'TERIMA KASIH, DATANG LAGI'), el('p', { class: 'barcode' }));
+    : el('div', { class: 'ink-stamp' }, 'NO MEDAL');
+  const slip = el('div', { class: 'slip' }, lines, el('p', { class: 'mid thanks' }, 'THANK YOU, COME AGAIN'), el('p', { class: 'barcode' }));
 
   // Printing, then the stamp. A tap anywhere jumps to the end.
   let stamped = false;
@@ -75,10 +75,10 @@ export function mount(root, params, app) {
     slip,
     el('div', { class: 'verdict' }, verdict, best && el('b', { class: 'new-best' }, 'NEW BEST')),
     el('nav', { class: 'torn-tabs' },
-      next && dayUnlocked(save, next) && torn(next.venue === day.venue ? 'HARI SETERUSNYA' : 'TEMPAT BARU', next.title, 'briefing', { dayId: next.id }, 'first'),
-      endless ? torn('CUBA LAGI', 'another late night', 'kitchen', { endless: key }) : torn('CUBA LAGI', day.title, 'briefing', { dayId: key }),
-      torn('KEDAI', `${rm(save.rm)} in the tin`, 'shop', { from: 'map' }),
-      torn('PETA', 'back to the road map', 'map', { venue: venue.id })),
+      next && dayUnlocked(save, next) && torn(next.venue === day.venue ? 'NEXT DAY' : 'NEW PLACE', next.title, 'briefing', { dayId: next.id }, 'first'),
+      endless ? torn('TRY AGAIN', 'another late night', 'kitchen', { endless: key }) : torn('TRY AGAIN', day.title, 'briefing', { dayId: key }),
+      torn('SHOP', `${rm(save.rm)} in the tin`, 'shop', { from: 'map' }),
+      torn('MAP', 'back to the road map', 'map', { venue: venue.id })),
   );
   return () => clearTimeout(timer);
 }

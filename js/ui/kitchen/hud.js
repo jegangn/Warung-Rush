@@ -61,7 +61,7 @@ export function createHud(root, service, { onPause, onFinish }) {
       const { stats } = state;
       const secs = Math.max(0, Math.ceil(state.duration ? state.duration - state.t : state.t));
       const lost = stats.gagal + stats.expired;
-      const word = state.phase === 'closing' ? 'TUTUP' : state.rush ? 'SIBUK' : endless ? `NYAWA ${Math.max(0, 3 - lost)}` : practice ? 'LATIHAN' : 'MASA';
+      const word = state.phase === 'closing' ? 'CLOSED' : state.rush ? 'RUSH' : endless ? `LIVES ${Math.max(0, 3 - lost)}` : 'TIME';
       const money = (stats.earnings + stats.tips - stats.fines).toFixed(2);
       const next = `${secs}|${money}|${word}|${stats.streak}`;
       if (next === key) return;
@@ -73,7 +73,7 @@ export function createHud(root, service, { onPause, onFinish }) {
       led(till.ctx, money.replace('-', ''), 176, 5, 25, '#7df0c2', 'rgba(120,240,190,.07)');
       label.textContent = word;
       label.classList.toggle('hot', state.rush || state.phase === 'closing');
-      streak.textContent = stats.streak > 1 ? `SEMPURNA ×${stats.streak}` : '';
+      streak.textContent = stats.streak > 1 ? `PERFECT ×${stats.streak}` : '';
     },
   };
 }
@@ -120,7 +120,7 @@ export function createNotes(root, labels = []) {
 /** Returns a function that closes it. */
 export function openPause(root, title, buttons) {
   const veil = el('div', { class: 'k-veil dark' }, el('section', { class: 'pause-card', role: 'dialog', 'aria-label': 'Paused' },
-    el('h2', null, 'Rehat sekejap'), el('p', null, title),
+    el('h2', null, 'Paused'), el('p', null, title),
     buttons.map(([text, action, fn]) => onTap(el('button', { class: `pause-row ${action}`, 'data-action': action }, text), fn))));
   root.append(veil);
   return () => veil.remove();

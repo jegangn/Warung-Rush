@@ -22,10 +22,10 @@ export function lessonSeed(make) {
 }
 
 const GRADES = {
-  sempurna: 'Sempurna: every step was right, so you get full price and a tip.',
-  sedap: 'Sedap: one small slip, so a little less money. No slips earns Sempurna.',
-  bolehlah: 'Boleh lah: a few slips, so half the price. No slips earns Sempurna.',
-  gagal: 'Gagal: too many slips, so no pay. You will do better on the next one.',
+  sempurna: 'Perfect: every step was right, so you get full price and a tip.',
+  sedap: 'Good: one small slip, so a little less money. No slips earns Perfect.',
+  bolehlah: 'Okay: a few slips, so half the price. No slips earns Perfect.',
+  gagal: 'Failed: too many slips, so no pay. You will do better on the next one.',
 };
 
 // ---------- pencil work ----------
@@ -89,18 +89,18 @@ export function createCoach({ root, service, onDone, paused }) {
   function think() {
     if (state.phase === 'prep') {
       const id = STOCK.find((b) => !state.wells.some((w) => w.batchId === b));
-      if (id === STOCK[0]) return { say: 'Selamat pagi! First, fill a well with nasi.', at: `.prep-batch[data-batch="${id}"]` };
+      if (id === STOCK[0]) return { say: 'Good morning! First, fill a well with rice.', at: `.prep-batch[data-batch="${id}"]` };
       if (id) return { say: `Good. Now the ${BATCHES[id].name.toLowerCase()}.`, at: `.prep-batch[data-batch="${id}"]` };
-      return { say: 'That is enough for today. Turn the sign: buka kedai!', at: '.open-sign' };
+      return { say: 'That is enough for today. Turn the sign to open the stall!', at: '.open-sign' };
     }
     if (grade) return { say: `${GRADES[grade.kind]} Tap the note.`, at: '.k-note.stays', done: true };
-    if (bye) return { say: "You're on your own. Selamat berniaga!", runs: 1, free: true };
+    if (bye) return { say: "You're on your own. Good luck!", runs: 1, free: true };
     if (lesson >= LESSONS.length) return { say: 'Your turn. Cook the next docket by yourself.', runs: 1, free: true };
 
     const dish = DISHES[LESSONS[lesson]], i = state.tickets.findIndex((t) => t.dishId === dish.id), tk = state.tickets[i];
     if (!tk) return lesson ? { say: 'The next docket is on its way...', runs: 3 } : { say: 'Open for business. Here comes the first order...', runs: 1 };
     if (state.selected !== tk.id) return { say: lesson ? `${dish.name}! Tap the docket to start.` : `Your first order: ${dish.name.toLowerCase()}. Tap the docket.`, at: `.docket[data-ticket="${tk.id}"]`, keys: [`${i + 1}`] };
-    if (tk.status === 'ready') return { say: lesson ? 'Nice foam. Ring the bell!' : 'Siap! Ring the bell to serve it.', at: '[data-action="serve"]' };
+    if (tk.status === 'ready') return { say: lesson ? 'Nice foam. Ring the bell!' : 'Done! Ring the bell to serve it.', at: '[data-action="serve"]' };
 
     const stage = tk.stages[tk.stageIndex], where = dish.drink ? 'glass' : 'leaf';
     if (stage.type === 'add') {
@@ -111,9 +111,9 @@ export function createCoach({ root, service, onDone, paused }) {
       };
     }
     const main = { at: '.work-slip .knob', hit: '.work-slip .knob, [aria-label="Work on this dish"]', avoid: '.work-slip', hold: true };
-    if (stage.type === 'fill') return { ...main, say: 'Hold TUANG to pour. Let go when it reaches the green line.', runs: +tk.fill.filling };
+    if (stage.type === 'fill') return { ...main, say: 'Hold POUR to pour. Let go when it reaches the green line.', runs: +tk.fill.filling };
     const left = stage.hits - tk.timing.hits;
-    return { ...main, say: tk.timing.hits ? `Bagus! ${left} more.` : 'Now tarik! Tap when the white marker is in the green.', runs: 1 };
+    return { ...main, say: tk.timing.hits ? `Nice! ${left} more.` : 'Now pull! Tap when the white marker is in the green.', runs: 1 };
   }
 
   const box = (node) => {
