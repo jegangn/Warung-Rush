@@ -17,9 +17,13 @@
 // Dev page: draws every registered painter on a steel counter.
 // ?ids=a,b   only these ids          ?group=food   only this group
 // ?size=220  tile size               ?scene=1      the composed sample scene only
-// ?fx=1      live effects            ?compose=1    bays, wells, trays and dishes in every state
+// ?group=people&who=Priya,Raju   only these customers
+// ?fx=1     live effects            ?compose=1    bays, wells, trays and dishes in every state
 // Painters with cook:true get a doneness strip (d = 0, 0.5, 1, 1.5, 2). level:true get a fill strip.
 import './js/art/painters/index.js';
+import { MOODS } from './js/art/painters/people.js';
+import { LOOKS } from './js/data/customers.js';
+import { VENUES } from './js/data/venues.js';
 import { ids, info, paint } from './js/art/registry.js';
 import { createFx, drawFlame, drawEmbers, drawBubbles, drawPour, drawSteam, drawSmoke } from './js/art/fx.js';
 import { drawVessel, drawBay, drawWell, drawTray, dishIcon } from './js/art/compose.js';
@@ -175,7 +179,20 @@ else if (q.get('scene')) {
     if (only && !only.includes(id)) continue;
     if (group && m.group !== group) continue;
     if (m.group === 'surface' && id === 'counter_steel') continue;
-    if (m.cook) {
+    if (id === 'person') {
+      // One row per customer, every mood side by side, in front of the five venue views in turn
+      const views = VENUES.map((v) => `hatch_${v.ambience}`);
+      Object.keys(LOOKS).forEach((who, n) => {
+        if (q.get('who') && !q.get('who').split(',').includes(who)) return;
+        tile(`${who}  (${MOODS.join(' / ')})`, size * MOODS.length, size, (g) => {
+          paint(g, views[n % 5], size * 3, size / 2, size, { w: size * 6, h: size });
+          MOODS.forEach((mood, i) => paint(g, id, size * (i + 0.5), size / 2, size, { who, mood }));
+        });
+      });
+    } else if (m.wide) {
+      // Long strips at their size in the kitchen
+      for (const o of m.steps || [{}]) tile(`${id} ${Object.values(o)}`, 1390, m.wide, (g) => paint(g, id, 695, m.wide / 2, 1390, { w: 1390, h: m.wide, ...o }));
+    } else if (m.cook) {
       const ds = [0, 0.5, 1, 1.5, 2];
       tile(`${id}  (d 0 → 2)`, size * ds.length, size, (g) => ds.forEach((d, i) => paint(g, id, size * (i + 0.5), size / 2, size * 0.9, { d })));
     } else if (m.level) {
