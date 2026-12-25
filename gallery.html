@@ -17,9 +17,12 @@
 // Dev page: draws every registered painter on a steel counter.
 // ?ids=a,b   only these ids          ?group=food   only this group
 // ?size=220  tile size               ?scene=1      the composed sample scene only
+// ?fx=1      live effects            ?compose=1    bays, wells, trays and dishes in every state
 // Painters with cook:true get a doneness strip (d = 0, 0.5, 1, 1.5, 2). level:true get a fill strip.
 import './js/art/painters/index.js';
 import { ids, info, paint } from './js/art/registry.js';
+import { createFx, drawFlame, drawEmbers, drawBubbles, drawPour, drawSteam, drawSmoke } from './js/art/fx.js';
+import { drawVessel, drawBay, drawWell, drawTray, dishIcon } from './js/art/compose.js';
 
 const q = new URLSearchParams(location.search);
 const size = +(q.get('size') || 220);
@@ -43,7 +46,111 @@ function tile(label, w, h, draw) {
   grid.append(fig);
 }
 
-if (q.get('scene')) {
+// Animated panel: a grid of labelled cells redrawn every frame over a cached counter.
+function live(cw, ch, perRow, cells) {
+  const w = cw * perRow, h = ch * Math.ceil(cells.length / perRow);
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const bg = document.createElement('canvas');
+  bg.width = w; bg.height = h;
+  paint(bg.getContext('2d'), 'counter_steel', w / 2, h / 2, w, { w, h });
+  grid.append(c);
+  const g = c.getContext('2d');
+  const stats = (window.frameStats = { frames: 0, ms: 0 });
+  let last = 0;
+  const frame = (ms) => {
+    const t = ms / 1000, dt = Math.min(0.1, t - last), t0 = performance.now();
+    last = t;
+    g.drawImage(bg, 0, 0);
+    cells.forEach(([label, draw], i) => {
+      const x = (i % perRow + 0.5) * cw, y = (Math.floor(i / perRow) + 0.5) * ch;
+      draw(g, x, y - 8, t, dt);
+      g.font = '12px system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.fillStyle = '#15171a';
+      g.fillText(label, x, y + ch / 2 - 6);
+    });
+    // The first frames build the sprite cache
+    if (stats.frames++ > 10) stats.ms += performance.now() - t0;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+function fxDemo() {
+  const fx = createFx();
+  const at = (gap) => { let next = 0; return (t) => t >= next && ((next = t + gap), true); };
+  const [a, b, c, d] = [at(0.25), at(0.25), at(0.5), at(0.4)];
+  const drawFx = (g, x, y, t, dt) => { fx.update(dt); fx.draw(g); };
+  live(240, 250, 6, [
+    ['flame, full', (g, x, y, t) => { drawFlame(g, x, y, 82, t, 1); paint(g, 'appliance_wok', x, y, 180); }],
+    ['flame, low', (g, x, y, t) => { drawFlame(g, x, y, 82, t, 0.4); paint(g, 'appliance_wok', x, y, 180); }],
+    ['embers (bare)', (g, x, y, t) => { paint(g, 'appliance_grill', x, y, 230, { variant: 'bed' }); drawEmbers(g, x, y, 230 * 0.86, 230 * 0.56, t, 1); }],
+    ['bubbles in oil', (g, x, y, t) => { paint(g, 'appliance_fryer', x, y, 220); drawBubbles(g, x, y - 16, 66, t, 1, [214, 146, 46]); }],
+    ['pour: tea', (g, x, y, t) => { paint(g, 'vessel_cup_saucer', x, y + 30, 170, { level: 0.6 }); drawPour(g, x - 50, y - 100, x, y + 30, [176, 106, 52], t); }],
+    ['pour: syrup', (g, x, y, t) => { paint(g, 'vessel_tall_glass', x, y + 30, 180, { level: 0.5, liquid: [226, 120, 140] }); drawPour(g, x - 10, y - 100, x - 10, y + 30, [214, 60, 90], t); }],
+    ['loop steam', (g, x, y, t) => { paint(g, 'appliance_steamer', x, y, 210); drawSteam(g, x, y, 90, t, 1); }],
+    ['loop smoke', (g, x, y, t) => { paint(g, 'appliance_griddle', x, y, 210); drawSmoke(g, x, y, 90, t, 1); }],
+    ['fx.steam', (g, x, y, t) => { if (a(t)) fx.steam(x, y, 1); }],
+    ['fx.smoke', (g, x, y, t) => { if (b(t)) fx.smoke(x, y, 1); }],
+    ['fx.spark', (g, x, y, t) => { if (c(t)) fx.spark(x, y); }],
+    ['fx.splash', (g, x, y, t, dt) => { if (d(t)) fx.splash(x, y); drawFx(g, x, y, t, dt); }],
+  ]);
+}
+
+function composeDemo() {
+  const A = (id, gas = true) => ({ id, art: `appliance_${id}`, gas });
+  const item = (state, contents, result, d = 1) => ({ contents, result, d, state });
+  const bay = (label, app, it, lit = true) => [label, (g, x, y, t) => drawBay(g, { type: app.id, item: it }, app, x, y, 200, t, { lit })];
+  const well = (label, w) => [label, (g, x, y) => drawWell(g, w, x, y, 170)];
+  const lemak = {
+    id: 'demo_lemak', vessel: 'vessel_leaf_plate', drink: null,
+    plating: { nasi: [-0.08, -0.05, 0.48], sambal: [0.18, -0.17, 0.27], ayam_goreng: [0.16, 0.14, 0.37], telur_rebus: [-0.2, 0.2, 0.23], timun: [-0.24, -0.21, 0.25], kacang_bilis: [-0.02, -0.31, 0.25] },
+  };
+  const mee = { id: 'demo_mee', vessel: 'vessel_plate', drink: null, plating: { mee_goreng: [0, 0, 0.82], timun: [0.24, 0.2, 0.26] } };
+  const drink = (id, vessel, liquid, foam, ice, plating = {}) => ({ id, vessel, plating, drink: { liquid, foam, ice } });
+  const tarik = drink('demo_tarik', 'vessel_glass_mug', [186, 118, 64], true, false);
+  const kopi = drink('demo_kopi', 'vessel_cup_saucer', [46, 24, 14], false, false);
+  const limau = drink('demo_limau', 'vessel_tall_glass', [196, 98, 30], false, true, { timun: [-0.12, 0.12, 0.26] });
+  const cendol = drink('demo_cendol', 'vessel_dessert_bowl', [150, 92, 48], false, true);
+  const icon = (label, dish) => [label, (g, x, y) => g.drawImage(dishIcon(dish, 200), x - 100, y - 100, 200, 200)];
+  const raw = ['timun', 'telur_rebus', 'sambal'];
+  live(240, 226, 6, [
+    bay('wok empty', A('wok'), null),
+    bay('wok loading', A('wok'), item('loading', raw)),
+    bay('wok cooking d 0.5', A('wok'), item('cooking', [], 'mee_goreng', 0.5)),
+    bay('wok perfect', A('wok'), item('cooking', [], 'mee_goreng', 1)),
+    bay('wok over d 1.7', A('wok'), item('cooking', [], 'mee_goreng', 1.7)),
+    bay('wok burnt', A('wok'), item('burnt', [], 'mee_goreng', 2)),
+    bay('fryer loading', A('fryer'), item('loading', ['ayam_goreng'])),
+    bay('fryer cooking', A('fryer'), item('cooking', [], 'ayam_goreng', 1)),
+    bay('grill idle', A('grill', false), null),
+    bay('grill cooking', A('grill', false), item('cooking', [], 'ayam_goreng', 1)),
+    bay('griddle loading', A('griddle'), item('loading', ['telur_rebus', 'timun'])),
+    bay('griddle, gas out', A('griddle'), item('cooking', [], 'ayam_goreng', 0.6), false),
+    bay('pot cooking', A('pot'), item('cooking', [], 'telur_rebus', 1)),
+    bay('steamer cooking', A('steamer'), item('cooking', [], 'nasi', 1)),
+    well('well empty', { batchId: null, state: 'empty' }),
+    well('well cooking', { batchId: 'nasi', state: 'cooking' }),
+    well('well ready 8/8', { batchId: 'nasi', state: 'ready', portions: 8, portionsMax: 8 }),
+    well('well ready 2/8', { batchId: 'sambal', state: 'ready', portions: 2, portionsMax: 8 }),
+    well('well stale', { batchId: 'sambal', state: 'stale', portions: 5, portionsMax: 8 }),
+    ['tray, tray empty', (g, x, y) => { drawTray(g, 'kacang_bilis', x - 58, y, 108); drawTray(g, 'timun', x + 58, y, 108, { empty: true }); }],
+    icon('icon: nasi lemak', lemak),
+    icon('icon: teh tarik', tarik),
+    icon('icon: kopi O', kopi),
+    icon('icon: limau ais', limau),
+    icon('icon: cendol', cendol),
+    ['filling live', (g, x, y, t) => drawVessel(g, tarik, x, y, 200, { level: (t * 0.4) % 1 })],
+    ['half plated, floral', (g, x, y) => drawVessel(g, mee, x, y, 200, { items: [{ art: 'mee_goreng', d: 1 }], plates: 'floral' })],
+    ['done, enamel', (g, x, y) => drawVessel(g, mee, x, y, 200, { items: [{ art: 'timun' }, { art: 'mee_goreng', d: 1 }], plates: 'enamel' })],
+    ['double sambal + stray', (g, x, y) => drawVessel(g, lemak, x, y, 200, { items: [{ art: 'nasi', d: 1 }, { art: 'sambal', d: 1 }, { art: 'sambal', d: 1 }, { art: 'mee_goreng', d: 1 }] })],
+  ]);
+}
+
+if (q.get('fx')) fxDemo();
+else if (q.get('compose')) composeDemo();
+else if (q.get('scene')) {
   // Sample composition: proves the pieces sit together as one photo.
   tile('scene: nasi lemak + wok + teh tarik', 1200, 600, (g) => {
     paint(g, 'board_wood', 330, 320, 560, { w: 560, h: 460 });

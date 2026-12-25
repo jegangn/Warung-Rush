@@ -2,3 +2,8 @@
 import './exemplars.js';
 import './surfaces.js';
 import './vessels.js';
+import './appliances.js';
+import './props.js';
+import './trays_a.js';
+import './trays_b.js';
+import './trays_c.js';

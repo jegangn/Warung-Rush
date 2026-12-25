@@ -119,7 +119,7 @@ register('prop_sink', (ctx, s, o) => {
 
 // LPG cylinder from above. o.level 0..1 drives the regulator's gauge.
 register('prop_gas', (ctx, s, o) => {
-  const paintC = [196, 82, 34];
+  const paintC = [214, 74, 34];
   layer(ctx, s, (g) => {
     const R = s * 0.45;
     // Hose leaves to the lower right, under everything
@@ -139,7 +139,7 @@ register('prop_gas', (ctx, s, o) => {
       b.fill();
       b.save();
       b.clip();
-      texture(b, -R, -R, R * 2, R * 2, noiseTex(512, 81, 32, 32, 1.6), 0.4, 'soft-light');
+      texture(b, -R, -R, R * 2, R * 2, noiseTex(512, 81, 32, 32, 1.6), 0.22, 'soft-light');
       // Knocks and rust from the lorry
       for (let i = 0; i < 26; i++) {
         const a = o.rnd() * TAU, q = R * (0.62 + o.rnd() * 0.36), r = s * (0.004 + o.rnd() * 0.018);
@@ -246,7 +246,7 @@ register('prop_bin', (ctx, s, o) => {
     g.fill();
     g.save();
     g.clip();
-    creases(g, I * 1.8, I * 1.8, 16, o.rnd, 0.05);
+    creases(g, I * 1.8, I * 1.8, 50, o.rnd, 0.016);
     if (level > 0.02) {
       // Scraps rise and spread as the bin fills
       const P = I * lerp(0.55, 1, level);
@@ -295,9 +295,13 @@ register('prop_bin', (ctx, s, o) => {
         }
         g.restore();
       }, 0.6);
+      // Grime and gloom, so it reads as rubbish and not as salad
+      g.fillStyle = 'rgba(44,32,18,0.36)';
+      g.fillRect(-I, -I, I * 2, I * 2);
     }
+    shade(g, -I * 0.6, -I * 0.6, I * 0.9, I * 0.5, 0.75, -0.78);
     ellipse(g, 0, 0, I, I);
-    bevel(g, I * lerp(0.42, 0.16, level), I, 0.05, 0.75, true);
+    bevel(g, I * 0.12, I, 0.05, 0.75, true);
     g.restore();
     ring(g, I, s * 0.012, 0.4, 0.7, true);
     gloss(g, -R * 0.62, -R * 0.62, R * 0.22, R * 0.04, -0.78, 0.6);

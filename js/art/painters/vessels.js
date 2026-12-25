@@ -2,7 +2,7 @@
 // Plates take o.variant: 'classic' | 'floral' | 'enamel'.
 // Drink vessels take o.liquid [r,g,b], o.level 0..1, o.foam 0..1, o.ice.
 import { register } from '../registry.js';
-import { TAU, col, mix, tone, clamp, lerp, blobPath, roundRect, ellipse, gloss, shade, dome, layer, scatter, noiseTex, texture, lin, rad, bevel, ring, spin, creases } from '../paint.js';
+import { TAU, col, mix, tone, clamp, lerp, blobPath, roundRect, ellipse, gloss, shade, dome, layer, scatter, noiseTex, texture, lin, rad, bevel, ring, creases } from '../paint.js';
 
 const PLATE_SETS = { group: 'vessel', steps: [{ variant: 'classic' }, { variant: 'floral' }, { variant: 'enamel' }] };
 
@@ -473,21 +473,19 @@ register('vessel_dessert_bowl', (ctx, s, o) => {
     g.fill();
     g.save();
     g.clip();
-    // Cut-glass fans: each lobe catches the light once
+    // The drink tints the glass around it
+    if (o.level > 0.02) {
+      g.fillStyle = rad(g, 0, 0, R * 0.78, 0, 0, R, [0, col(o.liquid || [176, 106, 52], 0.5 * clamp(o.level))], [1, col(o.liquid || [176, 106, 52], 0)]);
+      g.fillRect(-R, -R, R * 2, R * 2);
+    }
+    // Moulded flutes: each catches the light once
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU;
       g.save();
       g.rotate(a);
       const lit = 0.35 + 0.6 * Math.max(0, Math.cos(a - Math.PI * 0.25), Math.cos(a + Math.PI * 0.75));
-      for (const sd of [-1, 1]) {
-        g.beginPath();
-        g.moveTo(R * 0.7, 0);
-        g.lineTo(R, 0);
-        g.lineTo(R, sd * R * 0.13);
-        g.lineTo(R * 0.7, sd * R * 0.09);
-        g.fillStyle = sd > 0 ? 'rgba(66,86,97,0.13)' : `rgba(255,255,255,${lit * 0.5})`;
-        g.fill();
-      }
+      gloss(g, R * 0.9, -R * 0.03, R * 0.1, R * 0.035, 0, lit);
+      shade(g, R * 0.9, R * 0.115, R * 0.12, R * 0.022, 0.24);
       g.restore();
     }
     g.restore();

@@ -1,19 +1,21 @@
 // Counters, wall and ticket rail. o.w / o.h = size in px (default s).
 import { register } from '../registry.js';
-import { col, tone, lerp, roundRect, ellipse, gloss, shade, noiseTex, texture, layer, lin, bevel } from '../paint.js';
+import { col, tone, lerp, roundRect, ellipse, gloss, shade, noiseTex, texture, lin, bevel } from '../paint.js';
 
 const fillTexture = (ctx, w, h, tex, a, blend) => texture(ctx, -w / 2, -h / 2, w, h, tex, a, blend);
 
 // One marble vein: a wandering line that changes width, with a soft halo and thin branches.
 function vein(ctx, x, y, a, len, wid, rnd, depth = 0) {
   const step = 7;
+  const n = Math.max(1, Math.floor(len / step));
   let drift = 0;
-  for (let i = 0; i < len / step; i++) {
+  for (let i = 0; i < n; i++) {
     drift = drift * 0.9 + (rnd() - 0.5) * 0.24;
     const b = a + drift;
     const nx = x + Math.cos(b) * step, ny = y + Math.sin(b) * step;
-    const k = 0.35 + 0.65 * Math.abs(Math.sin(i * 0.11 + a * 9));
-    for (const [w, al] of [[wid * 7, 0.022], [wid * 3, 0.045], [wid * k, 0.34]]) {
+    // Swells, thins and fades out at both ends
+    const fade = Math.sin((Math.PI * (i + 0.5)) / n), k = 0.35 + 0.65 * Math.abs(Math.sin(i * 0.11 + a * 9));
+    for (const [w, al] of [[wid * 12, 0.02 * fade], [wid * 4, 0.05 * fade], [wid * k, 0.36 * Math.sqrt(fade)]]) {
       ctx.strokeStyle = `rgba(92,98,108,${al})`;
       ctx.lineWidth = w;
       ctx.beginPath();
@@ -23,7 +25,7 @@ function vein(ctx, x, y, a, len, wid, rnd, depth = 0) {
     }
     x = nx;
     y = ny;
-    if (depth < 2 && rnd() < 0.035) vein(ctx, x, y, b + (rnd() > 0.5 ? 1 : -1) * (0.4 + rnd() * 0.5), len * 0.3, wid * 0.5, rnd, depth + 1);
+    if (depth < 2 && rnd() < 0.022) vein(ctx, x, y, b + (rnd() > 0.5 ? 1 : -1) * (0.2 + rnd() * 0.35), len * 0.4, wid * 0.55, rnd, depth + 1);
   }
 }
 
@@ -46,7 +48,7 @@ register('counter_marble', (ctx, s, o) => {
   fillTexture(ctx, w, h, noiseTex(512, 43, 2, 2, 0.6), 0.1, 'overlay');
   const n = Math.max(3, Math.round((w * h) / 70000));
   // Hair-fine background veining first, then the main veins
-  for (let i = 0; i < n * 5; i++) vein(ctx, (o.rnd() - 0.6) * w, (o.rnd() - 0.4) * h, -0.6 + (o.rnd() - 0.5) * 1.1, h * (0.15 + o.rnd() * 0.35), 0.25 + o.rnd() * 0.35, o.rnd, 1);
+  for (let i = 0; i < n * 5; i++) vein(ctx, (o.rnd() - 0.6) * w, (o.rnd() - 0.4) * h, -0.6 + (o.rnd() - 0.5) * 0.6, h * (0.15 + o.rnd() * 0.35), 0.25 + o.rnd() * 0.35, o.rnd, 1);
   for (let i = 0; i < n; i++) {
     const t = (i + o.rnd() * 0.7) / n;
     vein(ctx, lerp(-w * 0.65, w * 0.5, t), h * (0.15 + o.rnd() * 0.45), -0.55 + (o.rnd() - 0.5) * 0.3, h * (0.7 + o.rnd() * 0.8), 0.8 + o.rnd() * 1.6, o.rnd);

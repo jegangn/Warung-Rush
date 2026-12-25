@@ -141,21 +141,23 @@ export function dome(ctx, cx, cy, r, light = 0.28, dark = 0.32) {
 // shadow: { blur, dx, dy, a } in units of s (e.g. blur 0.04). Pass null for no shadow.
 export function layer(ctx, s, draw, shadow = { blur: 0.05, dx: 0.02, dy: 0.03, a: 0.45 }, pad = 1.4) {
   const side = Math.ceil(s * pad);
-  const c = makeCanvas(side, side);
+  // Match the target's pixel density (retina canvases are scaled 2x), or the art comes out soft.
+  const m = ctx.getTransform();
+  const k = Math.min(3, Math.max(1, Math.hypot(m.a, m.b)));
+  const c = makeCanvas(side * k, side * k);
   const g = c.getContext('2d');
+  g.scale(k, k);
   g.translate(side / 2, side / 2);
   draw(g);
   ctx.save();
   if (shadow) {
     // Shadow offsets ignore the canvas transform, so scale them by hand.
-    const m = ctx.getTransform();
-    const k = Math.hypot(m.a, m.b);
     ctx.shadowColor = `rgba(0,0,0,${shadow.a})`;
     ctx.shadowBlur = s * shadow.blur * k;
     ctx.shadowOffsetX = s * shadow.dx * k;
     ctx.shadowOffsetY = s * shadow.dy * k;
   }
-  ctx.drawImage(c, -side / 2, -side / 2);
+  ctx.drawImage(c, -side / 2, -side / 2, side, side);
   ctx.restore();
 }
 

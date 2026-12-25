@@ -30,17 +30,34 @@ function glow(g, x, y, rx, ry, stops) {
 
 // One gas flame tongue, root at the bottom centre, tip at the top.
 const tongue = () => bake('tongue', 48, 128, (g) => {
-  glow(g, 24, 76, 24, 52, [[0, 'rgba(70,130,255,0.75)'], [0.45, 'rgba(45,95,245,0.5)'], [1, 'rgba(40,60,220,0)']]);
-  glow(g, 24, 38, 11, 34, [[0, 'rgba(255,150,60,0.6)'], [0.5, 'rgba(255,120,60,0.25)'], [1, 'rgba(255,110,60,0)']]);
-  glow(g, 24, 92, 13, 34, [[0, 'rgba(190,235,255,0.95)'], [0.5, 'rgba(110,185,255,0.6)'], [1, 'rgba(80,140,255,0)']]);
+  // Teardrop body, soft-edged by drawing it a few times smaller and stronger
+  for (let i = 0; i < 9; i++) {
+    const k = 1 - i * 0.085, w = 21 * k, top = 128 - 124 * k;
+    g.beginPath();
+    g.moveTo(24, top);
+    g.bezierCurveTo(24 + w * 0.35, top + 40 * k, 24 + w, 74, 24 + w * 0.85, 104);
+    g.quadraticCurveTo(24, 134, 24 - w * 0.85, 104);
+    g.bezierCurveTo(24 - w, 74, 24 - w * 0.35, top + 40 * k, 24, top);
+    const f = g.createLinearGradient(0, 0, 0, 128);
+    f.addColorStop(0, 'rgba(255,176,84,0.16)');
+    f.addColorStop(0.2, 'rgba(250,150,84,0.17)');
+    f.addColorStop(0.38, 'rgba(110,110,240,0.17)');
+    f.addColorStop(0.62, 'rgba(40,96,255,0.24)');
+    f.addColorStop(1, 'rgba(60,150,255,0.26)');
+    g.fillStyle = f;
+    g.fill();
+  }
+  glow(g, 24, 96, 10, 30, [[0, 'rgba(205,240,255,0.95)'], [0.5, 'rgba(130,200,255,0.55)'], [1, 'rgba(90,150,255,0)']]);
 });
 
 // Cloud puff: overlapping soft lobes, so it never looks like a plain disc.
 const puff = (dark) => bake('puff' + dark, 128, 128, (g) => {
-  const rnd = rng(dark ? 5 : 4), c = dark ? '34,30,28' : '255,255,255';
+  const rnd = rng(dark ? 5 : 4);
   for (let i = 0; i < 13; i++) {
     const a = rnd() * TAU, d = rnd() * 26, r = 20 + rnd() * 16;
-    glow(g, 64 + Math.cos(a) * d, 64 + Math.sin(a) * d, r, r, [[0, `rgba(${c},0.2)`], [0.5, `rgba(${c},0.1)`], [1, `rgba(${c},0)`]]);
+    // Smoke mixes soot with paler ash, or it vanishes over a black pan
+    const v = 40 + (i % 4) * 26, c = dark ? `${v + 4},${v},${v - 3}` : '255,255,255';
+    glow(g, 64 + Math.cos(a) * d, 64 + Math.sin(a) * d, r, r, [[0, `rgba(${c},0.3)`], [0.5, `rgba(${c},0.15)`], [1, `rgba(${c},0)`]]);
   }
 });
 
@@ -79,8 +96,8 @@ export function drawFlame(ctx, x, y, r, time, level = 1) {
   const n = 30;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU + 0.05 * Math.sin(time * 5 + i * 1.7);
-    const len = r * 0.36 * flicker(time, i) * lerp(0.45, 1, level);
-    drawTongue(ctx, x + Math.cos(a) * r * 0.93, y + Math.sin(a) * r * 0.93, a, len, r * 0.17, 0.95);
+    const len = r * 0.42 * flicker(time, i) * lerp(0.45, 1, level);
+    drawTongue(ctx, x + Math.cos(a) * r * 0.93, y + Math.sin(a) * r * 0.93, a, len, r * 0.2, 0.95);
   }
   ctx.restore();
 }
@@ -119,7 +136,7 @@ export function drawEmbers(ctx, x, y, w, h, time, level = 1) {
     const pulse = 0.5 + 0.3 * Math.sin(time * (0.7 + c.heat) + i * 1.9) + 0.2 * Math.sin(time * 2.3 + c.x * 9);
     const px = x + c.x * w, py = y + c.y * h, d = c.r * h;
     // Heat shows in the gap beside each lump more than on its ashy top
-    stamp(ctx, ember(), px + d * 0.7, py + d * 0.55, d * 2.2, d * 1.7, clamp((0.3 + 0.6 * c.heat) * pulse * 1.3 * level));
+    stamp(ctx, ember(), px + d * 0.7, py + d * 0.55, d * 2.2, d * 1.7, clamp((0.35 + 0.65 * c.heat) * pulse * 1.5 * level));
     if (c.heat > 0.55) stamp(ctx, ember(), px, py, d * 1.7, d * 1.4, clamp(pulse * 0.65 * level));
   });
   ctx.restore();
@@ -128,16 +145,16 @@ export function drawEmbers(ctx, x, y, w, h, time, level = 1) {
 // ---------- liquids ----------
 // Bubbles swelling and popping in hot oil or broth, thickest in a band around the food.
 export function drawBubbles(ctx, x, y, r, time, strength = 1, color = [214, 150, 50]) {
-  const n = Math.round(64 * clamp(strength));
+  const n = Math.round(76 * clamp(strength));
   if (!n) return;
-  const body = col(tone(color, 0.3), 0.4), edge = col(tone(color, 0.75), 0.85), dark = col(tone(color, -0.5), 0.4);
+  const body = col(tone(color, 0.45), 0.5), edge = col(tone(color, 0.85), 0.95), dark = col(tone(color, -0.5), 0.4);
   ctx.save();
   for (let i = 0; i < n; i++) {
     const cyc = time * (1.1 + rand(i) * 1.6) + rand(i + 0.5) * 9;
     const k = Math.floor(cyc), t = cyc - k, id = i * 13.7 + k * 3.1;
     const a = rand(id) * TAU, d = r * (0.5 + 0.5 * Math.sqrt(rand(id + 1)));
     const bx = x + Math.cos(a) * d, by = y + Math.sin(a) * d;
-    const size = r * (0.016 + 0.05 * rand(id + 2) ** 2) * (0.4 + t * 0.6);
+    const size = r * (0.024 + 0.07 * rand(id + 2) ** 2) * (0.4 + t * 0.6);
     if (t < 0.86) {
       ctx.beginPath();
       ctx.arc(bx, by, size, 0, TAU);
@@ -224,8 +241,8 @@ function vapour(ctx, dark, x, y, r, time, strength, n, speed, alpha) {
   }
   ctx.restore();
 }
-export const drawSteam = (ctx, x, y, r, time, strength = 1) => vapour(ctx, false, x, y, r, time, strength, 7, 0.38, 0.42);
-export const drawSmoke = (ctx, x, y, r, time, strength = 1) => vapour(ctx, true, x, y, r, time, strength, 9, 0.45, 0.8);
+export const drawSteam = (ctx, x, y, r, time, strength = 1) => vapour(ctx, false, x, y, r, time, strength, 8, 0.38, 0.6);
+export const drawSmoke = (ctx, x, y, r, time, strength = 1) => vapour(ctx, true, x, y, r, time, strength, 10, 0.45, 0.9);
 
 // ---------- one-shot particles ----------
 const CAP = 220;
@@ -284,8 +301,11 @@ export function createFx() {
           ctx.restore();
         } else if (p.kind === 'spark') {
           const g = p.size * 7 * (1 - t * 0.5);
+          ctx.globalCompositeOperation = 'lighter';
           stamp(ctx, ember(), p.x, p.y, g, g, 1 - t);
-          ctx.strokeStyle = '#ffe2a0';
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = 1 - t * t;
+          ctx.strokeStyle = '#ffd070';
           ctx.lineWidth = p.size * (1 - t * 0.6);
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);

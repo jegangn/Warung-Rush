@@ -40,15 +40,19 @@ export function sprite(id, s, o = {}, pad = 1.4) {
   const d = o.d == null ? 1 : Math.round(o.d * 8) / 8;
   const level = o.level == null ? 1 : Math.round(o.level * 10) / 10;
   const amount = o.amount == null ? 1 : Math.round(o.amount * 6) / 6;
-  const key = `${id}|${Math.round(s)}|${d}|${level}|${amount}|${o.seed ?? ''}|${o.variant ?? ''}|${pad}|${dpr}`;
+  // Every other option (liquid, foam, ice, variant, seed...) is part of the key; rot is applied by drawSprite.
+  const extra = JSON.stringify(o, (k, v) => (k === 'rnd' || k === 'rot' || k === 'alpha' || k === 'd' || k === 'level' || k === 'amount' ? undefined : typeof v === 'number' ? Math.round(v * 10) / 10 : v));
+  const key = `${id}|${Math.round(s)}|${d}|${level}|${amount}|${extra}|${pad}|${dpr}`;
   let c = cache.get(key);
   if (!c) {
     const side = s * pad * dpr;
     c = makeCanvas(side, side);
     const g = c.getContext('2d');
     g.scale(dpr, dpr);
-    paint(g, id, (s * pad) / 2, (s * pad) / 2, s, { ...o, d, level, amount });
+    paint(g, id, (s * pad) / 2, (s * pad) / 2, s, { ...o, d, level, amount, rot: 0 });
     c.logical = s * pad;
+    // Oldest first out, so a long session cannot grow the cache without limit.
+    if (cache.size > 500) for (const k of [...cache.keys()].slice(0, 120)) cache.delete(k);
     cache.set(key, c);
   }
   return c;

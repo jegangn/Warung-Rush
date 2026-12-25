@@ -350,7 +350,7 @@ register('appliance_pot', (ctx, s, o) => {
     // Scum line left as the stock reduced
     for (let i = 0; i < 90; i++) {
       const a = o.rnd() * TAU, q = B * (1.01 + o.rnd() * 0.06), r = s * (0.002 + o.rnd() * 0.005);
-      ellipse(g, Math.cos(a) * q, Math.sin(a) * q, r * 1.6, r, a);
+      ellipse(g, Math.cos(a) * q, Math.sin(a) * q, r * 1.6, r * 0.7, a + Math.PI / 2);
       g.fillStyle = 'rgba(120,76,30,0.5)';
       g.fill();
     }
@@ -456,7 +456,8 @@ register('appliance_steamer', (ctx, s, o) => {
       // Damp patches from years of steaming
       texture(q, -I, -I, I * 2, I * 2, noiseTex(512, 78, 85, 85, 1.8), 0.45, 'soft-light');
       ellipse(q, 0, 0, I, I);
-      bevel(q, I * 0.24, I, 0.22, 0.6, true);
+      bevel(q, I * 0.07, I, 0.25, 0.6, true);
+      shade(q, -I * 0.62, -I * 0.62, I * 0.85, I * 0.4, 0.55, -0.78);
       q.restore();
       ring(q, I, R * 0.016, 0.7, 0.6, true);
       gloss(q, -R * 0.65, -R * 0.65, R * 0.24, R * 0.03, -0.78, 0.6);
