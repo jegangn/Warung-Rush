@@ -1,4 +1,4 @@
-const CACHE = 'warung-rush-2-v4';
+const CACHE = 'warung-rush-2-v5';
 // precache:start (written by tools/precache.mjs)
 const ASSETS = [
   './',
@@ -10,6 +10,24 @@ const ASSETS = [
   'icons/apple-touch-icon.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'audio/bell.mp3',
+  'audio/boil.mp3',
+  'audio/chop.mp3',
+  'audio/clank.mp3',
+  'audio/coin.mp3',
+  'audio/crowd.mp3',
+  'audio/dishes.mp3',
+  'audio/fry.mp3',
+  'audio/grill.mp3',
+  'audio/ignite.mp3',
+  'audio/lid.mp3',
+  'audio/paper.mp3',
+  'audio/pour.mp3',
+  'audio/printer.mp3',
+  'audio/rain.mp3',
+  'audio/sizzle.mp3',
+  'audio/tear.mp3',
+  'audio/till.mp3',
   'js/app/router.js',
   'js/app/save.js',
   'js/app/stage.js',
@@ -112,7 +130,7 @@ async function networkFirst(e) {
   return hit;
 }
 
-async function cacheFirst(e) {
+async function cacheFirst(e, wait = inTime) {
   const cache = await caches.open(CACHE);
   const hit = await cache.match(e.request);
   if (hit) return hit;
@@ -121,7 +139,7 @@ async function cacheFirst(e) {
     return res;
   });
   e.waitUntil(net.catch(() => {})); // slow fonts still arrive for next time
-  return inTime(net);
+  return wait(net);
 }
 
 self.addEventListener('fetch', (e) => {
@@ -129,5 +147,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   const own = url.origin === location.origin;
   if (FONT_HOSTS.includes(url.hostname) || (own && url.pathname.includes('/icons/'))) e.respondWith(cacheFirst(e));
+  // no time limit: the game plays its synthesised sound until the recording arrives
+  else if (own && url.pathname.endsWith('.mp3')) e.respondWith(cacheFirst(e, (net) => net));
   else if (own && (e.request.mode === 'navigate' || /\.(js|css|json)$/.test(url.pathname))) e.respondWith(networkFirst(e));
 });

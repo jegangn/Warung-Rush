@@ -1,5 +1,6 @@
-// Kitchen sound engine: everything is synthesised with Web Audio, no audio files.
-// Loops are looping noise/texture buffers of unrelated lengths, so they need no timers and never audibly repeat.
+// Kitchen sound engine. Recordings (audio/*.mp3, see CREDITS.md) load in the background after the first tap.
+// Until one is decoded, or if it never is, the synthesised version of that sound plays instead.
+// Synthesised loops are looping noise/texture buffers of unrelated lengths, so they need no timers and never audibly repeat.
 
 const MUSIC_GAIN = 0.12;
 const MAX_VOICES = 48;
@@ -227,19 +228,62 @@ const SHOTS = {
   }],
 };
 
+// ---------------------------------------------------------------- recordings
+
+// loops: file name = loop name -> gain at level 1
+const LOOP_GAIN = { __proto__: null, sizzle: 1.3, fry: 0.9, boil: 0.8, grill: 1, rain: 0.8, crowd: 0.55 };
+const SAMPLES = [...Object.keys(LOOP_GAIN), 'chop', 'pour', 'bell', 'printer', 'dishes', 'ignite', 'coin', 'till', 'clank', 'lid', 'paper', 'tear'];
+const OVERLAP = 0.8; // seconds of cross-fade between two passes of a loop
+const FADE_IN = Float32Array.from({ length: 33 }, (_, i) => Math.sin((i / 32) * Math.PI / 2));
+const FADE_OUT = FADE_IN.slice().reverse();
+
+// a short piece from anywhere in the sizzle loop, shaped like food hitting hot oil
+const burst = (v, at, dur, peak, opts) => v.clip('sizzle', at, { from: rnd(0, 7), dur, peak, attack: 0.008, hold: 0.12, ...opts });
+
+// One-shots with a recording: name -> [files, default seconds, gain, build(v)], same shape as SHOTS.
+// v.clip(file, at, { from, dur, peak, rate, attack, hold, filter: [type, Hz, to Hz, Q] })   without dur: to the end of the file
+const REAL = {
+  __proto__: null,
+  chop: [['chop'], 0.24, 1, (v) => v.clip('chop', 0, { from: 0.35 * Math.floor(rnd(0, 3)), dur: 0.24 })], // three chops, 0.35 s apart
+  pour: [['pour'], 0.4, 0.8, (v) => v.clip('pour', 0, { from: rnd(0, 1.2), dur: 0.4, attack: 0.05, hold: 0.7 })],
+  tarik: [['pour'], 0.9, 1, (v) => v.clip('pour', 0, { from: rnd(0, 1.2), dur: 0.9, rate: 1.12, attack: 0.12, hold: 0.65, filter: ['lowpass', 900, 7000, 0.8] })],
+  toss: [['sizzle'], 0.6, 1, (v) => { v.noise(0, 0.17, 0.35, 1500, { to: 3400, q: 2.5, attack: 0.03, hold: 0.4 }); burst(v, 0.1, 0.5, 2.6); }],
+  flip: [['sizzle'], 0.42, 1, (v) => { thud(v, 0, 0.5, 190, 0.09); v.noise(0, 0.035, 0.7, 1700, { q: 0.6 }); burst(v, 0.02, 0.4, 2.6); }],
+  sizzle_in: [['sizzle'], 0.6, 1, (v) => { v.noise(0, 0.05, 0.3, 1800, { q: 0.6 }); burst(v, 0, 0.6, 3.4, { hold: 0.2 }); }],
+  pull: [['lid'], 0.35, 0.5, (v) => v.clip('lid', 0, { rate: rnd(0.75, 1) })],
+  burnt: [['sizzle'], 0.8, 1, (v) => burst(v, 0, 0.8, 3.5, { rate: 0.5, attack: 0.05, hold: 0.3, filter: ['lowpass', 2200, 900, 0.5] })],
+  bell: [['bell'], 2.9, 0.8, (v) => v.clip('bell', 0)],
+  rush: [['bell'], 2.9, 0.8, (v) => { v.clip('bell', 0, { dur: 0.24 }); v.clip('bell', 0.2, { dur: 0.24 }); v.clip('bell', 0.4); }],
+  docket: [['printer'], 1.06, 0.7, (v) => v.clip('printer', 0)],
+  serve_sempurna: [['bell', 'lid'], 2.9, 0.9, (v) => { v.clip('lid', 0, { peak: 0.5 }); v.clip('bell', 0.09); }],
+  serve_sedap: [['bell', 'lid'], 2.9, 0.55, (v) => { v.clip('lid', 0, { peak: 0.8 }); v.clip('bell', 0.09, { filter: ['lowpass', 5000] }); }],
+  serve_bolehlah: [['bell', 'lid'], 2.9, 0.4, (v) => { v.clip('lid', 0); v.clip('bell', 0.09, { peak: 0.8, dur: 1.2, filter: ['lowpass', 2600] }); }],
+  serve_gagal: [['clank'], 0.72, 0.9, (v) => v.clip('clank', 0, { rate: 0.85, filter: ['lowpass', 900] })],
+  expire: [['tear'], 0.6, 0.8, (v) => { v.clip('tear', 0, { rate: 0.8 }); v.tone(0.16, 0.44, 0.22, 175, { to: 130, attack: 0.02 }); }],
+  coin: [['coin'], 0.36, 0.9, (v) => v.clip('coin', 0)],
+  buy: [['till'], 0.9, 0.7, (v) => v.clip('till', 0)],
+  wash: [['dishes', 'pour'], 1.3, 0.8, (v) => { v.clip('dishes', 0); v.clip('pour', 0, { from: rnd(0, 1.2), dur: 1.3, peak: 0.35, attack: 0.1, hold: 0.6 }); }],
+  gas: [['clank'], 0.9, 0.8, (v) => { v.clip('clank', 0); v.noise(0.2, 0.5, 0.2, 4000, { ...HIGH, attack: 0.05, hold: 0.4 }); }],
+  page: [['paper'], 0.82, 0.6, (v) => v.clip('paper', 0)],
+  ignite: [['ignite'], 1.3, 0.5, (v) => v.clip('ignite', 0)],
+};
+
 // ---------------------------------------------------------------- engine
 
-export function createAudio() {
+// folder: where the recordings are, relative to the page
+export function createAudio(folder = 'audio/') {
   const vol = { sfx: 1, music: 1 };
   const voices = new Set();
   const loops = new Map(); // name -> { rack, level, timer }
   const lastPlayed = new Map();
   const warned = new Set();
   const cache = {};
+  const samples = new Map(); // name -> { buffer, start: seconds of silence the MP3 encoder left in front }
   let ctx = null;
   let bus = null;
   let song = null;
   let unlockedAt = 0;
+  let loading = false;
 
   function warnUnknown(kind, name) {
     const key = `${kind} "${String(name)}"`;
@@ -258,6 +302,33 @@ export function createAudio() {
     return cache[name];
   }
 
+  async function loadSample(name) {
+    try {
+      const res = await fetch(`${folder}${name}.mp3`);
+      if (!res.ok) return;
+      const data = await res.arrayBuffer();
+      // old Safari has only the callbacks and returns nothing
+      const buffer = await new Promise((ok, no) => { ctx.decodeAudioData(data, ok, no)?.catch?.(no); });
+      const start = Math.max(0, buffer.getChannelData(0).findIndex((x) => Math.abs(x) > 0.01)) / buffer.sampleRate;
+      samples.set(name, { buffer, start });
+      const l = loops.get(name);
+      if (l?.level) { // the synthesised version is playing: cross over to the recording
+        const old = l.rack;
+        l.rack = makeLoop(name);
+        for (const [rack, level] of [[old, 0], [l.rack, l.level]]) rack.out.gain.setTargetAtTime(level, ctx.currentTime, FADE_TAU);
+        setTimeout(old.free, 400);
+      }
+    } catch { /* offline or damaged: the synthesised version stays */ }
+  }
+
+  function loadSamples() {
+    if (loading) return;
+    loading = true;
+    const todo = SAMPLES.filter((name) => !samples.has(name));
+    const worker = async () => { while (todo.length) await loadSample(todo.shift()); };
+    Promise.all([worker(), worker(), worker()]).then(() => { loading = false; });
+  }
+
   const hz = (f) => Math.min(Math.max(f, 10), ctx.sampleRate * 0.45);
 
   // A group of nodes behind one gain, freed together.
@@ -265,9 +336,9 @@ export function createAudio() {
     const out = ctx.createGain();
     out.gain.value = level;
     out.connect(dest);
-    const nodes = [out];
-    const sources = [];
-    const keep = (n) => { nodes.push(n); return n; };
+    const nodes = new Set([out]);
+    const sources = new Set();
+    const keep = (n) => { nodes.add(n); return n; };
     const r = {
       out, dest, sources,
       gain(value, to = out) { const g = keep(ctx.createGain()); g.gain.value = value; g.connect(to); return g; },
@@ -280,12 +351,12 @@ export function createAudio() {
       source(name, rate) {
         const s = keep(ctx.createBufferSource());
         s.buffer = buffer(name); s.loop = true; s.playbackRate.value = rate;
-        sources.push(s);
+        sources.add(s);
         return s;
       },
       // endless sources, for loops
       run(name, rate) { const s = r.source(name, rate); s.start(0, Math.random() * s.buffer.duration); return s; },
-      osc(type, freq) { const o = keep(ctx.createOscillator()); o.type = type; o.frequency.value = freq; sources.push(o); o.start(); return o; },
+      osc(type, freq) { const o = keep(ctx.createOscillator()); o.type = type; o.frequency.value = freq; sources.add(o); o.start(); return o; },
       mod(param, name, rate, depth) { const g = keep(ctx.createGain()); g.gain.value = depth; r.run(name, rate).connect(g).connect(param); },
       layer(name, rate, level, filters, mod) {
         const g = r.gain(level);
@@ -293,6 +364,32 @@ export function createAudio() {
         let n = r.run(name, rate);
         for (const [type, freq, q] of filters) n = n.connect(r.filter(type, freq, q));
         n.connect(g);
+      },
+      // A recording without end: passes from a random point to the end of the file, each cross-faded into the next.
+      // Two are always scheduled and the end of one adds another, so there is no timer to starve.
+      recording(buf, level) {
+        let next = ctx.currentTime;
+        const pass = (first) => {
+          const from = rnd(0.05, buf.duration * 0.3);
+          const dur = buf.duration - from - 0.05;
+          const s = keep(ctx.createBufferSource());
+          const g = r.gain(level);
+          s.buffer = buf;
+          sources.add(s);
+          const t = Math.max(next, ctx.currentTime);
+          if (!first) g.gain.setValueCurveAtTime(FADE_IN.map((x) => x * level), t, OVERLAP);
+          g.gain.setValueCurveAtTime(FADE_OUT.map((x) => x * level), t + dur - OVERLAP, OVERLAP);
+          s.connect(g);
+          s.start(t, from, dur);
+          s.onended = () => {
+            sources.delete(s);
+            for (const n of [s, g]) { n.disconnect(); nodes.delete(n); }
+            pass();
+          };
+          next = t + dur - OVERLAP;
+        };
+        pass(true);
+        pass();
       },
       free() {
         for (const s of sources) { s.onended = null; try { s.stop(); } catch { /* already stopped */ } s.disconnect(); }
@@ -309,7 +406,7 @@ export function createAudio() {
     const v = { dest, out: r.out, end() { if (voices.delete(v)) r.free(); } };
     voices.add(v);
 
-    function schedule(src, first, at, dur, peak, attack, hold) {
+    function schedule(src, first, at, dur, peak, attack, hold, from) {
       const t = t0 + at * stretch;
       const d = dur * stretch;
       const a = Math.min(attack, d / 2);
@@ -321,7 +418,7 @@ export function createAudio() {
       first.connect(g);
       live++;
       src.onended = () => { if (--live === 0) v.end(); };
-      if (src.buffer) src.start(t, Math.random() * src.buffer.duration);
+      if (src.buffer) src.start(t, from ?? Math.random() * src.buffer.duration);
       else src.start(t);
       src.stop(t + d + 0.01);
     }
@@ -334,7 +431,7 @@ export function createAudio() {
     v.tone = (at, dur, peak, freq, { to, type = 'sine', attack = 0.002 } = {}) => {
       const o = ctx.createOscillator();
       o.type = type;
-      r.sources.push(o);
+      r.sources.add(o);
       sweep(o.frequency, freq, to, at, dur);
       schedule(o, o, at, dur, peak, attack, 0);
     };
@@ -344,7 +441,32 @@ export function createAudio() {
       sweep(f.frequency, freq, to, at, dur);
       schedule(s, s.connect(f), at, dur, peak, attack, hold);
     };
+    v.clip = (name, at, { from = 0, dur, peak = 1, rate: speed = 1, attack = 0.002, hold = 0.9, filter } = {}) => {
+      const { buffer: buf, start } = samples.get(name);
+      const s = ctx.createBufferSource();
+      s.buffer = buf;
+      s.playbackRate.value = speed * rate;
+      r.sources.add(s);
+      const left = (buf.duration - start - from) / (speed * rate) / stretch;
+      const d = Math.min(dur ?? left, left);
+      let last = s;
+      if (filter) {
+        const [type, freq, to, q = 0.5] = filter;
+        const f = r.filter(type, freq, q);
+        sweep(f.frequency, freq, to, at, d);
+        last = s.connect(f);
+      }
+      schedule(s, last, at, d, peak, attack, hold, start + from);
+    };
     return v;
+  }
+
+  function makeLoop(name) {
+    const rack = makeRack(bus.loops, 0);
+    const sample = samples.get(name);
+    if (sample) rack.recording(sample.buffer, LOOP_GAIN[name]);
+    else LOOPS[name](rack);
+    return rack;
   }
 
   // While the context is suspended its clock stands still and sounds would pile up and all fire on resume.
@@ -375,6 +497,7 @@ export function createAudio() {
     const gain = (value, to) => { const g = c.createGain(); g.gain.value = value; g.connect(to); return g; };
     bus = { sfx: gain(vol.sfx, limiter), loops: gain(vol.sfx, limiter), music: gain(vol.music * MUSIC_GAIN, limiter) };
     ctx = c;
+    loadSamples();
   }
 
   function stopLoop(name) {
@@ -475,7 +598,7 @@ export function createAudio() {
     hide(hidden) {
       if (!ctx) return;
       if (hidden) ctx.suspend()?.catch?.(() => {});
-      else this.unlock();
+      else { this.unlock(); loadSamples(); } // again for those that failed
     },
 
     // Remembered before unlock(), so saved settings can be applied at start-up.
@@ -490,27 +613,27 @@ export function createAudio() {
 
     // opts: gain (multiplier), rate (pitch multiplier), duration (seconds, stretches the sound)
     play(name, opts) {
-      const shot = SHOTS[name];
-      if (!shot) return warnUnknown('sound', name);
+      if (!SHOTS[name]) return warnUnknown('sound', name);
       if (!audible() || voices.size >= MAX_VOICES) return;
       const now = performance.now();
       if (now - (lastPlayed.get(name) ?? -Infinity) < REPEAT_GAP_MS) return;
       lastPlayed.set(name, now);
-      const [secs, level, make] = shot;
+      const real = REAL[name]?.[0].every((file) => samples.has(file));
+      const [secs, level, make] = real ? REAL[name].slice(1) : SHOTS[name];
       const stretch = num(opts?.duration, secs, 0.02, 10) / secs;
-      make(makeVoice(bus.sfx, level * num(opts?.gain, 1, 0, 2), ctx.currentTime + 0.003, num(opts?.rate, 1, 0.25, 4), stretch));
+      // no two plays are quite the same: ±1.5 dB, ±4 % pitch
+      const gain = level * num(opts?.gain, 1, 0, 2) * 10 ** (rnd(-1.5, 1.5) / 20);
+      make(makeVoice(bus.sfx, gain, ctx.currentTime + 0.003, num(opts?.rate, 1, 0.25, 4) * rnd(0.96, 1.04), stretch));
     },
 
     loop(name, level) {
-      const make = LOOPS[name];
-      if (!make) return warnUnknown('loop', name);
+      if (!LOOPS[name]) return warnUnknown('loop', name);
       if (!ctx) return;
       level = num(level, 0, 0, 1);
       let l = loops.get(name);
       if (!l) {
         if (level === 0) return;
-        l = { rack: makeRack(bus.loops, 0), level: 0, timer: 0 };
-        make(l.rack);
+        l = { rack: makeLoop(name), level: 0, timer: 0 };
         loops.set(name, l);
       }
       if (l.level === level) return;
@@ -524,6 +647,15 @@ export function createAudio() {
       if (!ctx || !!on === !!song) return;
       if (on) song = startSong();
       else { song(); song = null; }
+    },
+
+    // For audio-test.html: the recordings that are ready, and the sounds that play one.
+    status() {
+      const ready = (name) => samples.has(name);
+      return {
+        samples: Object.fromEntries(SAMPLES.map((n) => [n, { ok: ready(n), seconds: +(samples.get(n)?.buffer.duration ?? 0).toFixed(2) }])),
+        real: [...Object.keys(LOOP_GAIN).filter(ready), ...Object.keys(REAL).filter((n) => REAL[n][0].every(ready))],
+      };
     },
 
     stopAll() {

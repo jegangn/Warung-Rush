@@ -49,7 +49,7 @@ test('writeSave then loadSave round-trips', () => {
   save.rm = 120;
   save.upgrades.bay = 2;
   save.dishes.push('murtabak');
-  save.settings.music = 0;
+  save.settings.music = 0.5;
   save.seen.techniques.push('toss');
   save.lastMenu.v1d1 = ['teh_tarik', 'nasi_lemak'];
   writeSave(save);
@@ -70,6 +70,24 @@ test.each([
 test('steel chosen in a new save stays chosen', () => {
   const save = defaultSave();
   save.cosmetics.counter = 'counter_steel';
+  writeSave(save);
+  expect(loadSave()).toEqual(save);
+});
+
+test('an older save has its music switched off once, and the player can turn it back on', () => {
+  localStorage.setItem(KEY, JSON.stringify({ v: 1, settings: { sfx: 0.5, music: 0.8 }, seen: { intro: ['tutorial'] } }));
+  const save = loadSave();
+  expect(save.settings).toMatchObject({ sfx: 0.5, music: 0 });
+  expect(save.seen.intro).toEqual(['tutorial', 'audio2']);
+  save.settings.music = 0.6;
+  writeSave(save);
+  expect(loadSave()).toEqual(save);
+});
+
+test('music turned on in a new save stays on', () => {
+  const save = defaultSave();
+  expect(save.settings.music).toBe(0);
+  save.settings.music = 1;
   writeSave(save);
   expect(loadSave()).toEqual(save);
 });

@@ -8,8 +8,8 @@ export function defaultSave() {
     upgrades: {},
     dishes: [],
     cosmetics: { counter: 'venue', plates: 'classic', owned: ['venue', 'classic'] }, // 'venue': the venue's own counter
-    settings: { sfx: 1, music: 1, santai: false, hints: true, lefty: false },
-    seen: { techniques: [], intro: [] },
+    settings: { sfx: 1, music: 0, santai: false, hints: true, lefty: false },
+    seen: { techniques: [], intro: ['audio2'] },
     endless: {},
     lastMenu: {},
   };
@@ -26,7 +26,12 @@ function merge(base, saved) {
 
 // Saves from before 'venue' existed store 'counter_steel' both for "never chose" and for "chose steel".
 // Without a bought counter it can only mean the first.
-function migrate(save) {
+function migrate(save, saved) {
+  // The music is off by default since the recorded sounds came in ('audio2'). Older saves are switched once.
+  if (!saved.seen?.intro?.includes?.('audio2')) {
+    save.settings = { ...save.settings, music: 0 };
+    save.seen = { ...save.seen, intro: [...save.seen.intro.filter((x) => x !== 'audio2'), 'audio2'] };
+  }
   // A damaged medal entry (null, a number) would crash every screen that reads medals.
   save.medals = Object.fromEntries(Object.entries(save.medals).filter(([, m]) => m && typeof m === 'object'));
   const { counter, owned } = save.cosmetics;
@@ -38,7 +43,7 @@ function migrate(save) {
 export function loadSave() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved?.v === 1) return migrate(merge(defaultSave(), saved));
+    if (saved?.v === 1) return migrate(merge(defaultSave(), saved), saved);
   } catch (e) {
     console.warn('Save could not be read, starting fresh', e);
   }

@@ -10,12 +10,15 @@
   h2 { font-size: 16px; margin: 24px 0 8px; }
   button { font: inherit; padding: 12px 16px; margin: 0 6px 8px 0; background: #34383c; color: #fff; border: 1px solid #555; border-radius: 4px; }
   label { display: flex; align-items: center; gap: 12px; min-height: 40px; }
-  label span { width: 80px; }
+  label span { width: 100px; }
+  .real { font-weight: 700; }
+  .real::before { content: '\2022\00a0'; }
   input[type=range] { width: 320px; max-width: 60vw; }
 </style>
 </head>
 <body>
 <h1>Audio test</h1>
+<p>Bold with a dot: plays a recording. Plain: synthesised.</p>
 <h2>One-shots</h2><div id="shots"></div>
 <h2>Loops</h2><div id="loops"></div>
 <h2>Music and volume</h2>
@@ -35,7 +38,7 @@ for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => audi
 
 for (const name of SHOTS) {
   const b = document.createElement('button');
-  b.textContent = name;
+  b.textContent = b.dataset.sound = name;
   b.onclick = () => { audio.unlock(); audio.play(name); };
   $('shots').append(b);
 }
@@ -45,6 +48,7 @@ function slider(parent, name, value, oninput) {
   input.value = value;
   input.oninput = () => { audio.unlock(); oninput(+input.value); };
   label.append(Object.assign(document.createElement('span'), { textContent: name }), input);
+  if (parent === 'loops') label.firstChild.dataset.sound = name;
   $(parent).append(label);
   return input;
 }
@@ -54,7 +58,13 @@ slider('volumes', 'music', 1, (music) => audio.setVolumes({ music }));
 $('music').onchange = (e) => { audio.unlock(); audio.music(e.target.checked); };
 $('stop').onclick = () => { audio.stopAll(); $('music').checked = false; for (const i of loopInputs) i.value = 0; };
 
-// Returns the names that threw or that audio.js does not know. Expected: [].
+setInterval(() => {
+  const { real } = audio.status();
+  for (const n of document.querySelectorAll('[data-sound]')) n.classList.toggle('real', real.includes(n.dataset.sound));
+}, 500);
+
+// failed: names that threw or that audio.js does not know, expected []. samples: every recording, ok = decoded.
+// fallbackWhenMissing: everything still plays with the recordings out of reach.
 window.selfTest = async () => {
   const failed = [];
   const attempt = (name, fn) => { try { fn(); } catch (e) { failed.push(name); console.warn(name, e); } };
@@ -72,14 +82,37 @@ window.selfTest = async () => {
   attempt('unlock', () => a.unlock());
   everything();
   await wait(200);
+  for (let i = 0; i < 100 && !Object.values(a.status().samples).every((s) => s.ok); i++) await wait(100);
+  everything(); // now with the recordings, on top of the loops that crossed over
+  await wait(500);
   for (const n of LOOPS) attempt(n, () => a.loop(n, 0));
   attempt('music off', () => a.music(false));
   for (let i = 0; i < 100; i++) attempt('spam', () => { a.play('bell'); a.loop('sizzle', (i % 10) / 10); });
   attempt('odd options', () => a.play('pour', { gain: NaN, rate: 99, duration: 2 }));
   attempt('stopAll', () => a.stopAll());
   await wait(700); // let the fade-out timers run
+  const { samples, real } = a.status();
+  for (const n of SHOTS) { attempt(n, () => a.play(n)); await wait(30); }
+
+  const before = failed.length;
+  const realFetch = window.fetch;
+  window.fetch = (url, ...rest) => (String(url).startsWith('nowhere/') ? Promise.reject(new TypeError('offline')) : realFetch(url, ...rest));
+  let silent = true;
+  for (const folder of ['nowhere/', 'data:,']) { // out of reach, and not a sound file
+    const b = createAudio(folder);
+    attempt(`unlock ${folder}`, () => b.unlock());
+    await wait(400);
+    for (const n of SHOTS) attempt(`${n} ${folder}`, () => b.play(n));
+    for (const n of LOOPS) attempt(`${n} ${folder}`, () => b.loop(n, 0.5));
+    await wait(200);
+    silent &&= b.status().real.length === 0;
+    attempt(`stopAll ${folder}`, () => b.stopAll());
+  }
+  window.fetch = realFetch;
+  a.stopAll();
+  await wait(500);
   console.warn = warn;
-  return failed;
+  return { failed, samples, real, fallbackWhenMissing: silent && failed.length === before };
 };
 </script>
 </body>

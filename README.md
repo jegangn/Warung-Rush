@@ -2,7 +2,7 @@
 
 A Malaysian cooking game for the browser. You take over your grandfather's stall and cook through 5 venues and 40 days: read the dockets, build each dish the way it is really made, keep the batch food fresh and the kitchen clean. There is also a shop, a recipe book with practice mode, an endless mode per venue and a relaxed mode where customers never lose patience.
 
-It is made for an iPad held sideways, and works with a mouse, a keyboard or a phone in landscape. All pictures and sounds are made in code. There is no build step and nothing to install.
+It is made for an iPad held sideways, and works with a mouse, a keyboard or a phone in landscape. All pictures are made in code. Most sounds are public-domain recordings, listed in [CREDITS.md](CREDITS.md); the rest are made in code. There is no build step and nothing to install.
 
 ## Run it
 
@@ -36,6 +36,7 @@ js/core/                game rules: service (one day), grading, progress, bot. N
 js/data/                dishes, ingredients, batches, venues, days, upgrades, technique cards
 js/art/                 paint toolkit, registry, effects, composition; painters/ holds the pictures
 js/audio/               sound engine
+audio/                  recordings; the engine makes its own version of any that is missing
 js/ui/screens/          one file per screen
 js/ui/kitchen/          parts of the kitchen screen
 sw.js, manifest.json    offline play and install
@@ -43,7 +44,7 @@ tests/, tools/          tests and developer tools
 docs/                   design, plan and the list of art ids
 ```
 
-After adding, moving or removing a module, stylesheet or icon, run `node tools/precache.mjs`. It updates the offline file list in `sw.js`, and a test fails if you forget. When you release, also raise the version in `CACHE` at the top of `sw.js`.
+After adding, moving or removing a module, stylesheet, icon or recording, run `node tools/precache.mjs`. It updates the offline file list in `sw.js`, and a test fails if you forget. When you release, also raise the version in `CACHE` at the top of `sw.js`.
 
 ## How the art works
 

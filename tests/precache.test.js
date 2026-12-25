@@ -18,6 +18,14 @@ test('every module reachable from js/main.js is precached', () => {
   expect(reachable.filter((f) => !listed.includes(f))).toEqual([]);
 });
 
+test('every recording the sound engine asks for exists and is precached', () => {
+  const source = readFileSync(join(root, 'js/audio/audio.js'), 'utf8');
+  const [, loops] = source.match(/LOOP_GAIN = \{ __proto__: null, (.+) \}/);
+  const [, shots] = source.match(/SAMPLES = \[\.\.\.Object\.keys\(LOOP_GAIN\), (.+)\]/);
+  const names = [...[...loops.matchAll(/(\w+):/g)].map((m) => m[1]), ...[...shots.matchAll(/'(\w+)'/g)].map((m) => m[1])];
+  expect(listed.filter((f) => f.endsWith('.mp3'))).toEqual(names.map((n) => `audio/${n}.mp3`).sort());
+});
+
 test('the list in sw.js is current (run: node tools/precache.mjs)', () => {
   expect(listed).toEqual(files());
 });

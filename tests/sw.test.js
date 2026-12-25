@@ -58,6 +58,15 @@ test('after one file came from the cache, the rest of the load does too', async 
   expect(await sw.get('js/main.js')).toBe('old');
 });
 
+test('recordings come from the cache, or from a network that may be slow', async () => {
+  let calls = 0;
+  const slow = async () => { calls++; await new Promise((r) => setTimeout(r, 60)); return new Response('sound'); };
+  const sw = worker(slow); // the worker's own time limit is 20 ms here
+  expect(await sw.get('audio/bell.mp3')).toBe('sound');
+  expect(await sw.get('audio/bell.mp3')).toBe('sound');
+  expect(calls).toBe(1);
+});
+
 test('fonts are kept once they load, failed answers are not', async () => {
   let status = 500;
   const sw = worker(async () => new Response('font', { status })), url = 'https://fonts.gstatic.com/a.woff2';

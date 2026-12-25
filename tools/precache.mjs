@@ -1,5 +1,5 @@
 // Dev tool: rewrites the precache list in sw.js with every file the game loads.
-// Usage: node tools/precache.mjs   (run it after adding, moving or removing a module, stylesheet or icon)
+// Usage: node tools/precache.mjs   (run it after adding, moving or removing a module, stylesheet, icon or recording)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +21,7 @@ export function modules(entry = 'js/main.js') {
 
 const folder = (dir, ext) => fs.readdirSync(path.join(root, dir)).filter((f) => f.endsWith(ext)).sort().map((f) => `${dir}/${f}`);
 
-export const files = () => ['./', 'index.html', 'manifest.json', ...folder('css', '.css'), ...folder('icons', '.png'), ...modules()];
+export const files = () => ['./', 'index.html', 'manifest.json', ...folder('css', '.css'), ...folder('icons', '.png'), ...folder('audio', '.mp3'), ...modules()];
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const sw = path.join(root, 'sw.js'), old = fs.readFileSync(sw, 'utf8'), list = files();
