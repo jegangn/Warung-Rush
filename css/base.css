@@ -45,10 +45,12 @@ button, input { font: inherit; color: inherit; }
   width: 1600px;
   height: 900px;
   transform-origin: 0 0;
-  overflow: hidden;
   touch-action: none;
 }
-.screen { position: absolute; inset: 0; }
+/* The surface carries on past the stage edge where the screen is not 16:9 (js/app/stage.js). */
+#backdrop { position: absolute; left: -280px; top: -170px; width: 2160px; height: 1240px; pointer-events: none; }
+#backdrop canvas { display: block; }
+.screen { position: absolute; inset: 0; overflow: hidden; }
 
 /* The page never scrolls: a list that must scroll opts in with this class. */
 .scroll { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }

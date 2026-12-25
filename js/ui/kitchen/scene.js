@@ -5,7 +5,7 @@ import { paint, drawSprite } from '../../art/registry.js';
 import { TAU, clamp, lerp, hash, mix, roundRect, ellipse, shade, lin, bevel } from '../../art/paint.js';
 import { drawVessel, drawBay, drawWell, PAN } from '../../art/compose.js';
 import { createFx, drawPour, drawShade, drawSteam, setFxQuality } from '../../art/fx.js';
-import { stageScale } from '../../app/stage.js';
+import { stageScale, setBackdrop } from '../../app/stage.js';
 import { APPLIANCES, BATCHES, DISHES, INGREDIENTS } from '../../data/index.js';
 import { canvasEl } from '../widgets.js';
 import { KETTLE_TIP } from './tools.js';
@@ -139,6 +139,7 @@ export function createScene({ root, service, layout: L, venue, save }) {
   const fx = createFx();
   const layers = {};
   const counter = save.cosmetics.counter === 'venue' ? venue.counter : save.cosmetics.counter;
+  setBackdrop({ base: counter, wall: { id: 'tile_wall', h: 172 } });
   const plateSet = save.cosmetics.plates.replace('plates_', '');
 
   let time = 0;

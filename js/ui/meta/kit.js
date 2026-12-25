@@ -3,6 +3,7 @@ import { el, onTap, canvasEl } from '../widgets.js';
 import { paint, drawSprite } from '../../art/registry.js';
 import { makeCanvas } from '../../art/paint.js';
 import { dishIcon } from '../../art/compose.js';
+import { setBackdrop } from '../../app/stage.js';
 import '../../art/painters/index.js';
 
 export const CATEGORY = { drink: 'Drinks', rice: 'Rice', noodle: 'Noodles', bread: 'Roti', grill: 'Grill', snack: 'Snacks', soup: 'Soup', dessert: 'Dessert' };
@@ -37,6 +38,7 @@ export function surface(id, w = 1600, h = 900, extra) {
   canvas.className = 'surface';
   paint(ctx, id, w / 2, h / 2, Math.max(w, h), { w, h });
   extra?.(ctx);
+  if (w === 1600 && h === 900) setBackdrop({ base: id });
   return canvas;
 }
 

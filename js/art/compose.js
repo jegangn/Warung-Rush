@@ -42,7 +42,9 @@ export function drawVessel(ctx, dish, x, y, s, { items = [], level = 0, foam = 0
     const alpha = gone?.has(it.art) ? 1 - clamp(level / 0.5) : 1;
     if (alpha <= 0.01) continue;
     const [px, py, size] = slot;
-    drawSprite(ctx, it.art, x + (px + n * size * 0.22) * s, y + (py + n * size * 0.16) * s, size * s, { d: it.d ?? 1, alpha, seed: n ? hash(it.art) + n : undefined });
+    // A second helping sits beside the first, unless it is big (a ladle of broth): then it goes on top, a little wider.
+    const big = size >= 0.6, off = big ? 0 : n * size;
+    drawSprite(ctx, it.art, x + (px + off * 0.22) * s, y + (py + off * 0.16) * s, size * (big && n ? 1.06 : 1) * s, { d: it.d ?? 1, alpha, seed: n ? hash(it.art) + n : undefined });
   }
 }
 

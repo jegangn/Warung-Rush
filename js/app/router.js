@@ -17,7 +17,10 @@ export function go(name, params = {}) {
 
   const root = document.createElement('section');
   root.className = `screen screen-${name}`;
-  document.getElementById('stage').replaceChildren(root);
+  // Keep #backdrop (the surface beyond the stage edge); swap only the screen.
+  const stage = document.getElementById('stage');
+  for (const old of stage.querySelectorAll(':scope > .screen')) old.remove();
+  stage.append(root);
 
   const me = (current = {});
   const unmount = screen.mount(root, params, app);

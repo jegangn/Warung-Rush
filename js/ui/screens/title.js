@@ -5,6 +5,7 @@ import { dishIcon } from '../../art/compose.js';
 import { drawSteam } from '../../art/fx.js';
 import { paint } from '../../art/registry.js';
 import { begin, nav, surface } from '../meta/kit.js';
+import { setBackdrop } from '../../app/stage.js';
 
 // [dish, centre x, centre y, size]
 const SPREAD = [
@@ -55,8 +56,10 @@ export function mount(root, params, app) {
     () => nav(app, name, { from: 'title' }));
   const points = medalPoints(save);
 
+  const top = surface('counter_wood', 1600, 900, counter);
+  setBackdrop({ base: 'counter_wood', wall: { id: 'tile_wall', h: 270 } });
   root.append(
-    surface('counter_wood', 1600, 900, counter),
+    top,
     vapour.canvas,
     el('div', { class: 'lamp' }),
     el('header', { class: 'signboard' },
