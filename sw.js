@@ -1,4 +1,4 @@
-const CACHE = 'warung-rush-2-v9';
+const CACHE = 'warung-rush-2-v10';
 // precache:start (written by tools/precache.mjs)
 const ASSETS = [
   './',
@@ -28,6 +28,7 @@ const ASSETS = [
   'audio/sizzle.mp3',
   'audio/tear.mp3',
   'audio/till.mp3',
+  'js/app/cloud.js',
   'js/app/router.js',
   'js/app/save.js',
   'js/app/stage.js',
@@ -56,6 +57,7 @@ const ASSETS = [
   'js/core/recipe.js',
   'js/core/rng.js',
   'js/core/service.js',
+  'js/core/sync.js',
   'js/data/appliances.js',
   'js/data/batches.js',
   'js/data/customers.js',

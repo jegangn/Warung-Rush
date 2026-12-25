@@ -41,7 +41,8 @@ async function run(name) {
     const page = await context.newPage();
     page.setDefaultTimeout(20000);
     const errors = [];
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()} (${m.location().url})`); });
+    // This test server has no save server: the game's one question to it is expected to fail.
+    page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('/api/save')) errors.push(`console: ${m.text()} (${m.location().url})`); });
     page.on('pageerror', (e) => errors.push(`page: ${e.stack ?? e.message}`));
 
     const screen = (id) => page.waitForSelector(`.screen-${id}`);

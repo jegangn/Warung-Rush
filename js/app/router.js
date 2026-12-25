@@ -10,6 +10,11 @@ export function registerScreen(name, screen) {
   screens[name] = screen;
 }
 
+/** Draw the current screen again if it is one of `names`: its save changed under it. */
+export function redraw(names) {
+  if (current && names.includes(current.name)) go(current.name, current.params);
+}
+
 export function go(name, params = {}) {
   const screen = screens[name];
   if (!screen) throw new Error(`Unknown screen: ${name}`);
@@ -26,7 +31,7 @@ export function go(name, params = {}) {
   }
   stage.append(root);
 
-  const me = (current = {});
+  const me = (current = { name, params });
   const unmount = screen.mount(root, params, app);
   // mount() may itself call go(): then this screen is already gone, so clean it up now.
   if (current === me) me.unmount = unmount;

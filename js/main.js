@@ -1,6 +1,7 @@
 import { initStage } from './app/stage.js';
 import { loadSave, writeSave } from './app/save.js';
-import { go, initRouter, registerScreen } from './app/router.js';
+import { go, initRouter, redraw, registerScreen } from './app/router.js';
+import { createCloud } from './app/cloud.js';
 import { setTapSound } from './ui/widgets.js';
 import * as title from './ui/screens/title.js';
 import * as map from './ui/screens/map.js';
@@ -32,8 +33,9 @@ const app = {
   go,
   save: loadSave(),
   commit(save) {
-    app.save = save;
-    writeSave(save);
+    app.save = { ...save, at: Date.now() };
+    writeSave(app.save);
+    app.cloud?.later();
   },
   audio: await loadAudio(),
 };
@@ -45,6 +47,12 @@ for (const type of ['pointerdown', 'pointerup', 'keydown']) {
   window.addEventListener(type, () => app.audio.unlock(), { capture: true });
 }
 document.addEventListener('visibilitychange', () => app.audio.hide(document.hidden));
+
+// Online save. A game merged in from another device shows at once on the screens that list progress.
+app.cloud = createCloud(app, () => redraw(['title', 'map', 'shop']));
+app.cloud.check().then(() => app.cloud.sync());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) app.cloud.sync(); });
+window.addEventListener('online', () => app.cloud.sync());
 
 window.__app = app; // dev tools (tools/shot.mjs --eval)
 initRouter(app);

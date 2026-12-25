@@ -57,6 +57,8 @@ export function setBackdrop(next) {
 
 let fitted = '';
 function fit() {
+  // While she types the save code the keyboard covers half the screen: leave the stage alone, iOS shows the field.
+  if (document.activeElement?.matches?.('input[type=text]')) return;
   if (window.scrollX || window.scrollY) window.scrollTo(0, 0); // iOS can leave the page scrolled after a turn
   const r = document.getElementById('viewport').getBoundingClientRect(), vv = window.visualViewport;
   // Fit what is really on screen. After a turn or a stray pinch, iOS can leave the page zoomed or shifted;
@@ -90,6 +92,7 @@ export function initStage() {
   };
   for (const type of ['resize', 'orientationchange', 'pageshow']) window.addEventListener(type, refit);
   document.addEventListener('visibilitychange', refit);
+  document.addEventListener('focusout', refit);
   window.visualViewport?.addEventListener('resize', refit);
   window.visualViewport?.addEventListener('scroll', refit);
   new ResizeObserver(refit).observe(document.getElementById('viewport')); // the notch insets change without an event

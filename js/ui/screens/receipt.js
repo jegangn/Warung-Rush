@@ -56,7 +56,7 @@ export function mount(root, params, app) {
   const verdict = endless ? el('div', { class: 'ink-stamp' }, `${score} ORDERS`)
     : result.medal ? el('div', { class: 'medal-stamp' }, medal(result.medal, 'huge'))
     : el('div', { class: 'ink-stamp' }, 'NO MEDAL');
-  const slip = el('div', { class: 'slip' }, lines, el('p', { class: 'mid thanks' }, 'THANK YOU, COME AGAIN'), el('p', { class: 'barcode' }));
+  const slip = el('div', { class: 'slip' }, lines, el('p', { class: 'mid thanks' }, 'THANK YOU, COME AGAIN'), el('p', { class: 'mid saved' }, 'GAME SAVED'), el('p', { class: 'barcode' }));
 
   // Printing, then the stamp. A tap anywhere jumps to the end.
   let stamped = false;

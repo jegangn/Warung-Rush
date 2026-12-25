@@ -14,6 +14,8 @@ export function defaultSave() {
     lastMenu: {},
     totals: { served: 0, happy: 0, perfect: 0, rushes: 0 }, // over the whole career
     ended: false, // the last day has a medal
+    at: 0, // when it was last written; online save keeps the money of whichever device played last
+    born: 0, // when it was started over; a newer game replaces an older one on every device
   };
 }
 
@@ -44,10 +46,13 @@ function migrate(save, saved) {
   return { ...save, cosmetics: { ...save.cosmetics, counter: counter === 'counter_steel' && !bought ? 'venue' : counter, owned: ['venue', ...owned] } };
 }
 
+/** A save from storage or from the server, made safe to use; null when it is not a save. */
+export const cleanSave = (saved) => (saved?.v === 1 ? migrate(merge(defaultSave(), saved), saved) : null);
+
 export function loadSave() {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved?.v === 1) return migrate(merge(defaultSave(), saved), saved);
+    const save = cleanSave(JSON.parse(localStorage.getItem(KEY)));
+    if (save) return save;
   } catch (e) {
     console.warn('Save could not be read, starting fresh', e);
   }
@@ -63,7 +68,7 @@ export function writeSave(save) {
 }
 
 export function resetSave() {
-  const save = defaultSave();
+  const save = { ...defaultSave(), at: Date.now(), born: Date.now() };
   writeSave(save);
   return save;
 }

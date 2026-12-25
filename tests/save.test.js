@@ -95,8 +95,11 @@ test('music turned on in a new save stays on', () => {
 
 test('resetSave stores and returns a fresh save', () => {
   writeSave({ ...defaultSave(), rm: 9 });
-  expect(resetSave()).toEqual(defaultSave());
-  expect(loadSave()).toEqual(defaultSave());
+  const fresh = resetSave();
+  // Stamped, so online save knows this game is newer than the one it replaces.
+  expect(fresh.born).toBeGreaterThan(0);
+  expect(fresh).toEqual({ ...defaultSave(), at: fresh.at, born: fresh.born });
+  expect(loadSave()).toEqual(fresh);
 });
 
 test('blocked or full storage does not throw', () => {
