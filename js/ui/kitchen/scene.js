@@ -53,6 +53,17 @@ export function makeLayout(bayCount, wellCount, lefty) {
 
 // ---------- small drawing helpers ----------
 
+/** fillText squeezed to `max` by hand: WebKit can drop text that is given a max width. */
+function fitText(ctx, text, x, y, max) {
+  const w = ctx.measureText(text).width;
+  if (w <= max) return ctx.fillText(text, x, y);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(max / w, 1);
+  ctx.fillText(text, 0, 0);
+  ctx.restore();
+}
+
 // A steel fixture let into the counter.
 function slab(ctx, { x, y, w, h }, dark, r = 10) {
   ctx.save();
@@ -95,7 +106,7 @@ export function plate(ctx, text, x, y, { size = 22, bg = '#23262a', fg = IVORY, 
   ctx.lineWidth = 1.2;
   ctx.stroke();
   ctx.fillStyle = fg;
-  ctx.fillText(text, x, y + size * 0.05, w - pad * 1.2);
+  fitText(ctx, text, x, y + size * 0.05, w - pad * 1.2);
   ctx.restore();
 }
 
@@ -352,7 +363,9 @@ export function createScene({ root, service, crowd, layout: L, venue, save }) {
       const mine = sel && item?.ticketId === sel.id;
       if (item && item.state !== 'loading' && view === bay) drawDial(ctx, bay, a, b, lit);
       // Whose food it is: a docket number in the corner, or the batch name under the pan.
-      if (item?.ticketId) plate(ctx, `#${item.ticketId}`, b.x - b.w / 2 + 34, 498, { size: 24, bg: mine ? TURMERIC : '#efe8d8', fg: '#22201c' });
+      // On a phone the lettering is bigger: the number gives way to the TAKE OFF plate.
+      const pull = item && !item.cue && (item.zone === 'perfect' || item.zone === 'over');
+      if (item?.ticketId && !(pull && T > 1.15)) plate(ctx, `#${item.ticketId}`, b.x - b.w / 2 + 34, 498, { size: 24, bg: mine ? TURMERIC : '#efe8d8', fg: '#22201c' });
       else if (item && item.state === 'cooking' && lit && item.zone !== 'perfect' && item.zone !== 'over') plate(ctx, BATCHES[state.wells[item.wellIndex].batchId].name.toUpperCase(), b.x, 498, { size: 22, bg: '#efe8d8', fg: '#22201c' });
       const stage = sel?.stages[sel.stageIndex];
       if (!item && sel?.status === 'needs_bay' && stage.appliance === bay.type) {
@@ -415,7 +428,7 @@ export function createScene({ root, service, crowd, layout: L, venue, save }) {
         ctx.textAlign = 'center';
         ctx.font = `600 ${19 * T}px ${FONT}`;
         ctx.fillStyle = IVORY;
-        ctx.fillText(name, c.x, y - 2, wid);
+        fitText(ctx, name, c.x, y - 2, wid);
         bar(ctx, left, c.top + 119, wid, 5, share, barColor);
         if (note) plate(ctx, note, c.x, c.y, { size: 21, bg: w.state === 'stale' ? '#a51226' : '#23262a', alpha: 0.92 });
         else plate(ctx, String(w.portions), c.x + c.s * 0.36, c.y - c.s * 0.34, { size: 24, pad: 7 });
@@ -425,11 +438,11 @@ export function createScene({ root, service, crowd, layout: L, venue, save }) {
         ctx.fillStyle = IVORY;
         ctx.font = `600 ${21 * T}px ${FONT}`;
         const [one, ...rest] = name.split(' ');
-        ctx.fillText(one, left, c.top + 24 - (T - 1) * 10, wid);
-        if (rest.length) ctx.fillText(rest.join(' '), left, c.top + 45, wid);
+        fitText(ctx, one, left, c.top + 24 - (T - 1) * 10, wid);
+        if (rest.length) fitText(ctx, rest.join(' '), left, c.top + 45, wid);
         ctx.font = `700 ${(note ? 21 : 34) * T}px ${FONT}`;
         ctx.fillStyle = w.state === 'stale' ? '#ff8d8d' : note ? '#b9b3a5' : w.portions <= 2 ? TURMERIC : '#fff';
-        ctx.fillText(note ?? String(w.portions), left, c.top + 74 + (T - 1) * 18, wid);
+        fitText(ctx, note ?? String(w.portions), left, c.top + 74 + (T - 1) * 18, wid);
         if (!note && T < 1.15) pips(ctx, left + 34, c.top + 66, w, wid - 34);
         if (w.state !== 'empty') bar(ctx, left, c.top + 98 + (T - 1) * 32, wid, 8, share, barColor);
       }

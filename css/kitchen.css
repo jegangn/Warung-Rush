@@ -82,8 +82,10 @@
 .small .docket-strip { height: 10px; bottom: 4px; }
 .small .plate-name { max-width: 149px; padding: 1px 4px 0; font-size: 26px; line-height: .95; letter-spacing: -.2px; white-space: normal; text-align: center; }
 .small .plate-name.long { padding: 1px 4px 0; }
-.small .plate-name:not(.out) i { display: none; }
+.small .plate-name i { display: none; }
 .small .work-slip h3 { font-size: 33px; }
+/* one line, so the knob stays clear of BIN below it */
+.small .work-slip:has(.knob) h3 { font-size: 28px; white-space: nowrap; }
 .small .work-slip p { font-size: 26px; line-height: 1.1; }
 .small .need-name { font-size: 29px; letter-spacing: -.7px; }
 .small .knob b { font-size: 40px; }
@@ -176,11 +178,12 @@
 .k-note.stays { animation: none; transform: rotate(-1.4deg); }
 @keyframes note { 0% { transform: translateY(16px) rotate(-3deg) scale(.8); opacity: 0; } 10% { transform: rotate(-1.4deg) scale(1.05); opacity: 1; } 18%, 78% { transform: rotate(-1.4deg); opacity: 1; } 100% { transform: translateY(-10px) rotate(1deg); opacity: 0; } }
 
-.k-banner { position: absolute; z-index: 31; right: 230px; top: 34px; padding: 10px 26px 12px; pointer-events: none; text-align: center; color: #fff4dc; background: #a80f26; border: 3px solid #f3dfb0; outline: 5px solid #a80f26; box-shadow: 0 10px 22px rgb(0 0 0 / .6); animation: banner 2.2s ease-out forwards; }
-.k-banner b { display: block; font: 700 46px/1 var(--font-head); letter-spacing: .04em; white-space: nowrap; }
-.k-banner span { font: 500 22px/1.2 var(--font-body); }
-.k-banner.big { right: auto; left: 50%; top: 300px; padding: 18px 60px 20px; translate: -50% 0; }
-.k-banner.big b { font-size: 74px; }
+/* a thin strip along the top of the hatch: it must not cover the order slips */
+.k-banner { position: absolute; z-index: 31; right: 230px; top: 12px; display: flex; align-items: baseline; gap: 16px; padding: 6px 22px 7px; pointer-events: none; text-align: center; color: #fff4dc; background: #a80f26; border: 3px solid #f3dfb0; outline: 5px solid #a80f26; box-shadow: 0 10px 22px rgb(0 0 0 / .6); animation: banner 2.2s ease-out forwards; }
+.k-banner b { font: 700 38px/1 var(--font-head); letter-spacing: .04em; white-space: nowrap; }
+.k-banner span { font: 500 24px/1.2 var(--font-body); white-space: nowrap; }
+.k-banner.big { display: block; right: auto; left: 50%; top: 300px; padding: 18px 60px 20px; translate: -50% 0; }
+.k-banner.big b { display: block; font-size: 74px; }
 .k-banner.big span { font-size: 28px; }
 @keyframes banner { 0% { transform: translateY(-40px); opacity: 0; } 10%, 82% { transform: none; opacity: 1; } 100% { transform: translateY(-24px); opacity: 0; } }
 
@@ -188,7 +191,7 @@
 .prepping .work-slip, .prepping .scrap, .prepping .k-tray, .prepping .k-round { display: none; }
 .prep { position: absolute; z-index: 10; top: 190px; width: 1162px; height: 700px; padding: 34px 26px 26px; border-radius: 10px; background: linear-gradient(115deg, #7b5433, #5d3b20); box-shadow: inset 0 2px 0 rgb(255 220 170 / .4), 0 16px 40px rgb(0 0 0 / .65); }
 .prep::before { content: ''; position: absolute; z-index: 1; left: 50%; top: -12px; width: 250px; height: 58px; translate: -50% 0; border-radius: 10px 10px 4px 4px; background: linear-gradient(#f1f3f4, #a3aab0 45%, #dfe3e5 55%, #868d92); box-shadow: 0 5px 8px rgb(0 0 0 / .5); }
-.prep-sheet { height: 100%; padding: 26px 30px; color: var(--ink); background: linear-gradient(90deg, rgb(90 70 30 / .1), transparent 5%), #f8f3e6; box-shadow: 2px 4px 10px rgb(0 0 0 / .4); }
+.prep-sheet { display: flex; flex-direction: column; height: 100%; padding: 26px 30px; color: var(--ink); background: linear-gradient(90deg, rgb(90 70 30 / .1), transparent 5%), #f8f3e6; box-shadow: 2px 4px 10px rgb(0 0 0 / .4); }
 .prep header { display: flex; align-items: baseline; gap: 22px; }
 .prep h2 { font-size: 56px; }
 .prep header p { font: 700 26px/1 var(--font-docket); color: #6a4a22; }
@@ -196,7 +199,7 @@
 .prep-menu figure { width: 148px; text-align: center; }
 .prep-menu figcaption { font: 600 21px/1.05 var(--font-head); }
 .prep-how { margin: 12px 0 10px; font: 500 23px/1.25 var(--font-body); }
-.prep-batches { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 14px; width: 790px; }
+.prep-batches { flex: 1; min-height: 0; align-content: start; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 14px; width: 790px; }
 .prep-batch, .well-option { position: relative; display: flex; align-items: center; gap: 12px; min-height: 96px; padding: 4px 10px; border: 0; border-bottom: 2px dashed rgb(80 60 30 / .35); background: none; color: var(--ink); text-align: left; cursor: pointer; }
 .prep-batch span { flex: 1; min-width: 0; }
 .prep-batch b, .well-option b { display: block; font: 700 29px/1.05 var(--font-head); }

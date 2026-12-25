@@ -36,8 +36,8 @@ export function createPrep(root, service, layout, { title, onPick, onOpen }) {
         const icon = dishIcon(DISHES[id], PREP_ICON);
         return el('figure', null, picture((ctx, s) => ctx.drawImage(icon, 0, 0, s, s), PREP_ICON), el('figcaption', null, DISHES[id].name));
       })),
-      el('p', { class: 'prep-how' }, batches.length ? 'Fill the wells with food you cooked this morning. Tap a food, or tap a well to choose.' : 'Nothing to cook ahead today. Open when you are ready.'),
-      el('div', { class: 'prep-batches' }, rows.map((r) => r.node))),
+      el('p', { class: 'prep-how' }, batches.length ? `Fill the wells with food you cooked this morning. Tap a food, or tap a well to choose.${batches.length > 6 ? ' Slide the list up for more.' : ''}` : 'Nothing to cook ahead today. Open when you are ready.'),
+      el('div', { class: 'prep-batches scroll' }, rows.map((r) => r.node))),
     onTap(el('button', { class: 'open-sign', 'data-action': 'open' }, el('small', null, 'Closed'), el('b', null, 'OPEN THE STALL')), onOpen));
   root.append(board);
   return {
