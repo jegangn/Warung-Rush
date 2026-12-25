@@ -1,4 +1,4 @@
-// The kitchen: runs one service and connects it to the picture, the dockets, the controls and the sound.
+// The kitchen: runs one service and connects it to the picture, the customers, the order slips, the controls and the sound.
 import { createService } from '../../core/service.js';
 import { applyDayResult, dishAvailable, kitchenConfig } from '../../core/progress.js';
 import { appliancesOf } from '../../core/recipe.js';
@@ -8,6 +8,7 @@ import '../../art/painters/index.js';
 import { el, rm } from '../widgets.js';
 import { stageScale } from '../../app/stage.js';
 import { choreNeeds, createScene, makeLayout, typeScale } from '../kitchen/scene.js';
+import { createCrowd } from '../kitchen/crowd.js';
 import { createTickets } from '../kitchen/tickets.js';
 import { createTrays } from '../kitchen/trays.js';
 import { createBoard } from '../kitchen/board.js';
@@ -75,7 +76,9 @@ export function mount(root, params, app) {
   const { state } = service;
   const L = makeLayout(state.bays.length, state.wells.length, save.settings.lefty);
 
-  const scene = createScene({ root, service, layout: L, venue, save });
+  const night = ['night', 'mamak', 'seaside'].includes(venue.ambience);
+  const crowd = createCrowd(state, { night });
+  const scene = createScene({ root, service, crowd, layout: L, venue, save });
   const light = root.appendChild(el('div', { class: `k-light ${venue.ambience}` }));
   root.classList.toggle('no-keys', !matchMedia('(pointer: fine)').matches);
   function setType() {
@@ -83,7 +86,6 @@ export function mount(root, params, app) {
     root.classList.toggle('small', typeScale() > 1.15);
   }
   setType();
-  const docketWidth = () => (root.classList.contains('small') ? 226 : 188); // as in kitchen.css
 
   const known = new Map(); // tickets stay here for one frame after core drops them
   let lastItems = [], cueKinds = [];
@@ -239,9 +241,8 @@ export function mount(root, params, app) {
   }
   const board = createBoard(root, L, { hints, act });
   const trays = createTrays(root, L, { onTray: (id, i) => addItem(id, L.trays[i]) });
-  const tickets = createTickets(root, { onSelect: select });
-  tickets.resize(docketWidth());
-  const notes = createNotes(root, L.bays.map((b) => ({ l: b.x - b.w / 2 + 6, r: b.x + b.w / 2 - 6, t: 480, b: 516 })));
+  const tickets = createTickets(root, { onSelect: select, spot: crowd.spot });
+  const notes = createNotes(root, [{ l: 0, r: 1392, t: 8, b: 218 }, ...L.bays.map((b) => ({ l: b.x - b.w / 2 + 6, r: b.x + b.w / 2 - 6, t: 480, b: 516 }))]);
   const cards = createCards({ root, layout: L, app, onOpen: handsOff });
   const hud = createHud(root, service, { onPause: () => pause(), onFinish: () => app.go('recipes') });
   const unbindKeys = bindKeys(act);
@@ -278,6 +279,8 @@ export function mount(root, params, app) {
   function react(e) {
     const spot = e.bay != null ? L.bays[e.bay] : null, well = e.well != null ? wellSpot(e.well) : null;
     const tk = known.get(e.id);
+    if (e.type === 'served' && tk) scene.sendOff(tk);
+    crowd.on(e);
     switch (e.type) {
       case 'ticket_new':
         audio.play('docket');
@@ -286,13 +289,12 @@ export function mount(root, params, app) {
         break;
       case 'ticket_expired':
         audio.play('expire');
-        notes.note([`#${e.id} walked out`, 'Too late'], 180, 224, 'bad', 1900);
+        notes.note([`#${e.id} walked out`, 'Too late'], 180, 262, 'bad', 1900);
         coach?.freeDone();
         break;
       case 'served': {
         audio.play(`serve_${e.grade}`);
         if (e.pay) after(260, () => audio.play('coin'));
-        if (tk) scene.sendOff(tk);
         const read = coach && !coach.over;
         const paper = notes.note([GRADE_NAMES[e.grade], `+${rm(e.pay)}${e.tip ? `  tip ${rm(e.tip)}` : ''}`], L.vessel.x - 30, 600, `grade ${e.grade}`, read && coach.guiding ? Infinity : 1800);
         if (read) coach.served(e.grade, paper);
@@ -353,9 +355,15 @@ export function mount(root, params, app) {
       case 'gas_low': notes.note('Gas running low', L.chores.gas.x, L.chores.gas.y - 80); break;
       case 'gas_out': audio.play('wrong'); notes.note('Out of gas: swap it', L.chores.gas.x, L.chores.gas.y - 80, 'bad', 2400); break;
       case 'chore_done': if (e.helper) audio.play(e.kind === 'plates' ? 'wash' : e.kind, { gain: 0.4 }); break;
-      case 'fine': audio.play('wrong'); notes.note(['Fined!', `-${rm(e.amount)}`], 1420, 230, 'bad', 2200); break;
-      case 'rush_start': audio.play('rush'); notes.banner('RUSH HOUR', 'Orders come faster now'); break;
-      case 'closing': notes.banner('DOORS CLOSED', 'Finish what is on the rail'); break;
+      case 'fine': audio.play('wrong'); notes.note(['Fined!', `-${rm(e.amount)}`], 1420, 262, 'bad', 2200); break;
+      case 'rush_soon': audio.play('docket', { gain: 0.5 }); notes.banner('RUSH HOUR SOON', 'A crowd is on its way'); break;
+      case 'rush_start': hud.rushStart(e.len); audio.play('rush'); notes.banner('RUSH HOUR', 'Orders come faster now'); break;
+      case 'rush_end':
+        if (e.clean) { audio.play('coin'); notes.note(['RUSH CLEARED', `+${rm(e.bonus)}`], 1488, 262, 'good', 2600); }
+        else notes.note('Rush over', 1488, 262, '', 1800);
+        break;
+      case 'queue_left': notes.note(`${e.n} went home`, 1488, 330, '', 2200); break;
+      case 'closing': notes.banner('DOORS CLOSED', 'Finish the orders at the counter'); break;
       case 'day_end': finishDay(e.result); break;
     }
   }
@@ -391,7 +399,7 @@ export function mount(root, params, app) {
     audio.loop('fry', step(lit('fryer') * 0.6));
     audio.loop('boil', step(lit('pot', 'steamer') * 0.5 + simmering * 0.25));
     audio.loop('grill', step(lit('grill') * 0.6));
-    audio.loop('crowd', mode === 'practice' ? 0 : step(0.1 + state.tickets.length * 0.08));
+    audio.loop('crowd', mode === 'practice' ? 0 : step(0.1 + state.tickets.length * 0.08 + state.queue * 0.06 + (state.rush ? 0.15 : 0)));
     audio.loop('rain', state.twist === 'rain' ? 0.6 : 0);
     audio.loop('fan', 0.15);
   }
@@ -408,6 +416,7 @@ export function mount(root, params, app) {
 
   function render(dt) {
     const tk = selected();
+    crowd.update(dt);
     scene.draw(dt, { selected: tk, portionsOf, wellHints: wellHints() });
     tickets.update(state);
     trays.update(tk, portionsOf);
@@ -503,7 +512,7 @@ export function mount(root, params, app) {
     madeAt = stageScale();
     setType();
     scene.resize();
-    tickets.resize(docketWidth());
+    tickets.resize();
     coach?.resize();
     hud.resize();
     render(0);
@@ -521,7 +530,7 @@ export function mount(root, params, app) {
     bot: (opts = {}) => new Promise((resolve) => { robot = { speed: opts.speed ?? 1, opts, mind: {}, due: 0, resolve }; }),
   };
 
-  const { must, rest } = warmJobs(service, L, save.cosmetics.plates);
+  const { must, rest } = warmJobs(service, L, save.cosmetics.plates, night);
   const stopLoading = showLoading(root, [...scene.baseJobs, ...must], () => {
     startDay();
     started = true;

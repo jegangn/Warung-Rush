@@ -1,4 +1,4 @@
-const CACHE = 'warung-rush-2-v5';
+const CACHE = 'warung-rush-2-v6';
 // precache:start (written by tools/precache.mjs)
 const ASSETS = [
   './',
@@ -70,6 +70,7 @@ const ASSETS = [
   'js/ui/kitchen/board.js',
   'js/ui/kitchen/cards.js',
   'js/ui/kitchen/coach.js',
+  'js/ui/kitchen/crowd.js',
   'js/ui/kitchen/hud.js',
   'js/ui/kitchen/input.js',
   'js/ui/kitchen/scene.js',
@@ -81,6 +82,7 @@ const ASSETS = [
   'js/ui/meta/kit.js',
   'js/ui/meta/peninsula.js',
   'js/ui/screens/briefing.js',
+  'js/ui/screens/ending.js',
   'js/ui/screens/kitchen.js',
   'js/ui/screens/map.js',
   'js/ui/screens/receipt.js',

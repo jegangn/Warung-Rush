@@ -4,7 +4,7 @@
 .k-top { z-index: 30; }
 
 /* ---- room light: falls over the picture, never over the paper ---- */
-.k-light { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 100% at 34% 20%, rgb(255 236 200 / .1), rgb(20 10 2 / .34) 100%); }
+.k-light { position: absolute; inset: 216px 0 0; pointer-events: none; background: radial-gradient(120% 100% at 34% 20%, rgb(255 236 200 / .1), rgb(20 10 2 / .34) 100%); }
 .k-light.night, .k-light.mamak { background: radial-gradient(90% 85% at 50% 34%, rgb(255 206 128 / .12), rgb(8 8 22 / .5) 100%); }
 .k-light.seaside { background: radial-gradient(110% 95% at 30% 10%, rgb(255 190 130 / .14), rgb(10 16 34 / .4) 100%); }
 .k-light::after { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s; background: radial-gradient(100% 90% at 50% 30%, rgb(255 150 40 / .07), rgb(150 62 0 / .17) 100%); }
@@ -35,56 +35,51 @@
 }
 .k-tray:disabled kbd, .no-keys kbd { display: none; }
 
-/* ---- dockets: thermal paper pushed under the rail ---- */
-.docket { position: absolute; top: 22px; width: 188px; height: 160px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; animation: docket-in .34s cubic-bezier(.2, .8, .3, 1); transition: left .22s ease-out; }
+/* ---- order slips: paper standing on the ledge, in front of the customer ---- */
+.k-rail { position: absolute; left: 0; top: 0; width: 1392px; height: 217px; overflow: hidden; pointer-events: none; }
+.docket { position: absolute; top: 10px; height: 206px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; pointer-events: auto; transition: left .22s ease-out; }
 .docket-paper {
-  position: absolute; inset: 0; display: flex; flex-direction: column; padding: 9px 10px 0;
-  font-family: var(--font-docket); color: #26231f; transform-origin: 50% 0;
+  position: absolute; left: 0; right: 0; bottom: 3px; min-height: 96px; display: flex; flex-direction: column; padding: 3px 8px 16px;
+  font: 700 20px/1 var(--font-head); color: #26231f; transform-origin: 50% 100%; white-space: nowrap;
   background:
-    linear-gradient(rgb(0 0 0 / .34), transparent 11px),
     linear-gradient(90deg, rgb(70 50 20 / .13), transparent 9%, transparent 88%, rgb(70 50 20 / .16)),
+    linear-gradient(transparent 80%, rgb(60 40 10 / .16)),
     linear-gradient(rgb(211 168 105 / calc(var(--worn, 0) * .62)) 0 0) #faf6ec; /* no color-mix(): iPadOS 16.1 lacks it */
-  clip-path: polygon(0 0, 100% 0, 100% 97%, 96% 100%, 92% 97%, 88% 100%, 84% 97%, 80% 100%, 76% 97%, 72% 100%, 68% 97%, 64% 100%, 60% 97%, 56% 100%, 52% 97%, 48% 100%, 44% 97%, 40% 100%, 36% 97%, 32% 100%, 28% 97%, 24% 100%, 20% 97%, 16% 100%, 12% 97%, 8% 100%, 4% 97%, 0 100%);
-  transition: transform .16s ease-out;
+  border-radius: 3px 3px 0 0;
+  box-shadow: 0 -1px 0 rgb(255 255 255 / .8), 0 0 0 1px rgb(60 40 10 / .22), 0 -3px 12px rgb(0 0 0 / .42), 5px 0 8px rgb(0 0 0 / .3);
+  animation: docket-in .3s cubic-bezier(.2, .8, .3, 1); transition: transform .16s ease-out;
 }
-/* the clip path cuts off shadows, so the docket throws its own */
-.docket::before { content: ''; position: absolute; inset: 6px 3px 2px 5px; background: rgb(0 0 0 / .5); box-shadow: 4px 8px 12px rgb(0 0 0 / .6); transform: skewX(-1.5deg); }
-.docket:nth-child(even) .docket-paper { transform: rotate(.5deg); }
-.docket:nth-child(3n) .docket-paper { transform: rotate(-.6deg); }
-.docket.late { animation: docket-in .34s, docket-shiver .5s .34s infinite; }
-.docket-top { display: flex; justify-content: space-between; font-size: 18px; line-height: 20px; }
-.docket-top b { font-size: 21px; }
-.docket-who { font-size: 17px; line-height: 18px; white-space: nowrap; overflow: hidden; opacity: .75; }
-.docket-dish { font-size: 21px; font-weight: 700; line-height: 21px; margin: 3px 0 1px; letter-spacing: -.4px; }
-.docket-mod { font-size: 17.5px; font-weight: 700; line-height: 18px; letter-spacing: -.9px; color: var(--red); }
-.docket-strip { position: absolute; left: 10px; right: 10px; bottom: 9px; height: 9px; background: rgb(40 30 15 / .2); }
+.docket.late .docket-paper { animation: docket-in .3s, docket-shiver .5s .3s infinite; }
+.docket-top { height: 20px; line-height: 20px; font-weight: 600; opacity: .85; }
+.docket-top b { font-weight: 700; }
+.docket-dish { height: 27px; line-height: 27px; }
+.docket-mod { height: 18px; line-height: 18px; color: var(--red); }
+.docket-strip { position: absolute; left: 8px; right: 8px; bottom: 5px; height: 8px; background: rgb(40 30 15 / .2); }
 .docket-strip i { display: block; height: 100%; transform-origin: 0 50%; background: #3f8f4a; }
 .docket-strip i.mid { background: #d99a16; }
 .docket-strip i.low { background: var(--red); }
-.docket-stamp { display: none; position: absolute; right: 6px; bottom: 24px; padding: 3px 9px 0; border: 4px double currentColor; border-radius: 4px; color: #1c7a35; font: 700 32px/1 var(--font-head); letter-spacing: .06em; transform: rotate(-11deg); opacity: .88; background: rgb(250 246 236 / .55); }
+.docket-stamp { display: none; position: absolute; right: 5px; bottom: 16px; padding: 2px 8px 0; border: 4px double currentColor; border-radius: 4px; color: #1c7a35; font: 700 29px/1 var(--font-head); letter-spacing: .06em; transform: rotate(-9deg); background: rgb(250 246 236 / .82); }
 .docket.ready .docket-stamp { display: block; animation: stamp .2s ease-out; }
-.docket.vip .docket-paper { box-shadow: inset 0 0 0 5px #c99a2b, inset 0 0 0 6px #7e5a0f; }
-.docket.vip .docket-top span { color: #8d6206; font-weight: 700; }
-.docket.selected .docket-paper { transform: translateY(12px) scale(1.05); }
-.docket.selected::before { transform: translateY(12px); box-shadow: 6px 14px 20px rgb(0 0 0 / .7); }
-/* a strip of masking tape marks the order in hand */
-.docket.selected .docket-paper::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: #f0b22c; }
+.docket.vip .docket-paper { box-shadow: inset 0 0 0 4px #c99a2b, inset 0 0 0 5px #7e5a0f, 0 -3px 12px rgb(0 0 0 / .42); }
+.docket.vip .docket-top { color: #8d6206; opacity: 1; }
+.docket.selected .docket-paper { transform: translateY(-2px); box-shadow: 0 0 0 4px #f0b22c, 0 -4px 18px rgb(0 0 0 / .6); }
+.docket.vip.selected .docket-paper { box-shadow: inset 0 0 0 4px #c99a2b, inset 0 0 0 5px #7e5a0f, 0 0 0 4px #f0b22c, 0 -4px 18px rgb(0 0 0 / .6); }
 .docket:not(.selected) .docket-paper { filter: brightness(.9); }
-.docket.gone { pointer-events: none; animation: docket-out .32s ease-in forwards; }
-@keyframes docket-in { from { transform: translateY(-150px); } }
-@keyframes docket-out { to { transform: translateY(-160px) rotate(-3deg); opacity: 0; } }
-@keyframes docket-shiver { 0%, 100% { rotate: 0deg; } 25% { rotate: -.9deg; } 75% { rotate: .9deg; } }
+.docket.gone { pointer-events: none; }
+.docket.gone .docket-paper { animation: docket-out .28s ease-in forwards; }
+@keyframes docket-in { from { transform: translateY(125px); } }
+@keyframes docket-out { to { transform: translateY(130px); } }
+@keyframes docket-shiver { 0%, 100% { rotate: 0deg; } 25% { rotate: -.7deg; } 75% { rotate: .7deg; } }
 @keyframes stamp { from { transform: rotate(-11deg) scale(1.9); opacity: 0; } }
 
 /* ---- phones: the stage is scaled far down, so lettering grows by --t (set from the stage scale) ---- */
-.small .docket { width: 226px; height: 176px; }
-.small .docket-paper { padding: 9px 9px 0; }
-.small .docket-top { font: 700 24px/25px var(--font-head); }
-.small .docket-top b { font-size: 29px; }
-.small .docket-who { display: none; }
-.small .docket-dish { margin: 1px 0 0; font: 700 34px/31px var(--font-head); letter-spacing: 0; }
-.small .docket-mod { font: 700 27px/26px var(--font-head); letter-spacing: -.3px; white-space: nowrap; }
-.small .docket-strip { height: 12px; }
+.small .k-rail { height: 229px; }
+.small .docket { height: 218px; }
+.small .docket-paper { padding: 2px 7px 16px; }
+.small .docket-top { height: 24px; line-height: 24px; }
+.small .docket-dish { height: 33px; line-height: 33px; }
+.small .docket-mod { height: 23px; line-height: 23px; }
+.small .docket-strip { height: 10px; bottom: 4px; }
 .small .plate-name { max-width: 149px; padding: 1px 4px 0; font-size: 26px; line-height: .95; letter-spacing: -.2px; white-space: normal; text-align: center; }
 .small .plate-name.long { padding: 1px 4px 0; }
 .small .plate-name:not(.out) i { display: none; }
@@ -110,6 +105,7 @@
 .led-clock { left: 0; top: 0; width: 106px; height: 94px; }
 .led-clock span { display: block; height: 34px; font: 600 23px/34px var(--font-head); text-align: center; color: #a8947a; letter-spacing: .05em; }
 .led-clock span.hot { color: #ff6a50; animation: blink 1s steps(2) infinite; }
+.rush-fuse { position: absolute; left: 5px; right: 5px; bottom: 0; height: 5px; background: #ff6a50; transform: scaleX(0); transform-origin: 0 50%; }
 .till { left: 0; top: 98px; width: 200px; height: 68px; padding: 2px 5px; }
 .led-clock canvas, .till canvas { display: block; }
 .till b { position: absolute; left: 10px; bottom: 5px; font: 600 20px/1 var(--font-head); color: #6fbf9f; }
@@ -180,7 +176,7 @@
 .k-note.stays { animation: none; transform: rotate(-1.4deg); }
 @keyframes note { 0% { transform: translateY(16px) rotate(-3deg) scale(.8); opacity: 0; } 10% { transform: rotate(-1.4deg) scale(1.05); opacity: 1; } 18%, 78% { transform: rotate(-1.4deg); opacity: 1; } 100% { transform: translateY(-10px) rotate(1deg); opacity: 0; } }
 
-.k-banner { position: absolute; z-index: 31; right: 226px; top: 42px; padding: 10px 26px 12px; pointer-events: none; text-align: center; color: #fff4dc; background: #a80f26; border: 3px solid #f3dfb0; outline: 5px solid #a80f26; box-shadow: 0 10px 22px rgb(0 0 0 / .6); animation: banner 2.2s ease-out forwards; }
+.k-banner { position: absolute; z-index: 31; right: 230px; top: 34px; padding: 10px 26px 12px; pointer-events: none; text-align: center; color: #fff4dc; background: #a80f26; border: 3px solid #f3dfb0; outline: 5px solid #a80f26; box-shadow: 0 10px 22px rgb(0 0 0 / .6); animation: banner 2.2s ease-out forwards; }
 .k-banner b { display: block; font: 700 46px/1 var(--font-head); letter-spacing: .04em; white-space: nowrap; }
 .k-banner span { font: 500 22px/1.2 var(--font-body); }
 .k-banner.big { right: auto; left: 50%; top: 300px; padding: 18px 60px 20px; translate: -50% 0; }

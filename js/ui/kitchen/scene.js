@@ -9,12 +9,15 @@ import { stageScale, setBackdrop } from '../../app/stage.js';
 import { APPLIANCES, BATCHES, DISHES, INGREDIENTS } from '../../data/index.js';
 import { canvasEl } from '../widgets.js';
 import { KETTLE_TIP } from './tools.js';
+import { HATCH } from './crowd.js';
 
 const FONT = "'Barlow Condensed', sans-serif";
 const GREEN = '#5fd46a', TURMERIC = '#f0b22c', RED = '#e2323f', IVORY = '#f6eedb';
 export const CUE_WORDS = { toss: 'TOSS', flip: 'FLIP', turn: 'TURN', stir: 'STIR', baste: 'BASTE' };
 const GROWS = ['tebar', 'kisar', 'tumbuk'];
 export const TOOLS = { potong: 'k_knife', kacau: 'k_spoon', tumbuk: 'k_pestle' };
+const SILLS = { 1: 'wood', 2: 'steel', 3: 'marble', 4: 'steel', 5: 'wood' };
+const WALL = 216; // the wall and the ledge of the hatch end here, the counter begins
 const POUR_COLORS = { ais_kisar: [240, 246, 250], air_sejuk: [196, 220, 232] };
 
 /** Lettering grows on small screens, where the stage is scaled far down. 1 on an iPad, about 1.45 on a phone. */
@@ -25,13 +28,13 @@ let T = 1; // the current typeScale(), set whenever the canvases are made
 
 export function makeLayout(bayCount, wellCount, lefty) {
   const wx = lefty ? 1192 : 0, bx = lefty ? 604 : 408, tx = lefty ? 0 : 1000;
-  const pitch = Math.min(310, 1420 / bayCount), bs = Math.min(240, pitch * 0.84);
+  const pitch = Math.min(310, 1420 / bayCount), bs = Math.min(218, pitch * 0.84);
   const x0 = 880 - (pitch * bayCount) / 2;
   const small = wellCount > 4, cols = small ? 4 : 2, cw = 392 / cols;
   return {
-    cook: { x: x0 - 6, y: 182, w: pitch * bayCount + 12, h: 334 },
-    bays: Array.from({ length: bayCount }, (_, i) => ({ x: x0 + pitch * (i + 0.5), y: 332, s: bs, w: pitch, top: 180, h: 338 })),
-    plates: { x: 84, y: 330, s: 140 },
+    cook: { x: x0 - 6, y: 220, w: pitch * bayCount + 12, h: 296 },
+    bays: Array.from({ length: bayCount }, (_, i) => ({ x: x0 + pitch * (i + 0.5), y: 350, s: bs, w: pitch, top: 218, h: 300 })),
+    plates: { x: 84, y: 344, s: 140 },
     wellSlab: { x: wx + 8, y: 526, w: 392, h: 250 },
     small,
     wells: Array.from({ length: wellCount }, (_, i) => {
@@ -134,12 +137,12 @@ export const choreNeeds = ({ plates, gas, bin }) => ({
 
 // ---------- the scene ----------
 
-export function createScene({ root, service, layout: L, venue, save }) {
+export function createScene({ root, service, crowd, layout: L, venue, save }) {
   const { state } = service;
   const fx = createFx();
   const layers = {};
   const counter = save.cosmetics.counter === 'venue' ? venue.counter : save.cosmetics.counter;
-  setBackdrop({ base: counter, wall: { id: 'tile_wall', h: 172 } });
+  setBackdrop({ base: counter, wall: { id: 'tile_wall', h: WALL } });
   const plateSet = save.cosmetics.plates.replace('plates_', '');
 
   let time = 0;
@@ -181,12 +184,28 @@ export function createScene({ root, service, layout: L, venue, save }) {
   // The bare kitchen, in steps so that the loading screen can spread them over frames.
   const baseSteps = [(ctx) => paint(ctx, counter, 800, 530, 760, { w: 1600, h: 760 }), (ctx) => {
     // Wall, with the shadow it throws on the counter
-    paint(ctx, 'tile_wall', 800, 84, 172, { w: 1600, h: 172 });
-    ctx.fillStyle = lin(ctx, 0, 0, 0, 172, [0, 'rgba(24,16,8,.5)'], [0.35, 'rgba(24,16,8,.12)'], [1, 'rgba(24,16,8,.3)']);
-    ctx.fillRect(0, 0, 1600, 172);
-    ctx.fillStyle = lin(ctx, 0, 168, 0, 206, [0, 'rgba(0,0,0,.62)'], [1, 'rgba(0,0,0,0)']);
-    ctx.fillRect(0, 168, 1600, 38);
-    paint(ctx, 'rail_steel', 698, 18, 34, { w: 1384, h: 30 });
+    paint(ctx, 'tile_wall', 800, WALL / 2, WALL, { w: 1600, h: WALL });
+    ctx.fillStyle = lin(ctx, 0, 0, 0, WALL, [0, 'rgba(24,16,8,.5)'], [0.35, 'rgba(24,16,8,.12)'], [1, 'rgba(24,16,8,.3)']);
+    ctx.fillRect(0, 0, 1600, WALL);
+    ctx.fillStyle = lin(ctx, 0, WALL - 2, 0, WALL + 32, [0, 'rgba(0,0,0,.62)'], [1, 'rgba(0,0,0,0)']);
+    ctx.fillRect(0, WALL - 2, 1600, 34);
+  }, (ctx) => {
+    // The serving hatch cut into it: the view, a frame that shades it, and the ledge
+    const { l, r, t, b } = HATCH, w = r - l, h = b - t, material = SILLS[venue.id];
+    paint(ctx, `hatch_${venue.ambience}`, l + w / 2, t + h / 2, h, { w, h });
+    ctx.fillStyle = lin(ctx, 0, t, 0, t + 26, [0, 'rgba(0,0,0,.55)'], [1, 'rgba(0,0,0,0)']);
+    ctx.fillRect(l, t, w, 26);
+    for (const [x, d] of [[l, 1], [r, -1]]) {
+      ctx.fillStyle = lin(ctx, x, 0, x + d * 16, 0, [0, 'rgba(0,0,0,.5)'], [1, 'rgba(0,0,0,0)']);
+      ctx.fillRect(Math.min(x, x + d * 16), t, 16, h);
+      ctx.save();
+      ctx.translate(x - d * 4, t + h / 2);
+      ctx.rotate(Math.PI / 2);
+      paint(ctx, 'hatch_sill', 0, 0, 8, { w: h, h: 8, material });
+      ctx.restore();
+    }
+    paint(ctx, 'hatch_sill', (r + 8) / 2, t / 2, t, { w: r + 8, h: t, material });
+    paint(ctx, 'hatch_sill', 800, (b + WALL) / 2, WALL - b, { w: 1600, h: WALL - b, material });
   }, (ctx) => {
     slab(ctx, L.cook, 0.62, 14);
     for (const [i, b] of L.bays.entries()) {
@@ -207,11 +226,11 @@ export function createScene({ root, service, layout: L, venue, save }) {
     }
   }, (ctx) => {
     const gapL = L.cook.x - 168, right = L.cook.x + L.cook.w, gapR = 1600 - right;
-    if (gapL > 170) paint(ctx, 'k_cloth', 168 + gapL / 2, 348, Math.min(270, gapL * 0.86));
+    if (gapL > 170) paint(ctx, 'k_cloth', 168 + gapL / 2, 366, Math.min(250, gapL * 0.86));
     if (gapR > 330) {
-      paint(ctx, 'k_ladle', right + gapR * 0.3, 350, 270);
-      paint(ctx, 'k_bottles', right + gapR * 0.76, 340, 190);
-    } else if (gapR > 170) paint(ctx, 'k_ladle', right + gapR / 2, 350, 250);
+      paint(ctx, 'k_ladle', right + gapR * 0.3, 366, 250);
+      paint(ctx, 'k_bottles', right + gapR * 0.76, 356, 184);
+    } else if (gapR > 170) paint(ctx, 'k_ladle', right + gapR / 2, 366, 240);
 
   }, (ctx) => slab(ctx, L.wellSlab, 0.66), (ctx) => slab(ctx, L.traySlab, 0.72),
   (ctx) => paint(ctx, 'board_wood', L.board.x, L.board.y, L.board.h, { w: L.board.w, h: L.board.h })];
@@ -296,8 +315,8 @@ export function createScene({ root, service, layout: L, venue, save }) {
       const t = g.t / 0.5, k = t * t;
       ctx.save();
       ctx.globalAlpha = 1 - clamp((t - 0.55) / 0.45);
-      ctx.translate(L.vessel.x, lerp(L.vessel.y, 210, k));
-      ctx.scale(1 - k * 0.3, 1 - k * 0.3);
+      ctx.translate(lerp(L.vessel.x, g.x, k), lerp(L.vessel.y, 200, k));
+      ctx.scale(1 - k * 0.5, 1 - k * 0.5);
       drawShade(ctx, 18, 30, 170, 150, 0.35);
       drawVessel(ctx, g.dish, 0, 0, L.vessel.s, g.o);
       ctx.restore();
@@ -623,11 +642,14 @@ export function createScene({ root, service, layout: L, venue, save }) {
 
   function drawRain(ctx) {
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(HATCH.l, HATCH.t, HATCH.r - HATCH.l, HATCH.b - HATCH.t);
+    ctx.clip();
     ctx.strokeStyle = 'rgba(214,228,240,.34)';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     for (let i = 0; i < 70; i++) {
-      const seed = hash(`r${i}`) % 1000 / 1000, y = ((time * (1.6 + seed) + seed * 7) % 1) * 210 - 30, x = (i * 23.3 + seed * 40) % 1600;
+      const seed = hash(`r${i}`) % 1000 / 1000, y = ((time * (1.6 + seed) + seed * 7) % 1) * 216 - 30, x = (i * 23.3 + seed * 40) % 1600;
       ctx.moveTo(x, y);
       ctx.lineTo(x - 6, y + 26 + seed * 16);
     }
@@ -658,6 +680,10 @@ export function createScene({ root, service, layout: L, venue, save }) {
       const { ctx } = layers.main;
       ctx.clearRect(0, 0, 1600, 900);
       drawStill(selected, portionsOf);
+      crowd.drawBack(ctx);
+      if (state.twist === 'rain') drawRain(ctx); // people at the counter stand under the roof
+      crowd.drawFront(ctx);
+      if (state.queue) plate(ctx, `${state.queue} WAITING`, 1492, 196, { size: 22, bg: '#a51226', fg: '#fff' });
       drawBays(ctx, selected);
       drawWells(ctx, wellHints);
       drawChores(ctx);
@@ -669,7 +695,6 @@ export function createScene({ root, service, layout: L, venue, save }) {
       fx.draw(ctx);
       for (const t of tags) plate(ctx, ...t);
       tags = [];
-      if (state.twist === 'rain') drawRain(ctx);
       drawTop(dt);
     },
     dipTray(i) { dipAt[i] = time; },
@@ -696,7 +721,7 @@ export function createScene({ root, service, layout: L, venue, save }) {
         if (tk) fly({ ...base, key: `v${tk.id}`, to: slotOf(DISHES[tk.dishId], item.result) });
       }
     },
-    /** Slide a finished plate to the pass. Core has already dropped the ticket, so the caller keeps it. */
-    sendOff(tk) { ghosts.push({ t: 0, dish: DISHES[tk.dishId], o: vesselOf(tk) }); },
+    /** Slide a finished plate to its customer. Core has already dropped the ticket, so the caller keeps it. */
+    sendOff(tk) { ghosts.push({ t: 0, x: crowd.xOf(tk.id) ?? L.vessel.x, dish: DISHES[tk.dishId], o: vesselOf(tk) }); },
   };
 }

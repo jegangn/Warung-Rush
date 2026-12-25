@@ -6,16 +6,17 @@ import { dishIcon, drawBay, drawVessel, drawWell, PAN } from '../../art/compose.
 import { makeCanvas } from '../../art/paint.js';
 import { el } from '../widgets.js';
 import { needSize } from './board.js';
+import { BUBBLE, CROWD_LOOKS, FAR, QUEUE_LOOKS } from './crowd.js';
 import { TOOLS } from './scene.js';
 import { menuBatches, PREP_BATCH, PREP_ICON } from './wells.js';
 
 const FRAME_MS = 16; // work per frame
 
 /** { must, rest }: lists of small jobs. `rest` can wait until the player is busy on the prep clipboard. */
-export function warmJobs({ config, state }, L, plates) {
+export function warmJobs({ config, state }, L, plates, night) {
   const ctx = makeCanvas(1, 1).getContext('2d'), must = [], rest = [];
   const dishes = config.menu.map((id) => DISHES[id]), batches = menuBatches(config), V = L.vessel, bay = L.bays[0];
-  const art = (list, id, s, o = {}) => list.push(() => drawSprite(ctx, id, 0, 0, s, o));
+  const art = (list, id, s, o = {}, pad) => list.push(() => drawSprite(ctx, id, 0, 0, s, o, pad));
 
   for (const d of dishes) must.push(() => dishIcon(d, PREP_ICON));
   for (const id of batches) art(must, id, PREP_BATCH);
@@ -28,6 +29,9 @@ export function warmJobs({ config, state }, L, plates) {
     art(k ? rest : must, 'prop_bin', L.chores.bin.s, { level: k / 6 });
   }
   for (let k = 10; k >= 0; k--) art(k === 10 ? must : rest, 'prop_gas', L.chores.gas.s, { level: k / 10 });
+
+  for (const mood of ['delighted', 'happy', 'sad', 'angry']) art(must, 'mood_bubble', BUBBLE, { mood });
+  for (const seed of [...QUEUE_LOOKS, ...CROWD_LOOKS]) art(must, 'person_far', FAR, { seed, night }, 1);
 
   const well = L.wells[0];
   if (well) {

@@ -35,9 +35,9 @@ function led(ctx, text, right, y, h, color, off) {
 
 export function createHud(root, service, { onPause, onFinish }) {
   const { state } = service, endless = state.mode === 'endless', practice = state.mode === 'practice';
-  let clock, till, key = '';
+  let clock, till, key = '', rushLen = 1;
   const clockBox = el('div', { class: 'led-clock' }), tillBox = el('div', { class: 'till' });
-  const label = el('span'), streak = el('span', { class: 'till-streak' });
+  const label = el('span'), fuse = el('i', { class: 'rush-fuse' }), streak = el('span', { class: 'till-streak' });
   const pause = onTap(el('button', { class: 'pause-key', 'aria-label': 'Pause', 'data-action': 'pause' }, el('i'), el('i')), onPause);
   const hud = el('div', { class: 'k-hud' }, clockBox, pause, tillBox);
   root.append(hud);
@@ -49,7 +49,7 @@ export function createHud(root, service, { onPause, onFinish }) {
   function resize() {
     clock = canvasEl(98, 50);
     till = canvasEl(182, 40);
-    clockBox.replaceChildren(label, clock.canvas);
+    clockBox.replaceChildren(label, clock.canvas, fuse);
     tillBox.replaceChildren(till.canvas, el('b', null, 'RM'), streak);
     key = '';
   }
@@ -57,7 +57,9 @@ export function createHud(root, service, { onPause, onFinish }) {
 
   return {
     resize,
+    rushStart(len) { rushLen = len; },
     update() {
+      fuse.style.transform = `scaleX(${(state.rushLeft / rushLen).toFixed(3)})`;
       const { stats } = state;
       const secs = Math.max(0, Math.ceil(state.duration ? state.duration - state.t : state.t));
       const lost = stats.gagal + stats.expired;
@@ -82,6 +84,7 @@ export function createHud(root, service, { onPause, onFinish }) {
 export function createNotes(root, labels = []) {
   const recent = new Map(), GAP = 10;
   const taken = new Map(); // note on screen -> its rectangle
+  let sign = null;
   /** The free height nearest to y for a w x h paper centred on x. */
   function place(x, y, w, h) {
     const walls = [...taken.values(), ...labels].filter((o) => x - w / 2 < o.r + GAP && x + w / 2 > o.l - GAP);
@@ -108,10 +111,11 @@ export function createNotes(root, labels = []) {
       if (!stays) setTimeout(node.drop, life);
       return node;
     },
-    /** A sign on the wall beside the dockets; `big` hangs in the middle of the kitchen. */
+    /** A sign hung in the hatch; `big` hangs in the middle of the kitchen. */
     banner(text, sub, big) {
       const node = el('div', { class: `k-banner${big ? ' big' : ''}`, role: 'status' }, el('b', null, text), sub ? el('span', null, sub) : '');
-      root.append(node);
+      sign?.remove(); // one at a time: they hang in the same place
+      root.append(sign = node);
       setTimeout(() => node.remove(), 2200);
     },
   };
