@@ -74,6 +74,15 @@
         ],
         "createdAt": "2026-12-25T05:20:48.944Z",
         "reason": "agent decided: flagged inset shadow is the glass highlight on the pour gauge tube, not a card accent"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "audio-test.html"
+        ],
+        "createdAt": "2026-12-25T09:22:42.972Z",
+        "reason": "agent decided: audio-test.html is a plain developer sound-check page, not a game screen"
       }
     ]
   }
