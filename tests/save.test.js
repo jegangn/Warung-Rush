@@ -114,6 +114,17 @@ test('damaged medal entries are dropped, good ones kept', () => {
   expect(loadSave().medals).toEqual({ v1d3: { medal: 2, rating: 0.8, santai: false } });
 });
 
+test('a save from before trophies loads with none', () => {
+  const { trophies: _, ...old } = defaultSave();
+  localStorage.setItem(KEY, JSON.stringify({ ...old, rm: 5 }));
+  expect(loadSave()).toMatchObject({ rm: 5, trophies: {} });
+});
+
+test('trophies: unknown ids are kept, values that are not numbers dropped', () => {
+  localStorage.setItem(KEY, JSON.stringify({ v: 1, trophies: { first_plate: 0, from_a_later_version: 12, regulars: null, night_owl: 'x', venue_1: true } }));
+  expect(loadSave().trophies).toEqual({ first_plate: 0, from_a_later_version: 12 });
+});
+
 test.each([undefined, null, 7, { served: 'x', happy: null }])('an old save with totals %p loads and plays on', (totals) => {
   const { totals: _, ended: __, ...old } = defaultSave();
   localStorage.setItem(KEY, JSON.stringify({ ...old, rm: 80, medals: { v1d1: { medal: 2, rating: 0.8, santai: false } }, totals }));

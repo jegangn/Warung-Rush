@@ -38,6 +38,15 @@ test('nothing earned on either device is lost; money follows the last one played
   }
 });
 
+test('trophies of both devices are kept, with the earlier time', () => {
+  const phone = save({ at: 10, trophies: { first_plate: 5, on_a_roll: 9, regulars: 0 } });
+  const ipad = save({ at: 20, trophies: { first_plate: 7, on_a_roll: 3, regulars: 8, night_owl: 20 } });
+  const both = { first_plate: 5, on_a_roll: 3, regulars: 0, night_owl: 20 };
+  expect(mergeSaves(phone, ipad).trophies).toEqual(both);
+  expect(mergeSaves(ipad, phone).trophies).toEqual(both);
+  expect(mergeSaves(phone, save({ at: 30 })).trophies).toEqual(phone.trophies);
+});
+
 test('settings stay this device\'s own', () => {
   const mine = save({ at: 1, settings: { ...defaultSave().settings, lefty: true } });
   const theirs = save({ at: 9, rm: 5 });

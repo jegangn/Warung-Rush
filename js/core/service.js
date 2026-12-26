@@ -52,7 +52,7 @@ export function createService({ day, venue, menu, kitchen, mode = 'normal', seed
       active: null,
     },
     stats: { served: 0, sempurna: 0, sedap: 0, bolehlah: 0, gagal: 0, expired: 0, earnings: 0, tips: 0, fines: 0, streak: 0, bestStreak: 0,
-      happy: 0, sad: 0, angry: 0, rushes: 0, rushesClean: 0, rushBonus: 0 },
+      happy: 0, sad: 0, angry: 0, rushes: 0, rushesClean: 0, rushBonus: 0, criticsWon: 0 },
     result: null,
   };
   const { chores, stats, tickets, bays, wells } = state;
@@ -659,6 +659,7 @@ export function createService({ day, venue, menu, kitchen, mode = 'normal', seed
       rushServed++;
       if (counted === 'gagal') rushClean = false;
       stats[counted]++;
+      if (tk.vip && counted === 'sempurna') stats.criticsWon++;
       stats.earnings = sen(stats.earnings + pay);
       stats.tips = sen(stats.tips + tip);
       stats.streak = grade === 'sempurna' ? stats.streak + 1 : 0;

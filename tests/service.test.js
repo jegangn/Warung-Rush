@@ -585,6 +585,20 @@ describe('twists', () => {
     expect(sv.serve()).toMatchObject({ grade: 'sedap', pay: 12 });
     expect(sv.state.stats).toMatchObject({ served: 1, sedap: 0, gagal: 1, happy: 0, angry: 1 }); // the critic leaves angry
   });
+  test('criticsWon rises only on a perfect critic order', () => {
+    const serveOne = (vip, spoil) => {
+      const sv = make('nasi_lemak', { ...NL, day: { twist: 'critic' }, mode: 'santai' });
+      sv.open(); run(sv, 90);
+      const t = sv.state.tickets.find(x => x.vip === vip);
+      sv.selectTicket(t.id);
+      if (spoil) sv.addItem('telur');
+      for (const i of [...t.need]) sv.addItem(i);
+      return [sv.serve().grade, sv.state.stats.criticsWon];
+    };
+    expect(serveOne(true, false)).toEqual(['sempurna', 1]);
+    expect(serveOne(true, true)).toEqual(['sedap', 0]);
+    expect(serveOne(false, false)).toEqual(['sempurna', 0]);
+  });
   test('inspector fines a full bin every 10 s', () => {
     const sv = start('nasi_lemak', { mode: 'santai', day: { twist: 'inspector' } });
     sv.state.chores.bin.level = 6;

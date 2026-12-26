@@ -22,7 +22,7 @@ const most = (a = {}, b = {}) => Object.fromEntries(union(Object.keys(a), Object
 
 /**
  * This device's save and the copy from the server, as one. Nothing earned is lost: the better medal of each day,
- * every upgrade and dish. Money and the last menus come from whichever was played last (`at`). Settings stay this
+ * every trophy, upgrade and dish. Money and the last menus come from whichever was played last (`at`). Settings stay this
  * device's own. A game that was started over (`born`) replaces the older game whole.
  */
 export function mergeSaves(mine, theirs) {
@@ -34,9 +34,12 @@ export function mergeSaves(mine, theirs) {
     const o = medals[id];
     if (!o || m.medal > o.medal || (m.medal === o.medal && m.rating > o.rating)) medals[id] = m;
   }
+  const trophies = { ...late.trophies };
+  for (const [id, t] of Object.entries(early.trophies ?? {})) trophies[id] = Math.min(t, trophies[id] ?? t);
   return {
     ...late,
     medals,
+    trophies,
     upgrades: most(late.upgrades, early.upgrades),
     dishes: union(late.dishes, early.dishes),
     cosmetics: { ...late.cosmetics, owned: union(late.cosmetics.owned, early.cosmetics.owned) },

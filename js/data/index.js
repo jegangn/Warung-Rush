@@ -7,3 +7,4 @@ export * from './days.js';
 export * from './upgrades.js';
 export * from './customers.js';
 export * from './techniques.js';
+export * from './trophies.js';
