@@ -11,3 +11,4 @@ import './trays_c.js';
 import './cooked_b.js';
 import './hatch.js';
 import './people.js';
+import './badges.js';

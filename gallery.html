@@ -18,10 +18,12 @@
 // ?ids=a,b   only these ids          ?group=food   only this group
 // ?size=220  tile size               ?scene=1      the composed sample scene only
 // ?group=people&who=Priya,Raju   only these customers
+// ?group=badge   every trophy badge in every tier, earned then locked
 // ?fx=1     live effects            ?compose=1    bays, wells, trays and dishes in every state
 // Painters with cook:true get a doneness strip (d = 0, 0.5, 1, 1.5, 2). level:true get a fill strip.
 import './js/art/painters/index.js';
 import { MOODS } from './js/art/painters/people.js';
+import { EMBLEMS, TIERS } from './js/art/painters/badges.js';
 import { LOOKS } from './js/data/customers.js';
 import { VENUES } from './js/data/venues.js';
 import { ids, info, paint } from './js/art/registry.js';
@@ -188,6 +190,11 @@ else if (q.get('scene')) {
           paint(g, views[n % 5], size * 3, size / 2, size, { w: size * 6, h: size });
           MOODS.forEach((mood, i) => paint(g, id, size * (i + 0.5), size / 2, size, { who, mood }));
         });
+      });
+    } else if (id === 'badge') {
+      // The last one is the plain badge for an unknown emblem
+      for (const emblem of [...EMBLEMS, 'fallback']) tile(`${emblem}  (${TIERS.join(' / ')}, then locked)`, size * 6, size, (g) => {
+        [true, false].forEach((earned, n) => TIERS.forEach((tier, i) => paint(g, id, size * (n * 3 + i + 0.5), size / 2, size * 0.92, { emblem, tier, earned })));
       });
     } else if (m.wide) {
       // Long strips at their size in the kitchen

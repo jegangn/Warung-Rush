@@ -42,7 +42,7 @@
 | the_letter | A Letter from Tok Wan | Finish the last day. | gold | letter |
 | fully_kitted | Fully Kitted | Buy every upgrade in the shop. | gold | spanner |
 | full_menu | Full Menu | Own every dish. | silver | menu |
-| night_owl | Night Owl | Serve 50 orders in one Open Late shift. | silver | moon |
+| night_owl | Night Owl | Serve 50 good orders in one Open Late shift. | silver | moon |
 
 Rules (ctx is the day just finished; without ctx only the career rules run):
 
