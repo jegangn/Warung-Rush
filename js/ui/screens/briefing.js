@@ -1,11 +1,12 @@
 import { el, onTap, rm } from '../widgets.js';
 import * as data from '../../data/index.js';
+import { dailyDay } from '../../core/daily.js';
 import { dishAvailable } from '../../core/progress.js';
 import { appliancesOf } from '../../core/recipe.js';
-import { CATEGORY, begin, dishPic, nav, surface, tag, tape } from '../meta/kit.js';
+import { CATEGORY, artPic, begin, dayDate, dishPic, nav, surface, tag, tape } from '../meta/kit.js';
 
 const TWIST = {
-  rain: ['Rain', 'Hot drinks and soup sell three times as fast. Put a hot drink on the menu.'],
+  rain: ['Rain', 'Hot drinks and soup sell three times as fast.', 'Put a hot drink on the menu.'], // the last part is advice for choosing a menu
   kenduri: ['Big party', 'Twice today, three orders land at the same moment. Keep the wells full.'],
   critic: ['Food critic', 'One gold-edged docket at midday pays triple. Anything less than Perfect counts as Failed.'],
   inspector: ['Inspection', 'RM 10 fine each time the bin stays full or the clean plates run out.'],
@@ -31,9 +32,10 @@ function startingMenu(day, remembered = [], availableIds) {
 }
 
 export function mount(root, params, app) {
+  const { save } = app, { daily } = params;
+  const day = daily ? dailyDay(save, data) : data.DAYS.find((d) => d.id === params.dayId) ?? data.DAYS[0];
+  if (!day) return void app.go('map');
   begin(root, app);
-  const { save } = app;
-  const day = data.DAYS.find((d) => d.id === params.dayId) ?? data.DAYS[0];
   const venue = data.VENUES.find((v) => v.id === day.venue);
   const pool = Object.values(data.DISHES).filter((d) => dishAvailable(save, d, venue, data));
   const total = Math.min(day.slots, pool.length);
@@ -43,6 +45,7 @@ export function mount(root, params, app) {
   const slots = el('div', { class: `slots n${total}` });
   const note = el('p', { class: 'menu-note', role: 'status' });
   const start = onTap(el('button', { class: 'enamel-btn' }, 'START COOKING'), () => {
+    if (daily) return nav(app, 'kitchen', { daily: 1 });
     app.commit({ ...save, lastMenu: { ...save.lastMenu, [day.id]: menu } });
     nav(app, 'kitchen', { dayId: day.id, menu });
   });
@@ -93,30 +96,39 @@ export function mount(root, params, app) {
     ), () => toggle(dish.id)));
   }
 
-  const crowd = forecast(venue, day.twist, pool);
+  const crowd = forecast(venue, day.twist, daily ? day.required.map((id) => data.DISHES[id]) : pool);
   const busiest = crowd[0][1];
   root.append(
     surface(venue.counter),
     el('div', { class: 'clipboard' }, el('i', { class: 'clip' }, el('i'))),
     el('section', { class: 'paper brief-left' },
-      el('p', { class: 'form-head' }, el('span', null, venue.name), el('span', null, `Day ${day.n} / 8`)),
-      el('h1', null, day.title),
+      el('p', { class: 'form-head' }, el('span', null, daily ? day.title : venue.name), el('span', null, daily ? dayDate(day.date) : `Day ${day.n} / 8`)),
+      el('h1', null, daily ? venue.name : day.title),
       el('p', { class: 'blurb' }, day.blurb),
-      day.twist && el('div', { class: 'twist-slip' }, tape(), el('b', null, TWIST[day.twist][0]), el('p', null, TWIST[day.twist][1])),
+      day.twist && el('div', { class: 'twist-slip' }, tape(), el('b', null, TWIST[day.twist][0]), el('p', null, TWIST[day.twist][1], !daily && TWIST[day.twist][2] && ` ${TWIST[day.twist][2]}`)),
       el('h3', null, 'Who is coming'),
       el('ul', { class: 'forecast' }, crowd.map(([label, w]) =>
         el('li', null, el('span', null, label), el('i', { style: `width:${Math.round((w / busiest) * 270)}px` })))),
       save.settings.santai && el('p', { class: 'santai-note' }, el('b', null, 'RELAXED'), 'Nobody loses patience.'),
       ),
-    el('section', { class: 'paper brief-right' },
+    daily ? fixedMenu(day, start) : el('section', { class: 'paper brief-right' },
       el('div', { class: 'menu-head' }, el('h2', null, "Today's menu"), el('span', null, `${total} dishes, at least one drink`)),
       slots,
       el('div', { class: 'dish-grid scroll' }, [...cards.values()]),
       el('footer', null, note, start)),
     tag('MAP', () => nav(app, 'map', { venue: venue.id }), 'back brief-back'),
   );
-  render();
+  if (!daily) render();
 }
+
+/** The right-hand sheet of the Daily Special: Tok Wan's menu, with nothing to choose. */
+const fixedMenu = (day, start) => el('section', { class: 'paper brief-right' },
+  el('div', { class: 'menu-head' }, el('h2', null, "Today's menu"), el('span', null, `${day.required.length} dishes`)),
+  el('ul', { class: 'set-menu' }, day.required.map((id) => el('li', null, dishPic(data.DISHES[id], 150), el('b', null, data.DISHES[id].name)))),
+  el('div', { class: 'set-note' },
+    el('figure', { class: 'polaroid' }, artPic('person', 110, { who: 'Tok Wan', mood: 'happy' }, 1)),
+    el('div', null, el('p', null, "Tok Wan chose today's menu."), el('p', null, 'A medal pays RM 25, 50 or 75 extra, once a day.'))),
+  el('footer', null, el('p', { class: 'menu-note' }, 'Menu is set.'), start));
 
 const chillies = (n) => el('span', { class: 'chillies', role: 'img', 'aria-label': `difficulty ${n} of 5` },
   Array.from({ length: 5 }, (_, i) => el('i', { class: i < n ? 'on' : '' })));

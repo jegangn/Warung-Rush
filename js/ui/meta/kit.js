@@ -102,5 +102,8 @@ export const marks = (kind, n) => el('span', { class: `marks ${kind}`, role: 'im
 
 export const tape = (cls = '') => el('i', { class: `tape ${cls}`, 'aria-hidden': 'true' });
 
+/** A 'YYYY-MM-DD' key as dd/MM/yyyy. */
+export const dayDate = (key) => key.split('-').reverse().join('/');
+
 /** Price in whole ringgit when there are no sen, as on a price sticker. */
 export const ringgit = (n) => `RM ${Number.isInteger(n) ? n : n.toFixed(2)}`;

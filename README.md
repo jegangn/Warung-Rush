@@ -8,6 +8,8 @@ Tok Wan also leaves a note the first time you open each place on the map. There 
 
 The 30 customers remember you. Serve one happily often enough and they become a regular with up to three hearts: they tip more, and the Regulars book shows who they are and what they like to eat. Perfect plates earn a dish up to three stars, and each star raises its price by 5%.
 
+Three days with a medal open the Daily Special, a slate on the map with one new shift every calendar day. Tok Wan picks the place, the twist and the menu, and every try that day is the same shift. A medal pays an extra envelope of RM 25, 50 or 75, and the game counts how many days in a row you have won one.
+
 It is made for an iPad held sideways, and works with a mouse, a keyboard or a phone in landscape. All pictures are made in code. Most sounds are public-domain recordings, listed in [CREDITS.md](CREDITS.md); the rest are made in code. There is no build step and nothing to install.
 
 ## Run it
@@ -25,7 +27,7 @@ Opening `index.html` as a file does not work, because browsers block modules the
 | Command | What it does |
 |---|---|
 | `bun test` | Rules, data, balance, art coverage, saves and the offline file list. Prints a table of ratings and income for every day. |
-| `node tools/play.mjs` | Plays six days by touch, through every screen from title to shop, in Chromium and WebKit, and fails on any console error. Add `chromium` or `webkit` for one browser. Takes 3 to 6 minutes. |
+| `node tools/play.mjs` | Plays six days and today's Daily Special by touch, through every screen from title to shop, in Chromium and WebKit, and fails on any console error. Add `chromium` or `webkit` for one browser. Takes 4 to 7 minutes. |
 | `node tools/shot.mjs "gallery.html?ids=nasi,sambal" out.png` | Takes a screenshot of any page. Options are listed at the top of the file. |
 
 `gallery.html` shows every painter. Useful queries: `?ids=a,b`, `?group=prop`, `?compose=1`, `?fx=1`, `?scene=1`. `icon.html` draws the app icon.

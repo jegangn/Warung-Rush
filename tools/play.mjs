@@ -1,7 +1,8 @@
 // Dev tool: plays the real game in a real browser, by touch, with the headless bot doing the cooking.
 // Usage: node tools/play.mjs [chromium|webkit] [--speed 20]   (no browser name = both). Exit code 0 when everything passed.
 // Pass 1: a new save through title, Tok Wan's note, map, briefing, kitchen, receipt, shop, map, day 2.
-// Pass 2: a rich save, one day at each later venue.
+// Pass 2: a save with three medals cooks today's Daily Special.
+// Pass 3: a rich save, one day at each later venue.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -23,6 +24,8 @@ const RICH = {
   medals: Object.fromEntries(DAYS.map((d) => [d.id, { medal: 1, rating: 0.5, santai: false }])),
   upgrades: Object.fromEntries(UPGRADES.map((u) => [u.id, Math.min(2, u.costs.length)])),
 };
+// The special copies one of the medalled days: only short ones here.
+const THREE = { v: 1, rm: 50, seen: { ...seen, intro: ['tutorial', 'venue1'] }, medals: Object.fromEntries(DAYS.slice(0, 3).map((d) => [d.id, RICH.medals[d.id]])) };
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
 const server = http.createServer((req, res) => {
@@ -59,7 +62,7 @@ async function run(name) {
 
     /** From the map: open the day, set a menu, let the bot cook it, end on the receipt. */
     async function playDay(id) {
-      const day = DAYS.find((d) => d.id === id), before = await savedGame();
+      const day = DAYS.find((d) => d.id === id);
       await page.locator('.photo').nth(day.venue - 1).tap();
       await page.locator('.day-list .day').nth(day.n - 1).tap();
       await screen('briefing');
@@ -70,7 +73,24 @@ async function run(name) {
       while (await start.isDisabled()) await page.locator('.dish-card:not(.picked)').first().tap();
       const picked = await page.locator('.slot:not(.empty)').count();
       assert.equal(picked, day.slots, `${id}: menu size`);
-      await start.tap();
+      const { result, save } = await cook(id);
+      assert.ok(save.medals[id].medal >= result.medal, `${id}: medal not saved`);
+    }
+
+    /** From the map: today's special, whose menu is set. Its envelope is paid on top of the till. */
+    async function playDaily() {
+      await tap('.daily-slate');
+      await screen('briefing');
+      const { before, result, save } = await cook('daily');
+      assert.ok(save.daily.medal > 0, 'daily: medal not saved');
+      assert.equal(await page.locator('.row.envelope span').last().textContent(), `RM ${25 * save.daily.medal}.00`);
+      assert.equal((save.rm - before.rm).toFixed(2), (result.total + 25 * save.daily.medal).toFixed(2), 'daily: the till and the envelope');
+    }
+
+    /** From a briefing with a full menu: let the bot cook, end on the receipt. */
+    async function cook(id) {
+      const before = await savedGame();
+      await tap('.enamel-btn');
       await screen('kitchen');
       await page.waitForFunction(() => window.__kitchen);
       const result = await page.evaluate((o) => Promise.race([
@@ -83,9 +103,9 @@ async function run(name) {
       const save = await savedGame();
       assert.ok(result.medal >= 1, `${id}: medal ${result.medal}, rating ${result.rating}`);
       assert.equal(label, `${['', 'bronze', 'silver', 'gold'][result.medal]} medal`);
-      assert.ok(save.medals[id].medal >= result.medal, `${id}: medal not saved`);
       assert.ok(save.rm > (before.rm ?? 0), `${id}: no money saved`);
       console.log(`  ${id}: ${label}, rating ${result.rating.toFixed(2)}, RM ${result.total.toFixed(2)}, ${result.stats.served} served`);
+      return { before, result, save };
     }
 
     await start({ v: 1, seen });
@@ -101,6 +121,9 @@ async function run(name) {
     await tap('.shop-back');
     await screen('map');
     await playDay('v1d2');
+
+    await start(THREE);
+    await playDaily();
 
     await start(RICH);
     for (const id of ['v2d3', 'v3d4', 'v4d5', 'v5d8']) {

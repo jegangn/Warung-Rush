@@ -21,7 +21,7 @@ function felt() {
 
 export function mount(root, params, app) {
   begin(root, app);
-  const { trophies, totals, medals, endless, regulars, mastery } = app.save;
+  const { trophies, totals, medals, endless, regulars, mastery, daily } = app.save;
   const has = (t) => t.id in trophies;
 
   // ---- the paper tag of the badge last tapped, tied to it with a string ----
@@ -72,6 +72,8 @@ export function mount(root, params, app) {
       row('Best Open Late shift', Math.max(0, ...Object.values(endless))),
       row('Regulars', `${CUSTOMERS.filter((n) => hearts(regulars[n])).length} of ${CUSTOMERS.length}`),
       row('Dishes with a star', Object.values(mastery).filter(stars).length),
+      row('Daily specials won', daily.won),
+      row('Longest run', `${daily.best} ${daily.best === 1 ? 'day' : 'days'}`),
       el('p', { class: 'records-note' }, 'Trophies for a single day are earned in the normal mode, not Relaxed.')),
     label,
     tag('BACK', () => nav(app, params.from ?? 'title'), 'back trophies-back'),

@@ -1,9 +1,11 @@
 import { el, GLYPH, onTap, rm } from '../widgets.js';
-import { DAYS, DISHES, TROPHIES, VENUES } from '../../data/index.js';
+import * as data from '../../data/index.js';
+import { dailyBonus, dailyDay } from '../../core/daily.js';
 import { gains, hearts, stars } from '../../core/loyalty.js';
 import { dayUnlocked, noteDue } from '../../core/progress.js';
 import { artPic, begin, medal, nav, surface } from '../meta/kit.js';
 
+const { DAYS, DISHES, TROPHIES, VENUES } = data;
 const PRINT_MS = 1200;
 
 const today = () => {
@@ -15,24 +17,27 @@ const today = () => {
 export function mount(root, params, app) {
   const { result, mode = 'normal', before = app.save } = params;
   if (!result || mode === 'practice') return void app.go('map');
-  begin(root, app);
 
-  const endless = mode === 'endless';
+  const endless = mode === 'endless', daily = params.dayId === 'daily';
   const key = endless ? +(params.endless ?? params.venueId ?? params.dayId) : params.dayId;
-  const day = endless ? null : DAYS.find((d) => d.id === key);
+  const day = endless ? null : daily ? dailyDay(before, data) : DAYS.find((d) => d.id === key);
+  if (daily && !day) return void app.go('map');
+  begin(root, app);
   const venue = VENUES.find((v) => v.id === (endless ? key : day.venue));
   // Results from before the moods and rushes existed lack these fields.
   const stats = { happy: 0, sad: 0, angry: 0, rushes: 0, rushesClean: 0, rushBonus: 0, ...result.stats };
 
   const { save } = app;
   const score = stats.served - stats.gagal;
-  const old = endless ? before.endless[key] : before.medals[key];
+  // The special keeps 0 until it has a medal: then there is no earlier try to beat.
+  const old = endless ? before.endless[key] : daily ? before.daily.medal > 0 && before.daily : before.medals[key];
   const best = endless ? old != null && score > old
     : !!old && (result.medal > old.medal || (result.medal === old.medal && result.rating > old.rating));
 
   const row = (label, value, cls = '') => el('p', { class: `row ${cls}` }, el('span', null, label), el('span', null, value));
   const rule = () => el('p', { class: 'rule' });
   const rose = gains(before, save);
+  const envelope = daily ? dailyBonus(before, save) : 0;
   const news = [
     ...rose.regulars.map((name) => {
       const h = hearts(save.regulars[name]);
@@ -44,7 +49,7 @@ export function mount(root, params, app) {
     el('h1', null, venue.name),
     el('p', { class: 'mid' }, venue.place),
     row(today(), mode === 'santai' ? 'RELAXED' : ''),
-    el('p', { class: 'mid day-name' }, endless ? 'OPEN LATE' : `DAY ${day.n}: ${day.title}`),
+    el('p', { class: 'mid day-name' }, endless ? 'OPEN LATE' : daily ? 'DAILY SPECIAL' : `DAY ${day.n}: ${day.title}`),
     rule(),
     row('Perfect', stats.sempurna), row('Good', stats.sedap), row('Okay', stats.bolehlah), row('Failed', stats.gagal), row('Too late', stats.expired),
     rule(),
@@ -56,6 +61,8 @@ export function mount(root, params, app) {
     row('Fines', `${result.fines ? '-' : ''}${rm(result.fines)}`),
     row('TOTAL', rm(result.total), 'total'),
     rule(),
+    envelope > 0 && row("Tok Wan's envelope", rm(envelope), 'envelope'),
+    daily && row('Days in a row', save.daily.streak, 'gain'),
     row('Best streak', stats.bestStreak),
     news.slice(0, 3).map(([label, name]) => row(label, name, 'gain')),
     news.length > 3 && row(`+${news.length - 3} more`, '', 'gain'),
@@ -67,7 +74,7 @@ export function mount(root, params, app) {
   const verdict = endless ? el('div', { class: 'ink-stamp' }, `${score} ORDERS`)
     : result.medal ? el('div', { class: 'medal-stamp' }, medal(result.medal, 'huge'))
     : el('div', { class: 'ink-stamp' }, 'NO MEDAL');
-  const slip = el('div', { class: `slip${news.length ? ' long' : ''}` }, lines, el('p', { class: 'mid thanks' }, 'THANK YOU, COME AGAIN'), el('p', { class: 'mid saved' }, 'GAME SAVED'), el('p', { class: 'barcode' }));
+  const slip = el('div', { class: `slip${news.length || daily ? ' long' : ''}` }, lines, el('p', { class: 'mid thanks' }, 'THANK YOU, COME AGAIN'), el('p', { class: 'mid saved' }, 'GAME SAVED'), el('p', { class: 'barcode' }));
 
   const fresh = TROPHIES.filter((t) => t.id in save.trophies && !(t.id in (before.trophies ?? {})));
   const prizes = fresh.length > 0 && el('section', { class: 'prizes', role: 'status' },
@@ -87,7 +94,7 @@ export function mount(root, params, app) {
   const timer = setTimeout(stamp, PRINT_MS + 250);
   root.addEventListener('pointerdown', stamp, { once: true });
 
-  const next = !endless && DAYS[DAYS.indexOf(day) + 1];
+  const next = !endless && !daily && DAYS[DAYS.indexOf(day) + 1];
   // A new place opens on the map first while Tok Wan's note is still unread.
   const toNote = next && noteDue(save, VENUES.find((v) => v.id === next.venue));
   const letter = save.ended && !save.seen.intro.includes('ending');
@@ -103,7 +110,7 @@ export function mount(root, params, app) {
     el('nav', { class: 'torn-tabs' },
       letter && torn('A LETTER FOR YOU', 'from Tok Wan', 'ending', {}, 'first'),
       next && dayUnlocked(save, next) && torn(next.venue === day.venue ? 'NEXT DAY' : 'NEW PLACE', next.title, toNote ? 'map' : 'briefing', toNote ? { venue: next.venue } : { dayId: next.id }, letter ? '' : 'first'),
-      endless ? torn('TRY AGAIN', 'another late night', 'kitchen', { endless: key }) : torn('TRY AGAIN', day.title, 'briefing', { dayId: key }),
+      endless ? torn('TRY AGAIN', 'another late night', 'kitchen', { endless: key }) : torn('TRY AGAIN', day.title, 'briefing', daily ? { daily: 1 } : { dayId: key }),
       torn('SHOP', `${rm(save.rm)} in the tin`, 'shop', { from: 'map' }),
       torn('MAP', 'back to the road map', 'map', { venue: venue.id })),
   );

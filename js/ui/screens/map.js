@@ -1,5 +1,6 @@
 import { el, onTap, rm, canvasEl } from '../widgets.js';
-import { DAYS, DISHES, VENUES } from '../../data/index.js';
+import * as data from '../../data/index.js';
+import { dailyDay, dateKey, rollDaily } from '../../core/daily.js';
 import { dayUnlocked, medalPoints, noteDue, venueUnlocked } from '../../core/progress.js';
 import { dishIcon } from '../../art/compose.js';
 import { paint } from '../../art/registry.js';
@@ -7,6 +8,7 @@ import { noiseTex, rng, texture } from '../../art/paint.js';
 import { artPic, begin, medal, nav, paintSoon, tag, tape, woodFrame } from '../meta/kit.js';
 import { peninsulaSvg } from '../meta/peninsula.js';
 
+const { DAYS, DISHES, VENUES } = data;
 const MAP = { x: 268, y: 66, w: 640, h: 757 };
 // Where each photo card is pinned (left, top), its tilt, and the two dishes in the photo.
 const CARDS = {
@@ -51,6 +53,20 @@ function photo(venue, dishes) {
   return canvas;
 }
 
+/** Today's special, chalked on a small slate that hangs over the open sea. */
+function slate(app, day) {
+  const { medal: won, streak } = app.save.daily;
+  const venue = VENUES.find((v) => v.id === day.venue);
+  return onTap(el('button', { class: 'daily-slate' },
+    el('i', { class: 'pin' }),
+    el('span', { class: 'slate-board' },
+      el('b', null, 'DAILY SPECIAL'),
+      el('span', { class: 'slate-venue' }, venue.name),
+      el('span', { class: 'slate-twist' }, TWIST[day.twist] ?? 'No surprises'),
+      won ? medal(won) : el('span', null, 'Not cooked yet'),
+      streak >= 2 && el('span', { class: 'slate-run' }, `${streak} days in a row`))), () => nav(app, 'briefing', { daily: 1 }));
+}
+
 /** Tok Wan's note for a venue, over the map until it is answered. */
 function showNote(root, app, venue) {
   const veil = el('div', { class: 'note-veil' }, el('article', { class: 'paper letter venue-note', role: 'dialog', 'aria-label': `A note from Tok Wan about ${venue.name}` }, tape(),
@@ -67,7 +83,10 @@ function showNote(root, app, venue) {
 
 export function mount(root, params, app) {
   begin(root, app);
+  const rolled = rollDaily(app.save, dateKey(new Date()), data);
+  if (rolled !== app.save) app.keep(rolled);
   const { save } = app;
+  const special = dailyDay(save, data);
   const points = medalPoints(save);
   const daysOf = (v) => DAYS.filter((d) => d.venue === v.id);
   const tally = (v) => daysOf(v).reduce((sum, d) => sum + (save.medals[d.id]?.medal ?? 0), 0);
@@ -142,6 +161,7 @@ export function mount(root, params, app) {
     cork(),
     el('div', { class: 'map-sheet' }, sheet),
     ...Object.values(cards), thread, ...Object.values(pins),
+    ...(special ? [slate(app, special)] : []),
     el('div', { class: 'paper sticky map-purse' },
       el('span', null, 'Medals'), el('b', null, `${points} points`),
       el('span', null, 'Cash'), el('b', null, rm(save.rm))),

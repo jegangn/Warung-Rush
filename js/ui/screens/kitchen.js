@@ -1,5 +1,6 @@
 // The kitchen: runs one service and connects it to the picture, the customers, the order slips, the controls and the sound.
 import { createService } from '../../core/service.js';
+import { dailyDay, dailySeed } from '../../core/daily.js';
 import { applyDayResult, dishAvailable, kitchenConfig } from '../../core/progress.js';
 import { awardTrophies } from '../../core/trophies.js';
 import { appliancesOf } from '../../core/recipe.js';
@@ -41,8 +42,8 @@ function endlessMenu(open, venue) {
   return menu.map((d) => d.id);
 }
 
-/** What to play, from the router params. */
-function plan({ dayId, menu, practice, endless }, save) {
+/** What to play, from the router params; null when there is no Daily Special to play. */
+function plan({ dayId, menu, practice, endless, daily }, save) {
   if (practice) {
     const dish = DISHES[practice], venue = VENUES.find((v) => v.id === dish.venue);
     const kitchen = kitchenConfig(save, venue), batches = menuBatches({ menu: [practice], kitchen: { bays: Object.keys(APPLIANCES) } });
@@ -52,7 +53,8 @@ function plan({ dayId, menu, practice, endless }, save) {
     kitchen.wells = Math.max(kitchen.wells, batches.length);
     return { mode: 'practice', venue, kitchen, day: { modChance: 0.25 }, menu: [practice], title: `Practice: ${dish.name}` };
   }
-  const day = DAYS.find((d) => d.id === dayId);
+  const day = daily ? dailyDay(save, data) : DAYS.find((d) => d.id === dayId);
+  if (daily && !day) return null;
   const venue = VENUES.find((v) => v.id === (endless ? +endless : day.venue)), kitchen = kitchenConfig(save, venue);
   const open = Object.values(DISHES).filter((d) => dishAvailable(save, d, venue, data));
   if (endless) {
@@ -63,18 +65,21 @@ function plan({ dayId, menu, practice, endless }, save) {
     };
   }
   return {
-    mode: save.settings.santai ? 'santai' : 'normal', day, venue, kitchen, title: `Day ${day.n}: ${day.title}`, resultId: day.id,
+    mode: save.settings.santai ? 'santai' : 'normal', day, venue, kitchen, title: daily ? day.title : `Day ${day.n}: ${day.title}`, resultId: day.id,
+    seed: daily ? dailySeed(day.date) : null, // every try that date is the same shift
     menu: menu?.length ? menu : [...new Set([...day.required, ...open.map((d) => d.id)])].slice(0, day.slots),
   };
 }
 
 export function mount(root, params, app) {
   const { save, audio } = app;
-  const { mode, day, venue, kitchen, menu, title, resultId } = plan(params, save);
+  const planned = plan(params, save);
+  if (!planned) return void app.go('map');
+  const { mode, day, venue, kitchen, menu, title, resultId, seed } = planned;
   const hints = save.settings.hints;
   const make = (seed) => createService({ day, venue, menu, kitchen, mode, data, hintsOff: !hints, seed });
   const coached = !!day.tutorial && !save.seen.intro.includes('tutorial') && canCoach(menu);
-  const service = make(coached ? lessonSeed(make) : params.seed ?? (Math.random() * 2 ** 31) | 0);
+  const service = make(coached ? lessonSeed(make) : params.seed ?? seed ?? (Math.random() * 2 ** 31) | 0);
   const { state } = service;
   const L = makeLayout(state.bays.length, state.wells.length, save.settings.lefty);
 
