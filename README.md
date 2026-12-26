@@ -33,7 +33,6 @@ Opening `index.html` as a file does not work, because browsers block modules the
 `gallery.html` shows every painter. Useful queries: `?ids=a,b`, `?group=prop`, `?compose=1`, `?fx=1`, `?scene=1`. `icon.html` draws the app icon.
 
 | `node tools/fit.mjs` | Checks the stage fits the screen on phones and iPads: at load, after a turn, and when iOS leaves the page zoomed. |
-| `node tools/sync.mjs` | Plays out online save between a phone and an iPad against the real handler, with a database in memory. |
 
 The browser tools expect Playwright in `C:/dev/node_modules`.
 
@@ -42,23 +41,7 @@ The browser tools expect Playwright in `C:/dev/node_modules`.
 The game saves by itself on the device after every day (`js/app/save.js`, in `localStorage`). Safari clears that after
 7 days without play unless the game is on the Home Screen, and a phone and an iPad each have their own copy.
 
-Online save fixes both. In Settings, "Online save" gives a 12-character code; the same code on another device joins
-the same game. No account, no password. A save is about 3 KB, one database row per code.
-
-- `js/core/sync.js`: the code, and how two copies of a game merge (best medal per day, every upgrade, money from the
-  device played last; "Start over" replaces the game on every device).
-- `js/app/cloud.js`: talks to the server; stays off where there is none.
-- `server/save-handler.js` and `api/save.js`: the server, a Vercel Function with a Neon Postgres database.
-
-To set the server up once:
-
-1. On vercel.com, import this GitHub repository as a new project (framework "Other", no build command).
-2. In the project's Storage tab, add Neon (free plan). It sets `DATABASE_URL` by itself. Redeploy.
-3. `https://<project>.vercel.app/api/save` must answer `{"online":true}`.
-4. For the GitHub Pages site to use it too, put that address in `REMOTE` in `js/app/cloud.js` and add the site to
-   `connect-src` in `index.html`.
-
-The table is created on first use.
+There is no server and no account: the game is a static site on GitHub Pages.
 
 ## Files
 

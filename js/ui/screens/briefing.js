@@ -1,6 +1,8 @@
 import { el, onTap, rm } from '../widgets.js';
 import * as data from '../../data/index.js';
 import { dailyDay } from '../../core/daily.js';
+import { sen } from '../../core/grading.js';
+import { STAR_PAY, stars } from '../../core/loyalty.js';
 import { dishAvailable } from '../../core/progress.js';
 import { appliancesOf } from '../../core/recipe.js';
 import { CATEGORY, artPic, begin, dayDate, dishPic, nav, surface, tag, tape } from '../meta/kit.js';
@@ -89,7 +91,7 @@ export function mount(root, params, app) {
       dishPic(dish, 118),
       el('span', { class: 'dish-text' },
         el('b', null, dish.name),
-        el('span', { class: 'dish-row' }, el('em', null, rm(dish.price)), chillies(dish.difficulty)),
+        el('span', { class: 'dish-row' }, el('em', null, rm(sen(dish.price * (1 + STAR_PAY * stars(save.mastery[dish.id] ?? 0))))), chillies(dish.difficulty)),
         el('span', { class: 'dish-row labels' }, el('i', null, CATEGORY[dish.category]),
           [...appliancesOf(dish, data.BATCHES)].map((a) => el('i', { class: 'tool' }, data.APPLIANCES[a].name)))),
       el('i', { class: 'tick' }),

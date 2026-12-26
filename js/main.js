@@ -1,8 +1,8 @@
 import { initStage } from './app/stage.js';
 import { loadSave, writeSave } from './app/save.js';
 import { go, initRouter, redraw, registerScreen } from './app/router.js';
-import { createCloud } from './app/cloud.js';
 import { awardTrophies } from './core/trophies.js';
+import { dateKey, rollDaily } from './core/daily.js';
 import * as data from './data/index.js';
 import { setTapSound } from './ui/widgets.js';
 import * as title from './ui/screens/title.js';
@@ -34,16 +34,14 @@ if (document.readyState !== 'complete') {
 }
 initStage();
 
-// A save from before the trophies gets what it already earned, without a fuss. Not commit(): that would mark this
-// device as the one played last, and its old money would win over the other device's.
+// A save from before the trophies gets what it already earned, without a fuss.
 const opened = awardTrophies(loadSave(), null, data);
 if (opened.fresh.length) writeSave(opened.save);
 
 const app = {
   go,
   save: opened.save,
-  /** Store a change that is not play (a note was read): the save's "last played" time stays, so online save
-   *  does not take an untouched device for the newest game. */
+  /** Store a change that is not play (a note was read): the save's "last played" time stays. */
   keep(save) {
     app.save = save;
     writeSave(save);
@@ -51,7 +49,6 @@ const app = {
   commit(save) {
     app.save = { ...save, at: Date.now() };
     writeSave(app.save);
-    app.cloud?.later();
   },
   audio: await loadAudio(),
 };
@@ -64,11 +61,10 @@ for (const type of ['pointerdown', 'pointerup', 'keydown']) {
 }
 document.addEventListener('visibilitychange', () => app.audio.hide(document.hidden));
 
-// Online save. A game merged in from another device shows at once on the screens that list progress.
-app.cloud = createCloud(app, () => redraw(['title', 'map', 'shop', 'trophies', 'regulars']));
-app.cloud.check().then(() => app.cloud.sync());
-document.addEventListener('visibilitychange', () => { if (!document.hidden) app.cloud.sync(); });
-window.addEventListener('online', () => app.cloud.sync());
+// The app often comes back to the front on a new date with the map still open: today's special goes up on the slate.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && rollDaily(app.save, dateKey(new Date()), data) !== app.save) redraw(['map']);
+});
 
 window.__app = app; // dev tools (tools/shot.mjs --eval)
 initRouter(app);

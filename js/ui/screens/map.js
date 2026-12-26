@@ -64,7 +64,8 @@ function slate(app, day) {
       el('span', { class: 'slate-venue' }, venue.name),
       el('span', { class: 'slate-twist' }, TWIST[day.twist] ?? 'No surprises'),
       won ? medal(won) : el('span', null, 'Not cooked yet'),
-      streak >= 2 && el('span', { class: 'slate-run' }, `${streak} days in a row`))), () => nav(app, 'briefing', { daily: 1 }));
+      streak >= 2 && el('span', { class: 'slate-run' }, `${streak} days in a row`))), // The date can change while the map is open: then the slate is wiped and chalked again.
+    () => (rollDaily(app.save, dateKey(new Date()), data) === app.save ? nav(app, 'briefing', { daily: 1 }) : app.go('map')));
 }
 
 /** Tok Wan's note for a venue, over the map until it is answered. */

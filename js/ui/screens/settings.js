@@ -1,6 +1,5 @@
 import { el, onTap } from '../widgets.js';
 import { resetSave } from '../../app/save.js';
-import { readCode } from '../../core/sync.js';
 import { begin, nav, surface, tag } from '../meta/kit.js';
 
 export function mount(root, params, app) {
@@ -34,57 +33,10 @@ export function mount(root, params, app) {
     return el('div', { class: 'control' }, el('div', { class: 'engraved' }, el('b', null, label), el('span', null, note)), b);
   }
 
-  // ---- online save: one code names the game on every device ----
-  const cloud = app.cloud, online = el('div', { class: 'control online' });
-  let entering = false, busy = false, note = '';
-  const words = (title, sub) => el('div', { class: 'engraved', role: 'status' }, el('b', null, title), el('span', null, sub));
-  const button = (label, fn) => onTap(el('button', { class: 'steel-btn', disabled: busy }, label), fn);
-  // One request at a time; `note` is what it came back with.
-  async function run(job) {
-    busy = true;
-    note = 'One moment...';
-    paintOnline();
-    note = await job() ?? '';
-    busy = false;
-    if (online.isConnected) paintOnline();
-  }
-  function paintOnline() {
-    online.hidden = cloud.online === false && !cloud.code; // no save server on this site: nothing to offer
-    if (cloud.code) {
-      online.replaceChildren(
-        words('Online save', note || (cloud.failed ? 'No connection. It will try again.' : 'On. Enter this code on your other device.')),
-        el('output', { class: 'code' }, cloud.code),
-        button('TURN OFF', () => { cloud.turnOff(); note = 'Off. This device keeps its own copy.'; paintOnline(); ask(false); }));
-    } else if (entering) {
-      const input = el('input', { class: 'code', type: 'text', maxlength: 14, placeholder: 'XXXX-XXXX-XXXX', autocapitalize: 'characters', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Save code' });
-      const go = () => {
-        const code = readCode(input.value);
-        if (!code) { note = 'That is not a code. Check it and try again.'; paintOnline(); return; }
-        run(async () => {
-          const result = await cloud.join(code);
-          entering = result !== 'ok';
-          if (result === 'ok') ask(false);
-          return { ok: '', none: 'No game has that code. Check it and try again.', offline: 'No connection. Try again.' }[result];
-        });
-      };
-      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
-      online.replaceChildren(words('Enter the code', note || 'It is in Settings on your other device.'), input,
-        button('OK', go), button('CANCEL', () => { entering = false; note = ''; paintOnline(); }));
-    } else {
-      online.replaceChildren(
-        words('Online save', note || 'Shares your game with your other devices.'),
-        button('TURN ON', () => run(async () => { const code = await cloud.turnOn(); if (code) ask(false); return code ? '' : 'No connection. Try again.'; })),
-        button('I HAVE A CODE', () => { entering = true; note = ''; paintOnline(); }));
-    }
-  }
-  const unwatch = cloud.watch(() => { if (!busy && !entering) paintOnline(); });
-  if (cloud.online === null) cloud.check();
-  paintOnline();
-
   const danger = el('div', { class: 'control danger' });
   function ask(sure) {
     danger.replaceChildren(
-      el('div', { class: 'engraved', role: 'status' }, el('b', null, sure ? 'Sure? This cannot be undone.' : 'Start over'), el('span', null, sure ? 'All medals, money and upgrades go in the bin.' : cloud.code ? 'Erases this game on every device.' : 'Erases this save.')),
+      el('div', { class: 'engraved', role: 'status' }, el('b', null, sure ? 'Sure? This cannot be undone.' : 'Start over'), el('span', null, sure ? 'All medals, money and upgrades go in the bin.' : 'Erases this save.')),
       ...(sure ? [
         onTap(el('button', { class: 'steel-btn' }, 'CANCEL'), () => ask(false)),
         onTap(el('button', { class: 'steel-btn red' }, 'DELETE'), () => {
@@ -108,9 +60,7 @@ export function mount(root, params, app) {
       lever('santai', 'Relaxed mode', 'Customers never lose patience.'),
       lever('hints', 'Recipe hints', 'Off pays 15% more in tips.'),
       lever('lefty', 'Left-handed', 'Puts the ingredient trays on the left.'),
-      online,
       danger),
     tag('BACK', () => nav(app, params.from ?? 'title'), 'back settings-back'),
   );
-  return unwatch;
 }

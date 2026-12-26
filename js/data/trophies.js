@@ -11,7 +11,7 @@ const ROWS = [
   ['spotless', 'Spotless', "Get through the health officer's visit without a fine.", 'silver', 'clipboard'],
   ['rain_or_shine', 'Rain or Shine', 'Win a gold medal on a rainy day.', 'silver', 'umbrella'],
   ['by_heart', 'By Heart', 'Win a gold medal with recipe hints off.', 'gold', 'book'],
-  ['regulars', 'Regulars', 'Serve 500 customers.', 'bronze', 'crowd'],
+  ['regulars', 'Full House', 'Serve 500 customers.', 'bronze', 'crowd'],
   ['feed_the_nation', 'Feeding the Nation', 'Serve 2,500 customers.', 'gold', 'crowd'],
   ['gold_standard', 'Gold Standard', 'Win 10 gold medals.', 'silver', 'medal'],
   ['solid_gold', 'Solid Gold', 'Win gold on all 40 days.', 'gold', 'medal'],

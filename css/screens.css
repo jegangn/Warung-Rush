@@ -644,11 +644,6 @@
 .control input::-moz-range-track { height: 18px; border-radius: 9px; background: linear-gradient(90deg, #d8872a var(--fill), #25282b var(--fill)); }
 .control input::-moz-range-thumb { width: 58px; height: 74px; border: 0; border-radius: 9px; background: linear-gradient(100deg, #fbfcfc, #b2b8bc 50%, #70777c); }
 /* the save code: on a little display, and the field it is typed into on another device */
-.control .code { flex: none; width: auto; height: 66px; padding: 0 16px; border: 0; border-radius: 4px; background: #14201a; color: #9ff0a4; font: 700 30px/66px var(--font-docket); letter-spacing: .04em; text-align: center; box-shadow: inset 2px 3px 5px #000, 0 1px 0 rgb(255 255 255 / .6); -webkit-user-select: text; user-select: text; }
-.control input.code { width: 318px; cursor: text; text-transform: uppercase; }
-.control input.code::placeholder { color: #9ff0a455; }
-.online .steel-btn { min-height: 78px; padding: 0 22px; font-size: 28px; white-space: nowrap; }
-.online .steel-btn:disabled { opacity: .5; }
 .control[hidden] { display: none; }
 .shop-trophy { position: absolute; z-index: 5; left: 1262px; top: 300px; width: 300px; padding: 12px 20px 14px; rotate: -2deg; font: 700 34px/1.1 var(--font-head); color: var(--ink); box-shadow: 3px 5px 8px rgb(0 0 0 / .45); }
 .shop-trophy small { display: block; font: 700 22px/1.2 var(--font-docket); color: var(--red); }

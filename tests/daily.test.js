@@ -2,6 +2,7 @@ import { test, expect } from 'bun:test';
 import * as real from '../js/data/index.js';
 import { DAILY_PAY, dailyBonus, dailyDay, dailyOpen, dailySeed, dateKey, dayBefore, rollDaily } from '../js/core/daily.js';
 import { applyDayResult, dishAvailable } from '../js/core/progress.js';
+import { appliancesOf } from '../js/core/recipe.js';
 import { defaultSave } from '../js/app/save.js';
 import { data, newSave } from './fixtures.js';
 
@@ -127,4 +128,29 @@ test("no medal entry is written for 'daily'", () => {
 
 test('a result with no special behind it still pays the shift', () => {
   expect(cook(open(), 3)).toMatchObject({ rm: 10, daily: newSave().daily });
+});
+
+test('a menu is never drinks alone, and low gas comes only with something on the gas', () => {
+  const gasDish = d => [...appliancesOf(d, real.BATCHES)].some(a => real.APPLIANCES[a].gas);
+  const all = Object.fromEntries(real.DAYS.map(d => [d.id, medal(1)]));
+  let low = 0;
+  for (const save of [{ ...defaultSave(), medals }, { ...defaultSave(), medals: all }]) {
+    for (const date of DATES) {
+      const { menu, twist } = rollDaily(save, date, real).daily, dishes = menu.map(id => real.DISHES[id]);
+      expect(dishes.some(d => d.category !== 'drink')).toBe(true);
+      if (twist === 'gas') { low++; expect(dishes.some(gasDish)).toBe(true); }
+    }
+  }
+  expect(low).toBeGreaterThan(0);
+});
+
+test('the clock one date back keeps the special in hand', () => {
+  const won = cook(rollDaily(open(), '2026-12-27', data), 3);
+  expect(rollDaily(won, '2026-12-26', data)).toBe(won);
+  expect(rollDaily(won, '2026-12-20', data).daily).toMatchObject({ date: '2026-12-20', medal: 0 });
+});
+
+test('dailyDay is null when the venue is not the one of its day', () => {
+  const save = rollDaily(open(), '2026-12-26', data);
+  expect(dailyDay({ ...save, daily: { ...save.daily, venue: 9 } }, data)).toBeNull();
 });

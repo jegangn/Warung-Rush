@@ -19,8 +19,8 @@ export function defaultSave() {
     daily: { date: '', venue: 0, from: '', twist: '', menu: [], medal: 0, rating: 0, streak: 0, last: '', best: 0, won: 0 },
     trophies: {}, // id: when it was earned (0 = before the game kept track)
     ended: false, // the last day has a medal
-    at: 0, // when it was last written; online save keeps the money of whichever device played last
-    born: 0, // when it was started over; a newer game replaces an older one on every device
+    at: 0, // when it was last played
+    born: 0, // when it was started over
   };
 }
 
