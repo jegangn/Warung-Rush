@@ -25,7 +25,8 @@ const venueDone = n => (save, { DAYS }) => DAYS.filter(d => d.venue === n).every
 
 // The save alone, so old saves earn these too.
 const CAREER = {
-  first_plate: save => save.totals.served >= 1,
+  // or any medal: saves from before the career totals existed
+  first_plate: save => save.totals.served >= 1 || Object.values(save.medals).some(m => m.medal > 0),
   regulars: save => save.totals.served >= 500,
   feed_the_nation: save => save.totals.served >= 2500,
   gold_standard: save => Object.values(save.medals).filter(m => m.medal === 3).length >= 10,

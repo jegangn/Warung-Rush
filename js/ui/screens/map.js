@@ -58,7 +58,7 @@ function showNote(root, app, venue) {
     el('div', null, el('p', null, venue.note), el('p', { class: 'signed' }, 'Tok Wan')),
     onTap(el('button', { class: 'enamel-btn' }, 'OPEN UP'), () => {
       const { seen } = app.save;
-      app.commit({ ...app.save, seen: { ...seen, intro: [...seen.intro, `venue${venue.id}`] } });
+      app.keep({ ...app.save, seen: { ...seen, intro: [...seen.intro, `venue${venue.id}`] } });
       app.audio.play('page');
       veil.remove();
     })));

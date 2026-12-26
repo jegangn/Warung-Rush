@@ -570,6 +570,8 @@
 .online .steel-btn { min-height: 78px; padding: 0 22px; font-size: 28px; white-space: nowrap; }
 .online .steel-btn:disabled { opacity: .5; }
 .control[hidden] { display: none; }
+.shop-trophy { position: absolute; z-index: 5; left: 1262px; top: 300px; width: 300px; padding: 12px 20px 14px; rotate: -2deg; font: 700 34px/1.1 var(--font-head); color: var(--ink); box-shadow: 3px 5px 8px rgb(0 0 0 / .45); }
+.shop-trophy small { display: block; font: 700 22px/1.2 var(--font-docket); color: var(--red); }
 .lever { position: relative; flex: none; width: 176px; height: 96px; }
 .lever::before { content: 'OFF'; position: absolute; inset: 14px 0; padding: 0 20px; border-radius: 8px; background: #2a2d30; color: #c3c8cb; font: 700 27px/68px var(--font-head); text-align: right; box-shadow: inset 3px 4px 8px #000, 0 1px 0 rgb(255 255 255 / .7); }
 .lever[aria-checked='true']::before { content: 'ON'; background: #2f7a3c; color: #fff; text-align: left; }

@@ -41,6 +41,12 @@ if (opened.fresh.length) writeSave(opened.save);
 const app = {
   go,
   save: opened.save,
+  /** Store a change that is not play (a note was read): the save's "last played" time stays, so online save
+   *  does not take an untouched device for the newest game. */
+  keep(save) {
+    app.save = save;
+    writeSave(save);
+  },
   commit(save) {
     app.save = { ...save, at: Date.now() };
     writeSave(app.save);

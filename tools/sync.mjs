@@ -87,6 +87,8 @@ await phone.shot('on');
 // 2. the iPad joins with the code
 const ipad = await device(1024, 768);
 await ipad.settings();
+// Something was tapped on the iPad before joining (the lesson, a setting): it must not count as newer play.
+await ipad.evaluate(() => window.__app.commit(window.__app.save));
 await ipad.locator('.online .steel-btn', { hasText: 'I HAVE A CODE' }).tap();
 await ipad.locator('.online input.code').fill('abcd efgh jkmn');
 await ipad.locator('.online .steel-btn', { hasText: 'OK' }).tap();

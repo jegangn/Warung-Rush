@@ -49,7 +49,9 @@ export function createCloud(app, onPulled) {
     const theirs = got.status === 200 ? cleanSave(got.save) : null;
     if (!theirs && mustExist) return false;
     // Two halves of a career can add up to a trophy.
-    const merged = theirs ? awardTrophies(mergeSaves(app.save, theirs), null, data).save : app.save;
+    // A device that joins takes the game's money as it is, whatever was tapped here before joining.
+    const mine = mustExist ? { ...app.save, at: 0 } : app.save;
+    const merged = theirs ? awardTrophies(mergeSaves(mine, theirs), null, data).save : app.save;
     if (!same(merged, app.save)) {
       app.save = merged;
       writeSave(merged);

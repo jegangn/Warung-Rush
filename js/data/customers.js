@@ -106,7 +106,7 @@ export const LOOKS = {
     face: 'square', nose: 'broad', eyes: 'round', gap: 0.2, brows: 'angled', ears: 1, lips: 1.25, mouth: 1.12, build: 0.8, tall: 1,
     hair: 'buzz', hairC: BLACK, beard: 'stubble', beardC: BLACK, top: 'polo', topC: [232, 190, 40], pattern: 'jersey', trim: [30, 30, 34] },
   'Anak Tok Ketua': { sex: 'm', age: 0.05, skin: [204, 152, 110], w: 1, jaw: 0.6, len: -0.4,
-    face: 'round', nose: 'button', eyes: 'round', gap: 0.5, brows: 'thin', ears: 1.35, lips: 0.9, mouth: 0.85, build: -1, tall: 0.83,
+    face: 'round', nose: 'button', eyes: 'round', gap: 0.5, brows: 'thin', ears: 1.35, lips: 0.9, mouth: 0.85, build: -1, tall: 0.9,
     hair: 'fringe', hairC: BROWN, top: 'uniform', topC: [242, 243, 240], tie: [30, 54, 104], trim: [30, 54, 104] },
   'Gurdeep': { sex: 'm', age: 0.42, skin: [206, 156, 116], w: 1.03, jaw: 0.7,
     face: 'oval', nose: 'hook', eyes: 'deep', gap: 0.1, brows: 'bushy', ears: 1, lips: 1, mouth: 1.05, build: 0.6, tall: 1,

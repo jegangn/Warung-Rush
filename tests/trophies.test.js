@@ -112,3 +112,8 @@ test('several at once come in table order, also for a save from before trophies'
   expect(freshOf(old)).toEqual(['first_plate', 'regulars', 'feed_the_nation', 'gold_standard', 'solid_gold',
     'venue_1', 'venue_2', 'venue_3', 'venue_4', 'venue_5', 'the_letter']);
 });
+
+test('a save from before the career totals existed already has its first plate', () => {
+  expect(freshOf(save(medals([DAYS[0]], 1)))).toContain('first_plate');
+  expect(freshOf(save(medals([DAYS[0]], 0)))).not.toContain('first_plate');
+});

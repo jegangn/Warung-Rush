@@ -28,8 +28,15 @@ export function mount(root, params, app) {
       const out = buy(app.save, kind, id, data);
       if (!out.ok) return;
       const c = kind === 'cosmetic' && data.COSMETICS.find((x) => x.id === id);
-      commit(awardTrophies(c ? equipped(out.save, c) : out.save, { now: Date.now() }, data).save);
+      const won = awardTrophies(c ? equipped(out.save, c) : out.save, { now: Date.now() }, data);
+      commit(won.save);
       app.audio.play('buy');
+      // The receipt announces trophies; these two are earned here, so say it here.
+      for (const id of won.fresh) {
+        const note = el('p', { class: 'paper shop-trophy', role: 'status' }, el('small', null, 'NEW TROPHY'), data.TROPHIES.find((t) => t.id === id).name);
+        root.append(note);
+        setTimeout(() => note.remove(), 4000);
+      }
     });
   }
   const equipped = (save, c) => ({ ...save, cosmetics: { ...save.cosmetics, [c.kind]: c.id } });
