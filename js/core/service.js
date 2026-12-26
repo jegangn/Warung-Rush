@@ -4,6 +4,7 @@ import { makeRng } from './rng.js';
 import { resolveStages, modPrice, modItems } from './recipe.js';
 import { orderGrade, payFor, tipFor, dayRating, medalFor, sen } from './grading.js';
 import { serveMood } from './mood.js';
+import { FAV_CHANCE, HEART_TIP, STAR_PAY } from './loyalty.js';
 
 const STEP = 0.05;
 const MAX_DT = 1;
@@ -25,7 +26,7 @@ const RUSH_MIN_SERVED = 1;
 const ENDLESS_RUSH = { first: 60, every: 90, len: 25 };
 
 const DEFAULT_DAY = { twist: null, duration: 180, spawn: [8, 11], maxTickets: 4, rushes: [], modChance: 0.15 };
-const DEFAULT_KITCHEN = { bays: [], wells: 0, freshMul: 1, portionsBonus: 0, cookMul: 1, patienceMul: 1, plates: 8, gasMul: 1, tipMul: 1, helper: 0 };
+const DEFAULT_KITCHEN = { bays: [], wells: 0, freshMul: 1, portionsBonus: 0, cookMul: 1, patienceMul: 1, plates: 8, gasMul: 1, tipMul: 1, helper: 0, hearts: {}, stars: {} };
 
 export function createService({ day, venue, menu, kitchen, mode = 'normal', seed = 1, hintsOff = false, data }) {
   day = { ...DEFAULT_DAY, ...day };
@@ -52,7 +53,7 @@ export function createService({ day, venue, menu, kitchen, mode = 'normal', seed
       active: null,
     },
     stats: { served: 0, sempurna: 0, sedap: 0, bolehlah: 0, gagal: 0, expired: 0, earnings: 0, tips: 0, fines: 0, streak: 0, bestStreak: 0,
-      happy: 0, sad: 0, angry: 0, rushes: 0, rushesClean: 0, rushBonus: 0, criticsWon: 0 },
+      happy: 0, sad: 0, angry: 0, rushes: 0, rushesClean: 0, rushBonus: 0, criticsWon: 0, friends: {}, perfects: {} },
     result: null,
   };
   const { chores, stats, tickets, bays, wells } = state;
@@ -126,14 +127,16 @@ export function createService({ day, venue, menu, kitchen, mode = 'normal', seed
   }
 
   function spawn({ vip = false, customer = rng.pick(CUSTOMERS), table = 1 + rng.int(12) } = {}) {
-    const dish = rng.weighted(dishes.map(d => ({
+    const favourite = !vip && dishes.find(d => d.id === data.REGULARS?.[customer]?.fav);
+    const fav = !!favourite && rng.next() < FAV_CHANCE;
+    const dish = fav ? favourite : rng.weighted(dishes.map(d => ({
       d, w: (venue?.crowd?.[d.category] ?? 1) * (twist === 'rain' && (d.hot || d.category === 'soup') ? 3 : 1),
     }))).d;
     const mods = rollMods(dish);
     const patience = dish.patience * kitchen.patienceMul * (vip ? 0.8 : 1);
     const no = ++ticketNo;
     const tk = {
-      id: no, no, dishId: dish.id, mods, customer, table, vip,
+      id: no, no, dishId: dish.id, mods, customer, table, vip, fav,
       patience, patienceMax: patience, stages: resolveStages(dish, mods), stageIndex: 0,
       status: 'new', need: [], added: [], bay: null, vessel: [],
       fill: null, taps: 0, timing: null,
@@ -141,7 +144,7 @@ export function createService({ day, venue, menu, kitchen, mode = 'normal', seed
     };
     beginStage(tk);
     tickets.push(tk);
-    emit('ticket_new', { id: no, dishId: dish.id, mods, vip, customer });
+    emit('ticket_new', { id: no, dishId: dish.id, mods, vip, fav, customer });
   }
 
   function beginStage(tk) {
@@ -650,15 +653,20 @@ export function createService({ day, venue, menu, kitchen, mode = 'normal', seed
       const tk = live() ? ticketById(id) : null;
       if (tk?.status !== 'ready') return { ok: false };
       const grade = orderGrade(tk);
-      const pay = payFor(DISHES[tk.dishId].price + modPrice(DISHES[tk.dishId], tk.mods), grade, tk.vip);
-      const tip = tipFor(pay, grade, tk.patience / tk.patienceMax, stats.streak, kitchen.tipMul, hintsOff);
+      const price = DISHES[tk.dishId].price + modPrice(DISHES[tk.dishId], tk.mods);
+      const pay = payFor(price * (1 + STAR_PAY * (kitchen.stars[tk.dishId] ?? 0)), grade, tk.vip);
+      const tipMul = kitchen.tipMul * (1 + HEART_TIP * (tk.vip ? 0 : kitchen.hearts[tk.customer] ?? 0)); // the critic is nobody's regular
+      const tip = tipFor(pay, grade, tk.patience / tk.patienceMax, stats.streak, tipMul, hintsOff);
       const counted = tk.vip && grade !== 'sempurna' ? 'gagal' : grade; // the critic accepts nothing less than perfect
       const mood = serveMood(counted);
       stats.served++;
-      stats[mood === 'delighted' ? 'happy' : mood]++;
+      const felt = mood === 'delighted' ? 'happy' : mood;
+      stats[felt]++;
+      if (felt === 'happy' && !tk.vip) stats.friends[tk.customer] = (stats.friends[tk.customer] ?? 0) + 1;
       rushServed++;
       if (counted === 'gagal') rushClean = false;
       stats[counted]++;
+      if (counted === 'sempurna') stats.perfects[tk.dishId] = (stats.perfects[tk.dishId] ?? 0) + 1;
       if (tk.vip && counted === 'sempurna') stats.criticsWon++;
       stats.earnings = sen(stats.earnings + pay);
       stats.tips = sen(stats.tips + tip);

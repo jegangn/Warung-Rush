@@ -22,8 +22,8 @@ const most = (a = {}, b = {}) => Object.fromEntries(union(Object.keys(a), Object
 
 /**
  * This device's save and the copy from the server, as one. Nothing earned is lost: the better medal of each day,
- * every trophy, upgrade and dish. Money and the last menus come from whichever was played last (`at`). Settings stay this
- * device's own. A game that was started over (`born`) replaces the older game whole.
+ * every trophy, upgrade and dish, the larger count of every regular and mastered dish. Money, the last menus and the
+ * Daily Special come from whichever was played last (`at`). Settings stay this device's own. A game that was started over (`born`) replaces the older game whole.
  */
 export function mergeSaves(mine, theirs) {
   const born = (s) => s.born ?? 0, at = (s) => s.at ?? 0;
@@ -36,6 +36,10 @@ export function mergeSaves(mine, theirs) {
   }
   const trophies = { ...late.trophies };
   for (const [id, t] of Object.entries(early.trophies ?? {})) trophies[id] = Math.min(t, trophies[id] ?? t);
+  const { daily } = late, old = early.daily;
+  // Two devices that both cooked today's special: the better try counts, so the envelope is not paid twice.
+  const today = old.date === daily.date ? { medal: Math.max(daily.medal, old.medal), rating: Math.max(daily.rating, old.rating) } : {};
+  const run = old.last > daily.last ? { last: old.last, streak: old.streak } : {};
   return {
     ...late,
     medals,
@@ -47,6 +51,9 @@ export function mergeSaves(mine, theirs) {
     seen: { techniques: union(late.seen.techniques, early.seen.techniques), intro: union(late.seen.intro, early.seen.intro) },
     endless: most(late.endless, early.endless),
     totals: most(late.totals, early.totals),
+    regulars: most(late.regulars, early.regulars),
+    mastery: most(late.mastery, early.mastery),
+    daily: { ...daily, ...today, ...run, best: Math.max(daily.best, old.best), won: Math.max(daily.won, old.won) },
     ended: late.ended || early.ended,
   };
 }

@@ -641,6 +641,70 @@ describe('customers', () => {
   });
 });
 
+describe('regulars and mastery', () => {
+  const FAVS = Object.fromEntries(data.CUSTOMERS.map(name => [name, { fav: 'mee_goreng' }]));
+  const orders = (REGULARS, menu, day) => {
+    const sv = make(menu, { mode: 'santai', data: { ...data, REGULARS }, day: { spawn: [1, 1], maxTickets: 999, duration: 201, modChance: 0.3, ...day } });
+    sv.open(); run(sv, 201);
+    return { tickets: sv.state.tickets, news: sv.drainEvents().filter(e => e.type === 'ticket_new') };
+  };
+  const MENU = ['teh_tarik', 'nasi_lemak', 'mee_goreng'];
+
+  test('a regular orders the favourite about half the time when it is on the menu', () => {
+    const { tickets, news } = orders(FAVS, MENU);
+    const share = list => list.filter(t => t.dishId === 'mee_goreng').length / list.length;
+    expect(tickets.length).toBeGreaterThanOrEqual(199);
+    expect(share(tickets)).toBeGreaterThan(share(orders({}, MENU).tickets) + 0.15);
+    const favs = tickets.filter(t => t.fav);
+    expect(favs.length / tickets.length).toBeCloseTo(0.5, 0.9);
+    expect(favs.every(t => t.dishId === 'mee_goreng')).toBe(true);
+    expect(news.filter(e => e.fav).map(e => e.id)).toEqual(favs.map(t => t.id));
+  });
+  test('no favourite roll when the favourite is off the menu', () => {
+    const menu = ['teh_tarik', 'nasi_lemak'];
+    expect(orders(FAVS, menu)).toEqual(orders({}, menu));
+    expect(orders(FAVS, menu)).toEqual(orders(undefined, menu));
+  });
+  test('the critic does not order a favourite', () => {
+    const vips = Array.from({ length: 20 }, (_, seed) => {
+      const sv = make(MENU, { seed, mode: 'santai', data: { ...data, REGULARS: FAVS }, day: { twist: 'critic' } });
+      sv.open(); run(sv, 60);
+      return sv.state.tickets.find(t => t.vip);
+    });
+    expect(vips.every(t => t && !t.fav)).toBe(true);
+  });
+  test('a star raises the pay by 5%', () => {
+    const pay = n => { const sv = start('nasi_lemak', { ...NL, kitchen: { stars: { nasi_lemak: n, teh_tarik: 3 } } }); return serveOne(sv).pay; };
+    expect([0, 1, 2, 3].map(pay)).toEqual([5, 5.25, 5.5, 5.75]);
+  });
+  test('a heart raises the tip by 10%', () => {
+    const tip = n => {
+      const sv = start('nasi_lemak', { ...NL, kitchen: { tipMul: 10, hearts: Object.fromEntries(data.CUSTOMERS.map(name => [name, n])) } });
+      tk(sv).patience = tk(sv).patienceMax;
+      return serveOne(sv).tip;
+    };
+    expect([0, 1, 2, 3].map(tip)).toEqual([12.5, 13.8, 15, 16.3]);
+  });
+  test('the critic earns no heart', () => {
+    const sv = make('nasi_lemak', { ...NL, day: { twist: 'critic' }, mode: 'santai' });
+    sv.open(); run(sv, 90);
+    const vip = sv.state.tickets.find(t => t.vip);
+    sv.selectTicket(vip.id);
+    for (const i of [...vip.need]) sv.addItem(i);
+    expect(sv.serve().grade).toBe('sempurna');
+    expect(sv.state.stats).toMatchObject({ happy: 1, friends: {}, perfects: { nasi_lemak: 1 } });
+    expect(sv.state.stats.friends).toEqual({});
+  });
+  test('friends and perfects are counted', () => {
+    const after = slips => { const sv = start('nasi_lemak', NL), { customer } = tk(sv); serveOne(sv, slips); return [customer, sv.state.stats]; };
+    for (const [slips, friend, perfect] of [[0, 1, 1], [1, 1, 0], [2, 0, 0], [3, 0, 0]]) {
+      const [customer, { friends, perfects }] = after(slips);
+      expect(friends).toEqual(friend ? { [customer]: 1 } : {});
+      expect(perfects).toEqual(perfect ? { nasi_lemak: 1 } : {});
+    }
+  });
+});
+
 describe('queue', () => {
   const full = (day, opts) => { const sv = make('nasi_lemak', { ...NL, mode: 'santai', day: { spawn: [2, 2], maxTickets: 1, ...day }, ...opts }); sv.open(); return sv; };
 

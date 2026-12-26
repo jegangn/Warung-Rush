@@ -6,5 +6,6 @@ export * from './venues.js';
 export * from './days.js';
 export * from './upgrades.js';
 export * from './customers.js';
+export * from './regulars.js';
 export * from './techniques.js';
 export * from './trophies.js';

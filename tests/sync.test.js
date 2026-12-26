@@ -47,6 +47,26 @@ test('trophies of both devices are kept, with the earlier time', () => {
   expect(mergeSaves(phone, save({ at: 30 })).trophies).toEqual(phone.trophies);
 });
 
+test('merge keeps the larger counts', () => {
+  const daily = (over) => ({ ...defaultSave().daily, ...over });
+  const phone = save({ at: 10, regulars: { Priya: 9, Raju: 1 }, mastery: { satay: 5 }, daily: daily({ date: '2026-12-25', medal: 3, streak: 6, best: 6, won: 4 }) });
+  const ipad = save({ at: 20, regulars: { Priya: 2, Siti: 3 }, mastery: { satay: 8, pau: 1 }, daily: daily({ date: '2026-12-26', medal: 1, streak: 1, best: 2, won: 9 }) });
+  for (const m of [mergeSaves(phone, ipad), mergeSaves(ipad, phone)]) {
+    expect(m.regulars).toEqual({ Priya: 9, Raju: 1, Siti: 3 });
+    expect(m.mastery).toEqual({ satay: 8, pau: 1 });
+    expect(m.daily).toEqual(daily({ date: '2026-12-26', medal: 1, streak: 1, best: 6, won: 9 }));
+  }
+});
+
+test("two devices cooked today's special: the better try and the later run are kept", () => {
+  const daily = (over) => ({ ...defaultSave().daily, date: '2026-12-26', ...over });
+  const phone = save({ at: 10, daily: daily({ medal: 3, rating: 0.95, streak: 4, last: '2026-12-26' }) });
+  const ipad = save({ at: 20, daily: daily({ medal: 0, rating: 0, streak: 3, last: '2026-12-25' }) });
+  for (const m of [mergeSaves(phone, ipad), mergeSaves(ipad, phone)]) {
+    expect(m.daily).toMatchObject({ medal: 3, rating: 0.95, streak: 4, last: '2026-12-26' });
+  }
+});
+
 test('settings stay this device\'s own', () => {
   const mine = save({ at: 1, settings: { ...defaultSave().settings, lefty: true } });
   const theirs = save({ at: 9, rm: 5 });

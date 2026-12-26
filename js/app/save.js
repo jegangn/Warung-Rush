@@ -13,6 +13,10 @@ export function defaultSave() {
     endless: {},
     lastMenu: {},
     totals: { served: 0, happy: 0, perfect: 0, rushes: 0 }, // over the whole career
+    regulars: {}, // customer: happy serves
+    mastery: {}, // dish: perfect plates
+    // The special of `date` and today's best try, then the run of dates. twist '' is none: null would not survive loading.
+    daily: { date: '', venue: 0, from: '', twist: '', menu: [], medal: 0, rating: 0, streak: 0, last: '', best: 0, won: 0 },
     trophies: {}, // id: when it was earned (0 = before the game kept track)
     ended: false, // the last day has a medal
     at: 0, // when it was last written; online save keeps the money of whichever device played last
@@ -39,7 +43,7 @@ function migrate(save, saved) {
   }
   // A damaged medal entry (null, a number) would crash every screen that reads medals.
   save.medals = Object.fromEntries(Object.entries(save.medals).filter(([, m]) => m && typeof m === 'object'));
-  save.trophies = Object.fromEntries(Object.entries(save.trophies).filter(([, at]) => typeof at === 'number'));
+  for (const k of ['trophies', 'regulars', 'mastery']) save[k] = Object.fromEntries(Object.entries(save[k]).filter(([, n]) => typeof n === 'number'));
   // A campaign finished before the ending existed still gets to see it.
   if (save.medals.v5d8?.medal > 0) save.ended = true;
   const { counter, owned } = save.cosmetics;

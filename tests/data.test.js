@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import {
-  APPLIANCES, BATCHES, COSMETICS, CUSTOMERS, DAYS, DISHES, INGREDIENTS, TECHNIQUES, UPGRADES, VENUES,
+  APPLIANCES, BATCHES, COSMETICS, CUSTOMERS, DAILY_BLURBS, DAYS, DISHES, INGREDIENTS, REGULARS, TECHNIQUES, UPGRADES, VENUES,
 } from '../js/data/index.js';
 
 const dishes = Object.values(DISHES);
@@ -250,6 +250,28 @@ describe('shop, customers, techniques', () => {
     expect(CUSTOMERS.length).toBeGreaterThanOrEqual(24);
     expect(Object.keys(TECHNIQUES).sort()).toEqual(
       ['add', 'baste', 'batch', 'chores', 'cook', 'fill', 'flip', 'mods', 'stir', 'taps', 'timing', 'toss', 'turn']);
+  });
+});
+
+describe('regulars', () => {
+  test('every customer has a favourite that exists and is not premium', () => {
+    expect(Object.keys(REGULARS)).toEqual(CUSTOMERS);
+    for (const { fav } of Object.values(REGULARS)) expect(DISHES[fav]).toMatchObject({ premium: 0 });
+    expect(REGULARS['Tok Wan'].fav).toBe('teh_tarik');
+  });
+  test('every venue has 4 favourites', () => {
+    for (const v of VENUES) expect(Object.values(REGULARS).filter((r) => DISHES[r.fav].venue === v.id).length).toBeGreaterThanOrEqual(4);
+  });
+  test('texts fit their place', () => {
+    const fits = (text, max) => {
+      expect(text.length).toBeGreaterThan(0);
+      expect(text.length).toBeLessThanOrEqual(max);
+      expect(text).not.toContain('\u2014');
+    };
+    for (const { about, says } of Object.values(REGULARS)) { fits(about, 80); fits(says, 60); }
+    expect(DAILY_BLURBS.length).toBe(7);
+    for (const b of DAILY_BLURBS) fits(b, 80);
+    unique([...Object.values(REGULARS).flatMap((r) => [r.about, r.says]), ...DAILY_BLURBS]);
   });
 });
 

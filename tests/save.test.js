@@ -120,6 +120,20 @@ test('a save from before trophies loads with none', () => {
   expect(loadSave()).toMatchObject({ rm: 5, trophies: {} });
 });
 
+test('old save gains the new fields', () => {
+  const { regulars: _, mastery: __, daily: ___, ...old } = defaultSave();
+  localStorage.setItem(KEY, JSON.stringify({ ...old, rm: 5 }));
+  expect(loadSave()).toEqual({ ...defaultSave(), rm: 5 });
+  expect(loadSave()).toMatchObject({ regulars: {}, mastery: {},
+    daily: { date: '', venue: 0, from: '', twist: '', menu: [], medal: 0, rating: 0, streak: 0, last: '', best: 0, won: 0 } });
+});
+
+test('regulars and mastery: values that are not numbers are dropped', () => {
+  localStorage.setItem(KEY, JSON.stringify({ v: 1, regulars: { Priya: 4, Raju: null, Siti: '9' }, mastery: { satay: 6, pau: {} } }));
+  expect(loadSave()).toMatchObject({ regulars: { Priya: 4 }, mastery: { satay: 6 } });
+  expect(Object.keys({ ...loadSave().regulars, ...loadSave().mastery })).toEqual(['Priya', 'satay']);
+});
+
 test('trophies: unknown ids are kept, values that are not numbers dropped', () => {
   localStorage.setItem(KEY, JSON.stringify({ v: 1, trophies: { first_plate: 0, from_a_later_version: 12, regulars: null, night_owl: 'x', venue_1: true } }));
   expect(loadSave().trophies).toEqual({ first_plate: 0, from_a_later_version: 12 });

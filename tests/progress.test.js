@@ -39,7 +39,7 @@ test('dish availability: venue, equipment, premium', () => {
 });
 
 test('kitchenConfig base and every upgrade level', () => {
-  expect(kitchenConfig(newSave(), v1)).toEqual({ bays: ['wok', 'fryer'], wells: 2, freshMul: 1, portionsBonus: 0, cookMul: 1, patienceMul: 1, plates: 8, gasMul: 1, tipMul: 1, helper: 0 });
+  expect(kitchenConfig(newSave(), v1)).toEqual({ bays: ['wok', 'fryer'], wells: 2, freshMul: 1, portionsBonus: 0, cookMul: 1, patienceMul: 1, plates: 8, gasMul: 1, tipMul: 1, helper: 0, hearts: {}, stars: {} });
   const at = (id, lv) => kitchenConfig(newSave({ upgrades: { [id]: lv } }), v1);
   expect(at('bay', 1).bays).toEqual(['wok', 'fryer', 'wok']);
   expect(at('bay', 2).bays).toEqual(['wok', 'fryer', 'wok', 'fryer']);
@@ -110,6 +110,37 @@ test('totals add up over days and endless, not practice; a save without totals s
   expect(two.totals).toEqual({ served: 20, happy: 16, perfect: 12, rushes: 4 });
   expect(one.totals.served).toBe(10);
   expect(applyDayResult(two, 1, res, 'practice').totals).toEqual(two.totals);
+});
+
+test('kitchenConfig turns the counts into hearts and stars', () => {
+  const save = newSave({ regulars: { Priya: 2, 'Uncle Lim': 8 }, mastery: { teh_tarik: 5, nasi_lemak: 50 } });
+  expect(kitchenConfig(save, v1)).toMatchObject({ hearts: { Priya: 0, 'Uncle Lim': 2 }, stars: { teh_tarik: 1, nasi_lemak: 3 } });
+  const { regulars: _, mastery: __, ...old } = save;
+  expect(kitchenConfig(old, v1)).toMatchObject({ hearts: {}, stars: {} });
+});
+
+const loyal = { medal: 2, rating: 0.8, total: 1, stats: { ...stats, friends: { Priya: 2, 'Uncle Lim': 1 }, perfects: { teh_tarik: 4 } } };
+
+test('a day adds to regulars and mastery', () => {
+  const s0 = newSave({ regulars: { Priya: 1 }, mastery: { nasi_lemak: 7 } });
+  const s1 = applyDayResult(s0, 'v1d1', loyal, 'normal');
+  expect(s1).toMatchObject({ regulars: { Priya: 3, 'Uncle Lim': 1 }, mastery: { nasi_lemak: 7, teh_tarik: 4 } });
+  expect(s0.regulars).toEqual({ Priya: 1 });
+  for (const [id, mode] of [['v1d1', 'santai'], [1, 'endless'], ['daily', 'normal']]) {
+    expect(applyDayResult(s1, id, loyal, mode)).toMatchObject({ regulars: { Priya: 5, 'Uncle Lim': 2 }, mastery: { nasi_lemak: 7, teh_tarik: 8 } });
+  }
+});
+
+test('practice adds nothing', () => {
+  const save = newSave();
+  expect(applyDayResult(save, 'v1d1', loyal, 'practice')).toBe(save);
+});
+
+test('an old result without the new stats works', () => {
+  const save = newSave({ regulars: { Priya: 1 } });
+  expect(applyDayResult(save, 'v1d1', { ...loyal, stats }, 'normal')).toMatchObject({ regulars: { Priya: 1 }, mastery: {} });
+  const { regulars: _, mastery: __, daily: ___, ...old } = save;
+  expect(applyDayResult(old, 'v1d1', loyal, 'normal')).toMatchObject({ regulars: { Priya: 2 }, mastery: { teh_tarik: 4 } });
 });
 
 test('the campaign ends with a medal on the last day, and stays ended', () => {

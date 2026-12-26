@@ -1,6 +1,8 @@
 // Campaign progress on plain save objects. Nothing here mutates the save it is given.
 import { appliancesOf } from './recipe.js';
 import { sen } from './grading.js';
+import { hearts, stars } from './loyalty.js';
+import { landDaily } from './daily.js';
 
 // Same numbers as VENUES[].unlockPoints. dayUnlocked(save, day) receives no venue, so it needs them here.
 const UNLOCK_POINTS = [0, 10, 24, 40, 58];
@@ -28,6 +30,8 @@ export function dayUnlocked(save, day) {
   return (save.medals?.[`v${day.venue}d${day.n - 1}`]?.medal ?? 0) > 0;
 }
 
+const levels = (counts, of) => Object.fromEntries(Object.entries(counts ?? {}).map(([k, n]) => [k, of(n)]));
+
 export function kitchenConfig(save, venue) {
   const lv = id => save.upgrades?.[id] ?? 0;
   const mul = id => MULS[id][Math.min(lv(id), MULS[id].length - 1)];
@@ -42,6 +46,8 @@ export function kitchenConfig(save, venue) {
     gasMul: mul('gas'),
     tipMul: mul('tipjar'),
     helper: lv('helper'),
+    hearts: levels(save.regulars, hearts),
+    stars: levels(save.mastery, stars),
   };
 }
 
@@ -56,12 +62,23 @@ export function dishAvailable(save, dish, venue, data) {
 const addTotals = (totals, { served, happy, sempurna, rushes }) => Object.fromEntries(
   Object.entries({ served, happy, perfect: sempurna, rushes }).map(([k, n]) => [k, (totals?.[k] ?? 0) + n]));
 
-/** In endless mode `dayId` is the venue id and the score is the number of orders served that were not Gagal. */
+const addCounts = (counts, more = {}) => {
+  const sum = { ...counts };
+  for (const [k, n] of Object.entries(more)) sum[k] = (sum[k] ?? 0) + n;
+  return sum;
+};
+
+/** In endless mode `dayId` is the venue id and the score is the number of orders served that were not Gagal. The Daily Special is 'daily'. */
 export function applyDayResult(save, dayId, result, mode) {
   if (mode === 'practice') return save;
-  const next = { ...save, rm: sen(save.rm + result.total), totals: addTotals(save.totals, result.stats) };
+  const { stats } = result;
+  const next = {
+    ...save, rm: sen(save.rm + result.total), totals: addTotals(save.totals, stats),
+    regulars: addCounts(save.regulars, stats.friends), mastery: addCounts(save.mastery, stats.perfects),
+  };
+  if (dayId === 'daily') return landDaily(next, result);
   if (mode === 'endless') {
-    const score = result.stats.served - result.stats.gagal;
+    const score = stats.served - stats.gagal;
     next.endless = { ...save.endless, [dayId]: Math.max(score, save.endless?.[dayId] ?? 0) };
     return next;
   }
