@@ -1,5 +1,6 @@
 import { el, onTap, rm, canvasEl } from '../widgets.js';
-import { DISHES, TROPHIES } from '../../data/index.js';
+import { CUSTOMERS, DISHES, TROPHIES } from '../../data/index.js';
+import { hearts } from '../../core/loyalty.js';
 import { medalPoints } from '../../core/progress.js';
 import { dishIcon } from '../../art/compose.js';
 import { drawSteam } from '../../art/fx.js';
@@ -70,10 +71,11 @@ export function mount(root, params, app) {
     el('nav', { class: 'chalkboard' },
       line('START', 'open the stall', 'map'),
       line('RECIPE BOOK', 'how every dish is made', 'recipes'),
+      line('REGULARS', `${CUSTOMERS.filter((n) => hearts(save.regulars[n])).length} of ${CUSTOMERS.length} know you`, 'regulars'),
       line('TROPHIES', `${TROPHIES.filter((t) => t.id in save.trophies).length} of ${TROPHIES.length}`, 'trophies'),
       line('HOW TO PLAY', 'six short cards', 'guide'),
       line('SETTINGS', 'sound and controls', 'settings'),
-      save.ended && line("TOK WAN'S LETTER", 'read it again', 'ending')),
+      save.ended && line('THE LETTER', 'from Tok Wan', 'ending')),
     ...(points > 0 || save.rm > 0 || served > 0 ? [el('div', { class: 'paper title-tally' },
       el('span', null, 'Medals', el('b', null, `${points} points`)),
       el('span', null, 'Cash', el('b', null, rm(save.rm))),

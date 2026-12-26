@@ -243,7 +243,7 @@ export function mount(root, params, app) {
   }
   const board = createBoard(root, L, { hints, act });
   const trays = createTrays(root, L, { onTray: (id, i) => addItem(id, L.trays[i]) });
-  const tickets = createTickets(root, { onSelect: select, spot: crowd.spot });
+  const tickets = createTickets(root, { hearts: kitchen.hearts, onSelect: select, spot: crowd.spot });
   const notes = createNotes(root, [{ l: 0, r: 1392, t: 8, b: 218 }, ...L.bays.map((b) => ({ l: b.x - b.w / 2 + 6, r: b.x + b.w / 2 - 6, t: 480, b: 516 }))]);
   const cards = createCards({ root, layout: L, app, onOpen: handsOff });
   const hud = createHud(root, service, { onPause: () => pause(), onFinish: () => app.go('recipes') });

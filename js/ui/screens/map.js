@@ -150,6 +150,7 @@ export function mount(root, params, app) {
       tag('EXIT', () => nav(app, 'title'), 'back'),
       tag('RECIPE BOOK', () => nav(app, 'recipes', { from: 'map' })),
       tag('SHOP', () => nav(app, 'shop', { from: 'map' })),
+      tag('REGULARS', () => nav(app, 'regulars', { from: 'map' })),
       tag('TROPHIES', () => nav(app, 'trophies', { from: 'map' }))),
   );
   choose(chosen);

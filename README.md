@@ -6,6 +6,8 @@ Customers stand at the serving hatch and react to the wait and to the food: happ
 
 Tok Wan also leaves a note the first time you open each place on the map. There are 24 trophies to earn, pinned on a board next to your career records (from the title screen or the map), and How to Play explains the kitchen on six cards, from the title screen or the pause menu.
 
+The 30 customers remember you. Serve one happily often enough and they become a regular with up to three hearts: they tip more, and the Regulars book shows who they are and what they like to eat. Perfect plates earn a dish up to three stars, and each star raises its price by 5%.
+
 It is made for an iPad held sideways, and works with a mouse, a keyboard or a phone in landscape. All pictures are made in code. Most sounds are public-domain recordings, listed in [CREDITS.md](CREDITS.md); the rest are made in code. There is no build step and nothing to install.
 
 ## Run it

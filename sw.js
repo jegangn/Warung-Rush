@@ -96,6 +96,7 @@ const ASSETS = [
   'js/ui/screens/map.js',
   'js/ui/screens/receipt.js',
   'js/ui/screens/recipes.js',
+  'js/ui/screens/regulars.js',
   'js/ui/screens/settings.js',
   'js/ui/screens/shop.js',
   'js/ui/screens/title.js',

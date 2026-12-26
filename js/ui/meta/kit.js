@@ -1,5 +1,5 @@
 // Shared pieces of the menu screens: painted surfaces, pictures, tags, medals.
-import { el, onTap, canvasEl } from '../widgets.js';
+import { el, onTap, canvasEl, GLYPH } from '../widgets.js';
 import { paint, drawSprite } from '../../art/registry.js';
 import { makeCanvas, noiseTex, texture } from '../../art/paint.js';
 import { dishIcon } from '../../art/compose.js';
@@ -95,6 +95,10 @@ const METAL = ['none', 'bronze', 'silver', 'gold'];
 /** Stamped metal disc; the number is its worth in medal points. */
 export const medal = (n, cls = '') =>
   el('span', { class: `medal medal-${METAL[n]} ${cls}`, role: 'img', 'aria-label': n ? `${METAL[n]} medal` : 'no medal' }, n ? String(n) : '');
+
+/** Three hearts or stars, `n` of them earned. */
+export const marks = (kind, n) => el('span', { class: `marks ${kind}`, role: 'img', 'aria-label': `${n} of 3 ${kind}s` },
+  GLYPH[kind].repeat(n), el('i', null, GLYPH[kind].repeat(3 - n)));
 
 export const tape = (cls = '') => el('i', { class: `tape ${cls}`, 'aria-hidden': 'true' });
 

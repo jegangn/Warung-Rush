@@ -1,5 +1,6 @@
-import { el, onTap, rm } from '../widgets.js';
-import { DAYS, TROPHIES, VENUES } from '../../data/index.js';
+import { el, GLYPH, onTap, rm } from '../widgets.js';
+import { DAYS, DISHES, TROPHIES, VENUES } from '../../data/index.js';
+import { gains, hearts, stars } from '../../core/loyalty.js';
 import { dayUnlocked, noteDue } from '../../core/progress.js';
 import { artPic, begin, medal, nav, surface } from '../meta/kit.js';
 
@@ -31,6 +32,14 @@ export function mount(root, params, app) {
 
   const row = (label, value, cls = '') => el('p', { class: `row ${cls}` }, el('span', null, label), el('span', null, value));
   const rule = () => el('p', { class: 'rule' });
+  const rose = gains(before, save);
+  const news = [
+    ...rose.regulars.map((name) => {
+      const h = hearts(save.regulars[name]);
+      return [`${h === 1 ? 'New regular' : 'Good friend'} ${GLYPH.heart.repeat(h)}`, name];
+    }),
+    ...rose.dishes.map((id) => [`Mastered ${GLYPH.star.repeat(stars(save.mastery[id]))}`, DISHES[id]?.name ?? id]),
+  ];
   const lines = [
     el('h1', null, venue.name),
     el('p', { class: 'mid' }, venue.place),
@@ -48,15 +57,17 @@ export function mount(root, params, app) {
     row('TOTAL', rm(result.total), 'total'),
     rule(),
     row('Best streak', stats.bestStreak),
+    news.slice(0, 3).map(([label, name]) => row(label, name, 'gain')),
+    news.length > 3 && row(`+${news.length - 3} more`, '', 'gain'),
     endless ? row('Orders served', score) : row('Rating', `${Math.floor(result.rating * 100 + 1e-6)}%`),
     endless && row('Best night', save.endless[key]),
-  ].filter(Boolean);
+  ].flat().filter(Boolean);
   lines.forEach((l, i) => l.style.setProperty('--at', `${Math.round((i / lines.length) * PRINT_MS)}ms`));
 
   const verdict = endless ? el('div', { class: 'ink-stamp' }, `${score} ORDERS`)
     : result.medal ? el('div', { class: 'medal-stamp' }, medal(result.medal, 'huge'))
     : el('div', { class: 'ink-stamp' }, 'NO MEDAL');
-  const slip = el('div', { class: 'slip' }, lines, el('p', { class: 'mid thanks' }, 'THANK YOU, COME AGAIN'), el('p', { class: 'mid saved' }, 'GAME SAVED'), el('p', { class: 'barcode' }));
+  const slip = el('div', { class: `slip${news.length ? ' long' : ''}` }, lines, el('p', { class: 'mid thanks' }, 'THANK YOU, COME AGAIN'), el('p', { class: 'mid saved' }, 'GAME SAVED'), el('p', { class: 'barcode' }));
 
   const fresh = TROPHIES.filter((t) => t.id in save.trophies && !(t.id in (before.trophies ?? {})));
   const prizes = fresh.length > 0 && el('section', { class: 'prizes', role: 'status' },

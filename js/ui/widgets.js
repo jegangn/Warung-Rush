@@ -51,6 +51,9 @@ export function onTap(node, fn) {
   return node;
 }
 
+// The variation selector keeps iOS from drawing the heart as a colour emoji.
+export const GLYPH = { heart: '\u2665\uFE0E', star: '\u2605\uFE0E' };
+
 export function rm(n) {
   return `RM ${n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
 }

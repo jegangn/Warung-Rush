@@ -156,11 +156,11 @@
   background: radial-gradient(260px 90px at 30% 24%, rgb(255 255 255 / .1), transparent), radial-gradient(300px 120px at 75% 80%, rgb(255 255 255 / .08), transparent), var(--grain), #232a28;
   box-shadow: inset 4px 6px 12px rgb(0 0 0 / .7), 3px 4px 4px rgb(10 4 0 / .5), 16px 24px 30px rgb(10 4 0 / .6);
 }
-/* START and the letter take a whole row; the rest go two by two */
+/* START takes a whole row, the rest go two by two; without the letter the last line takes a whole row too */
 .chalk-line { min-height: 102px; white-space: nowrap; color: #f3f1e8; text-shadow: 0 0 2px rgb(255 255 255 / .35); }
 .chalk-line + .chalk-line { border-top: 3px dotted rgb(243 241 232 / .32); }
 .chalk-line b { display: block; font: 600 48px/1 var(--font-head); letter-spacing: .04em; }
-.chalk-line:first-child, .chalk-line:nth-child(6) { grid-column: 1 / -1; }
+.chalk-line:first-child, .chalk-line:nth-child(6):last-child { grid-column: 1 / -1; }
 .chalk-line:first-child { min-height: 126px; }
 .chalk-line:first-child b { font-size: 76px; color: #ffd977; }
 .chalk-line small { font: 500 26px/1.3 var(--font-body); color: #c9cdc4; }
@@ -225,10 +225,9 @@
 .map-pin .pin { left: 31px; top: 31px; width: 32px; height: 32px; }
 .map-pin.chosen .pin { box-shadow: 0 0 0 6px rgb(224 165 38 / .9), 9px 13px 6px rgb(20 8 0 / .4); }
 .sticky { background: var(--grain), linear-gradient(150deg, #fbe88e, #f0d468); }
-.map-purse { left: 330px; top: 808px; display: flex; align-items: baseline; gap: 10px; padding: 10px 26px; rotate: -.7deg; }
+.map-purse { left: 274px; top: 794px; display: grid; grid-auto-flow: column; grid-template-rows: auto auto; column-gap: 30px; padding: 8px 24px 6px; rotate: -.7deg; }
 .map-purse span { font: 500 23px/1.1 var(--font-body); color: #5d5023; }
-.map-purse b { margin-right: 18px; font: 700 36px/1.1 var(--font-head); }
-.map-purse b:last-child { margin: 0; }
+.map-purse b { font: 700 36px/1.1 var(--font-head); }
 
 .day-list { left: 1020px; top: 40px; width: 536px; height: 712px; padding: 24px 24px 0; rotate: .5deg; }
 .day-list header { display: flex; justify-content: space-between; align-items: center; gap: 16px; height: 84px; padding-bottom: 14px; border-bottom: 5px solid var(--red); }
@@ -344,6 +343,10 @@
 .screen-receipt .slip .day-name { font-weight: 700; line-height: 30px; }
 .row { display: flex; justify-content: space-between; }
 .row.sub { padding-left: 24px; font-size: 21px; line-height: 25px; }
+/* a slip with news of regulars and dishes is set tighter, so that it still ends on the stage */
+.slip.long .rule { height: 14px; background-position-y: 7px; }
+.screen-receipt .long .thanks { margin-top: 4px; }
+.row.gain { font-size: 21px; line-height: 25px; }
 .row.total { margin-top: 4px; font-size: 38px; line-height: 44px; font-weight: 700; }
 .rule { height: 18px; background: repeating-linear-gradient(90deg, #26282b 0 9px, transparent 9px 16px) 0 9px / 100% 2px no-repeat; }
 .thanks { margin-top: 12px; font-size: 21px; }
@@ -394,6 +397,46 @@
 .credits p + p { margin-top: 12px; }
 .ending-go { position: absolute; left: 1240px; top: 752px; width: 316px; padding: 0; text-align: center; }
 
+/* ---- regulars: photographs taped to the painted planks of the stall ---- */
+.marks { white-space: nowrap; letter-spacing: .04em; }
+.marks i { font-style: normal; opacity: .26; }
+.marks.heart { color: #c8102e; }
+.marks.heart i { color: #4a4438; }
+.marks.star { color: #c98a10; text-shadow: 0 1px 0 #6f4a05; }
+.marks.star i { color: #4a4438; text-shadow: none; }
+.snaps { position: absolute; }
+.snaps + canvas { position: absolute; }
+.planks { display: grid; grid-template-columns: repeat(5, 172px); justify-content: space-evenly; row-gap: 18px; padding: 62px 6px 34px;
+  background: var(--grain), repeating-linear-gradient(90deg, rgb(10 40 40 / .55) 0 3px, rgb(255 255 255 / .22) 3px 5px, transparent 5px 116px, rgb(10 40 40 / .12) 158px 160px), linear-gradient(100deg, #7fb0a6, #5f978f); }
+.snap { position: relative; display: flex; flex-direction: column; align-items: center; height: 212px; padding: 12px 4px 0; background: linear-gradient(140deg, #fffefa, #ece7dc); box-shadow: 2px 3px 3px rgb(20 20 10 / .35), 5px 8px 11px rgb(20 20 10 / .4); }
+.snap:nth-child(odd) { rotate: -1.3deg; }
+.snap:nth-child(3n) { rotate: 1.6deg; }
+.snap .tape { left: 46px; top: -14px; width: 80px; height: 27px; }
+.snap canvas { background: linear-gradient(#e6cd9c, #c39a62); }
+.snap b { margin-top: 6px; font: 700 26px/1 var(--font-head); white-space: nowrap; }
+.snap .marks { font-size: 28px; line-height: 1; }
+.snap[aria-pressed='true'] { box-shadow: 0 0 0 5px var(--turmeric), 5px 8px 11px rgb(20 20 10 / .45); }
+/* black and white until they become a regular */
+.stranger canvas { filter: grayscale(1) contrast(.8) brightness(1.06); }
+.stranger b { color: #5f574a; }
+.regular-card { left: 1068px; top: 44px; width: 494px; padding: 32px 32px 22px; rotate: .5deg; font-size: 27px; line-height: 1.25; }
+.regular-card > .tape { left: 195px; top: -16px; }
+.regular-card header { display: flex; align-items: center; gap: 22px; }
+.regular-card .polaroid { padding: 11px 11px 26px; }
+.regular-card .polaroid canvas { background: linear-gradient(#e6cd9c, #c39a62); }
+.regular-card h2 { font-size: 46px; line-height: .98; }
+.regular-card header .marks { display: block; font-size: 50px; line-height: 1.15; }
+.regular-card header p { color: #2a6b36; font: 700 27px/1.1 var(--font-head); }
+.visits { position: relative; margin: 20px 0 14px; padding-bottom: 14px; border-bottom: 3px dotted #a99c80; font: 700 30px/1.15 var(--font-head); }
+.visits span { display: block; color: var(--pencil); font-weight: 600; }
+.regular-stamp { position: absolute; right: 0; top: -6px; padding: 3px 12px; border: 4px solid; border-radius: 5px; color: #a30d22; letter-spacing: .06em; rotate: -5deg; }
+.regular-card .hint { margin-top: 12px; color: var(--pencil); font-size: 24px; }
+.fav { display: flex; align-items: center; gap: 16px; width: 100%; height: 112px; margin-top: 12px; padding: 0 14px; background: var(--grain), linear-gradient(140deg, #dcb986, var(--kraft) 70%, #b88f59); box-shadow: 2px 4px 7px rgb(40 20 0 / .4); font: 500 22px/1.15 var(--font-body); }
+.fav b { display: block; font: 700 32px/1.05 var(--font-head); }
+.fav small { font-size: 22px; font-weight: 600; color: #7c1020; }
+.fav:disabled small { color: #4a3a22; }
+.regular-card blockquote { margin-top: 14px; color: #23406e; font: 400 28px/1.3 'Bradley Hand', 'Segoe Print', Noteworthy, cursive; }
+
 /* ---- a note from Tok Wan, over the map ---- */
 .note-veil { position: absolute; inset: 0; z-index: 5; background: rgb(20 10 2 / .55); }
 .venue-note { left: 270px; top: 130px; width: 1060px; height: 620px; padding: 56px 60px 0 56px; display: flex; gap: 48px; rotate: -.8deg; font-size: 40px; }
@@ -431,9 +474,10 @@
 .trophy-tag p { margin-top: 10px; font-size: 28px; line-height: 1.2; }
 .trophy-tag b { position: absolute; bottom: 20px; padding: 2px 14px; border: 4px solid; border-radius: 5px; color: #6b6152; font: 700 32px/1.1 var(--font-head); letter-spacing: .05em; rotate: -3deg; }
 .trophy-tag b.earned { color: #2a6b36; }
-.records { left: 1208px; top: 40px; width: 360px; height: 470px; rotate: .6deg; }
+.records { left: 1208px; top: 40px; width: 360px; height: 712px; rotate: .6deg; }
 .records .row { padding: 11px 0; font-size: 27px; }
 .records .row span:first-child { white-space: nowrap; }
+.career .records-note { padding-top: 14px; color: var(--pencil); font-size: 22px; line-height: 1.25; }
 .trophies-back { position: absolute; left: 1290px; top: 762px; }
 
 /* ---- how to play: laminated cards on a ring ---- */
@@ -526,6 +570,10 @@
 .dish-title { flex: 1; min-width: 0; }
 .dish-title h1 { font-size: 56px; line-height: .95; text-wrap: balance; }
 .dish-title b { display: block; margin: 8px 0; font: 700 30px/1 var(--font-docket); }
+.dish-title b small { margin-left: 14px; color: #2a6b36; font: 600 23px/1 var(--font-body); }
+.dish-title .mastery { display: flex; align-items: center; gap: 14px; margin-top: 8px; line-height: 1.1; }
+.mastery .marks { font-size: 46px; line-height: 1; }
+.mastery small { display: block; color: var(--pencil); font-size: 22px; }
 .dish-title p { font-size: 25px; line-height: 1.25; }
 .recipe-body { display: flex; gap: 26px; flex: 1; min-height: 0; margin: 14px 0 10px; }
 .steps { flex: 1; min-width: 0; padding: 4px 12px 20px 0; }

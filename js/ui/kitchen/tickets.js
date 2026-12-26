@@ -2,7 +2,7 @@
 import { DISHES } from '../../data/index.js';
 import { makeCanvas } from '../../art/paint.js';
 import { typeScale } from './scene.js';
-import { el } from '../widgets.js';
+import { el, GLYPH } from '../widgets.js';
 import { press } from './input.js';
 
 const PAD = 16; // the paper's left and right margin together
@@ -14,20 +14,22 @@ function fit(text, w, max) {
   return `${Math.min(max, ((w - PAD) * 98) / pen.measureText(text).width).toFixed(1)}px`;
 }
 
-/** `spot(ticketId)` says where the customer stands: { x, w }. */
-export function createTickets(root, { onSelect, spot }) {
+/** `hearts` is { customer: 0..3 }. `spot(ticketId)` says where the customer stands: { x, w }. */
+export function createTickets(root, { hearts = {}, onSelect, spot }) {
   const rail = root.appendChild(el('div', { class: 'k-rail' }));
   const nodes = new Map(); // ticket id -> { node, strip, lines, key }
 
   function print(tk) {
     const dish = DISHES[tk.dishId];
     const mods = dish.mods.filter((m) => tk.mods.includes(m.id)).map((m) => m.label);
+    const love = tk.vip ? 0 : hearts[tk.customer] ?? 0;
     const strip = el('i');
-    const top = el('span', { class: 'docket-top' }, el('b', null, `#${tk.no}`), ` ${tk.vip ? 'CRITIC' : tk.customer}`);
+    const top = el('span', { class: 'docket-top' }, el('b', null, `#${tk.no}`), ` ${tk.vip ? 'CRITIC' : tk.customer}`,
+      love > 0 && el('i', { class: 'docket-love' }, ` ${GLYPH.heart.repeat(love)}`));
     const name = el('span', { class: 'docket-dish' }, dish.short);
     const asks = mods.map((m) => el('span', { class: 'docket-mod' }, m));
     // The button reaches up over the customer, so tapping the person works too.
-    const node = press(el('button', { class: `docket${tk.vip ? ' vip' : ''}`, 'data-ticket': tk.id, 'aria-label': `Ticket ${tk.no}, ${tk.vip ? 'the critic' : tk.customer}, ${dish.name}${mods.length ? `, ${mods.join(', ')}` : ''}` },
+    const node = press(el('button', { class: `docket${tk.vip ? ' vip' : ''}`, 'data-ticket': tk.id, 'aria-label': `Ticket ${tk.no}, ${tk.vip ? 'the critic' : tk.customer}${love ? ` (${love} of 3 hearts)` : ''}, ${dish.name}${mods.length ? `, ${mods.join(', ')}` : ''}` },
       el('span', { class: 'docket-paper' }, top, name, asks,
         el('span', { class: 'docket-strip' }, strip),
         el('span', { class: 'docket-stamp' }, 'READY'))), () => onSelect(tk.id));

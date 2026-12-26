@@ -15,6 +15,7 @@ import * as shop from './ui/screens/shop.js';
 import * as recipes from './ui/screens/recipes.js';
 import * as settings from './ui/screens/settings.js';
 import * as trophies from './ui/screens/trophies.js';
+import * as regulars from './ui/screens/regulars.js';
 import * as guide from './ui/screens/guide.js';
 
 async function loadAudio() {
@@ -64,14 +65,14 @@ for (const type of ['pointerdown', 'pointerup', 'keydown']) {
 document.addEventListener('visibilitychange', () => app.audio.hide(document.hidden));
 
 // Online save. A game merged in from another device shows at once on the screens that list progress.
-app.cloud = createCloud(app, () => redraw(['title', 'map', 'shop', 'trophies']));
+app.cloud = createCloud(app, () => redraw(['title', 'map', 'shop', 'trophies', 'regulars']));
 app.cloud.check().then(() => app.cloud.sync());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) app.cloud.sync(); });
 window.addEventListener('online', () => app.cloud.sync());
 
 window.__app = app; // dev tools (tools/shot.mjs --eval)
 initRouter(app);
-for (const [name, screen] of Object.entries({ title, map, briefing, kitchen, receipt, ending, shop, recipes, settings, trophies, guide })) {
+for (const [name, screen] of Object.entries({ title, map, briefing, kitchen, receipt, ending, shop, recipes, settings, trophies, regulars, guide })) {
   registerScreen(name, screen);
 }
 go('title');

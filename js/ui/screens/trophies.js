@@ -1,6 +1,7 @@
 // The trophy board: enamel badges pinned on felt, and the record book beside it.
 import { el, onTap, canvasEl } from '../widgets.js';
-import { TROPHIES } from '../../data/index.js';
+import { CUSTOMERS, TROPHIES } from '../../data/index.js';
+import { hearts, stars } from '../../core/loyalty.js';
 import { noiseTex, texture } from '../../art/paint.js';
 import { artPic, begin, nav, surface, tag, woodFrame } from '../meta/kit.js';
 
@@ -20,7 +21,7 @@ function felt() {
 
 export function mount(root, params, app) {
   begin(root, app);
-  const { trophies, totals, medals, endless } = app.save;
+  const { trophies, totals, medals, endless, regulars, mastery } = app.save;
   const has = (t) => t.id in trophies;
 
   // ---- the paper tag of the badge last tapped, tied to it with a string ----
@@ -68,7 +69,10 @@ export function mount(root, params, app) {
       row('Perfect plates', totals.perfect),
       row('Rush hours worked', totals.rushes),
       row('Gold medals', Object.values(medals).filter((m) => m.medal === 3).length),
-      row('Best Open Late shift', Math.max(0, ...Object.values(endless)))),
+      row('Best Open Late shift', Math.max(0, ...Object.values(endless))),
+      row('Regulars', `${CUSTOMERS.filter((n) => hearts(regulars[n])).length} of ${CUSTOMERS.length}`),
+      row('Dishes with a star', Object.values(mastery).filter(stars).length),
+      el('p', { class: 'records-note' }, 'Trophies for a single day are earned in the normal mode, not Relaxed.')),
     label,
     tag('BACK', () => nav(app, params.from ?? 'title'), 'back trophies-back'),
   );

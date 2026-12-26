@@ -1,8 +1,10 @@
 import { canvasEl, el, onTap, rm } from '../widgets.js';
 import * as data from '../../data/index.js';
+import { sen } from '../../core/grading.js';
+import { STARS, STAR_PAY, stars, toNext } from '../../core/loyalty.js';
 import { venueUnlocked } from '../../core/progress.js';
 import { drawTray } from '../../art/compose.js';
-import { begin, dishPic, nav, paintSoon, surface, tag, tape } from '../meta/kit.js';
+import { begin, dishPic, marks, nav, paintSoon, surface, tag, tape } from '../meta/kit.js';
 
 const { APPLIANCES, DISHES, INGREDIENTS, TECHNIQUES, VENUES } = data;
 const CUE = { toss: 'Toss', flip: 'Flip', turn: 'Turn', stir: 'Stir', baste: 'Baste' };
@@ -52,11 +54,15 @@ export function mount(root, params, app) {
       b.classList.toggle('open', id === dish.id);
       b.setAttribute('aria-pressed', id === dish.id);
     }
+    const perfect = save.mastery[dish.id] ?? 0, got = stars(perfect), more = toNext(perfect, STARS);
     const steps = dish.stages.map((s) => step(s, dish));
     right.replaceChildren(
       el('header', null,
         el('div', { class: 'snapshot' }, dishPic(dish, 250), tape('t1'), tape('t2')),
-        el('div', { class: 'dish-title' }, el('h1', null, dish.name), el('b', null, rm(dish.price)), el('p', null, dish.desc)),
+        el('div', { class: 'dish-title' }, el('h1', null, dish.name), 
+          el('p', { class: 'mastery' }, marks('star', got), el('span', null, `${perfect} perfect plate${perfect === 1 ? '' : 's'}`, el('small', null, more ? `${more} more for the ${got ? 'next' : 'first'} star` : 'All three stars'))),
+          el('b', null, rm(sen(dish.price * (1 + STAR_PAY * got))), got > 0 && el('small', null, `${Math.round(STAR_PAY * got * 100)}% more with stars`)),
+          el('p', null, dish.desc)),
         onTap(el('button', { class: 'enamel-btn' }, 'PRACTICE'), () => nav(app, 'kitchen', { practice: dish.id }))),
       el('div', { class: 'recipe-body' },
         el('ol', { class: 'steps scroll' }, steps.map((s, i) => el('li', null, el('b', { class: 'num' }, i + 1), el('div', null, el('h3', null, s.title), s.body)))),
@@ -80,7 +86,7 @@ export function mount(root, params, app) {
       el('section', { class: 'paper note-left' }, el('h2', null, 'Recipe Book'), el('p', { class: 'owner' }, "Tok Wan's. Hands off."), el('div', { class: 'index scroll' }, index)),
       right,
       el('div', { class: 'spiral' })),
-    tag('BACK', () => nav(app, params.from ?? 'map'), 'back note-back'),
+    tag('BACK', () => nav(app, params.from ?? 'map', params.back), 'back note-back'),
   );
   if (entries.has(params.dishId)) {
     const row = entries.get(params.dishId), index = row.parentElement;

@@ -52,6 +52,7 @@
 .docket.late .docket-paper { animation: docket-in .3s, docket-shiver .5s .3s infinite; }
 .docket-top { height: 20px; line-height: 20px; font-weight: 600; opacity: .85; }
 .docket-top b { font-weight: 700; }
+.docket-love { color: var(--red); font-style: normal; }
 .docket-dish { height: 27px; line-height: 27px; }
 .docket-mod { height: 18px; line-height: 18px; color: var(--red); }
 .docket-strip { position: absolute; left: 8px; right: 8px; bottom: 5px; height: 8px; background: rgb(40 30 15 / .2); }
