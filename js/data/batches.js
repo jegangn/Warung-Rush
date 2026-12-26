@@ -17,4 +17,7 @@ export const BATCHES = {
   kuah_percik: { id: 'kuah_percik', name: 'Percik Sauce',     cookAt: 'well',    cookTime: 11, portions: 8,  freshFor: 130 },
   kuah_laksam: { id: 'kuah_laksam', name: 'Laksam Gravy',     cookAt: 'well',    cookTime: 12, portions: 8,  freshFor: 120 },
   tauhu_lembut: { id: 'tauhu_lembut', name: 'Silken Tofu',    cookAt: 'well',    cookTime: 13, portions: 8,  freshFor: 120 },
+  sup_ayam:    { id: 'sup_ayam',    name: 'Chicken Broth',    cookAt: 'well',    cookTime: 12, portions: 8,  freshFor: 130 },
+  kuah_rebus:  { id: 'kuah_rebus',  name: 'Rebus Gravy',      cookAt: 'well',    cookTime: 12, portions: 8,  freshFor: 130 },
+  kuah_udang:  { id: 'kuah_udang',  name: 'Prawn Gravy',      cookAt: 'well',    cookTime: 13, portions: 8,  freshFor: 120 },
 };

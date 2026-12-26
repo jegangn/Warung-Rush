@@ -514,6 +514,29 @@ const LIST = [
     ],
     decoys: ['susu_pekat', 'santan'],
   }),
+  dish({
+    id: 'hor_fun', name: 'Kai Si Hor Fun', short: 'HOR FUN', desc: 'Ipoh rice noodles, silky and flat, in clear chicken and prawn broth.',
+    venue: 3, premium: 300, category: 'soup', price: 10.5, difficulty: 4, patience: 62,
+    vessel: 'vessel_bowl',
+    stages: [
+      put('ayam_kukus'),
+      { ...taps('potong', 'Shred the chicken', 4, 'ayam_suwir'), knob: 'SHRED' },
+      pan('pot', 'kuey_teow', 'udang'),
+      cook('pot', 5.5, 'hor_fun_rebus', ['stir', 0.4]),
+      put('sup_ayam', 'kucai', 'bawang_goreng'),
+    ],
+    plating: {
+      sup_ayam: [0, 0, 0.86], hor_fun_rebus: [-0.02, 0.03, 0.66], ayam_kukus: [0.02, -0.13, 0.32], ayam_suwir: [0.02, -0.13, 0.42],
+      taugeh: [-0.2, -0.02, 0.24], kucai: [0.17, 0.08, 0.2], bawang_goreng: [0.02, -0.12, 0.15],
+    },
+    mods: [
+      double('udang_lebih', 'EXTRA PRAWNS', 2, 'udang', 2),
+      double('kuah_banjir', 'EXTRA BROTH', 4, 'sup_ayam', 0.5),
+      add('taugeh', 'ADD BEAN SPROUTS', 4, 'taugeh', 1),
+      remove('tak_nak_kucai', 'NO CHIVES', 4, 'kucai'),
+    ],
+    decoys: ['kicap', 'cili_giling'],
+  }),
 
   // ---------- Venue 4: Mamak 24 Jam ----------
   dish({
@@ -645,6 +668,50 @@ const LIST = [
       remove('tak_nak_susu', 'NO MILK', 3, 'susu_pekat'),
     ],
     decoys: ['kaya', 'mentega'],
+  }),
+  dish({
+    id: 'mee_rebus', name: 'Mee Rebus', short: 'MEE REBUS', desc: 'Yellow noodles under thick, glossy sweet potato gravy.',
+    venue: 4, premium: 200, category: 'soup', price: 7.5, difficulty: 3, patience: 46,
+    vessel: 'vessel_bowl',
+    stages: [
+      put('mee_kuning', 'kuah_rebus'),
+      { ...taps('kacau', 'Ladle the gravy over', 3, 'mee_rebus'), knob: 'LADLE' },
+      put('telur_rebus', 'tauhu', 'cili_hijau', 'bawang_goreng', 'limau'),
+    ],
+    plating: {
+      kuah_rebus: [0, 0, 0.8], mee_kuning: [-0.02, -0.01, 0.5], mee_rebus: [0, 0, 0.9], tauhu: [-0.17, -0.1, 0.24], taugeh: [-0.16, 0.14, 0.22],
+      telur_rebus: [0.14, -0.12, 0.26], cili_hijau: [0.01, 0.2, 0.19], bawang_goreng: [-0.01, 0.01, 0.18], limau: [0.19, 0.11, 0.2],
+    },
+    mods: [
+      double('kuah_banjir', 'EXTRA GRAVY', 0, 'kuah_rebus', 0.5),
+      remove('tak_pedas', 'NOT SPICY', 2, 'cili_hijau'),
+      double('telur_lebih', 'EXTRA EGG', 2, 'telur_rebus', 1),
+      add('taugeh', 'ADD BEAN SPROUTS', 2, 'taugeh', 0.5),
+    ],
+    decoys: ['timun', 'bawang_merah'],
+  }),
+  dish({
+    id: 'pasembur', name: 'Pasembur', short: 'PASEMBUR', desc: 'Penang mamak salad: sliced fritters, tofu and egg in peanut sauce.',
+    venue: 4, premium: 250, category: 'snack', price: 9, difficulty: 4, patience: 52,
+    vessel: 'vessel_plate',
+    stages: [
+      pan('fryer', 'tepung_goreng', 'udang', 'kucai'),
+      cook('fryer', 7.5, 'cucur_udang', ['flip', 0.45]),
+      taps('potong', 'Slice the fritter', 4, 'cucur_potong'),
+      put('sengkuang_timun', 'tauhu', 'telur_rebus', 'kuah_kacang'),
+      { ...taps('kacau', 'Ladle the sauce over', 3, 'kuah_siram'), knob: 'LADLE' },
+    ],
+    plating: {
+      sengkuang_timun: [0, 0, 0.84], cucur_udang: [0, 0, 0.66], cucur_potong: [-0.13, -0.08, 0.5], tauhu: [0.16, -0.17, 0.3],
+      kuah_kacang: [-0.02, 0.0, 0.28], kuah_siram: [-0.01, 0.01, 0.63], telur_rebus: [0.2, 0.13, 0.27], cili_padi: [-0.05, 0.09, 0.19],
+    },
+    mods: [
+      double('kuah_lebih', 'EXTRA SAUCE', 3, 'kuah_kacang', 0.5),
+      double('sayur_lebih', 'EXTRA VEGETABLES', 3, 'sengkuang_timun', 1),
+      add('pedas', 'SPICY', 3, 'cili_padi'),
+      remove('tak_nak_telur', 'NO EGG', 3, 'telur_rebus'),
+    ],
+    decoys: ['sos_cili', 'kobis'],
   }),
 
   // ---------- Venue 5: Restoran Tepi Laut ----------
@@ -783,6 +850,43 @@ const LIST = [
       add('pedas', 'SPICY', 3, 'cili_padi'),
       add('mayonis', 'ADD MAYO', 3, 'mayonis', 0.5),
     ],
+  }),
+  dish({
+    id: 'air_kelapa', name: 'Air Kelapa', short: 'AIR KELAPA', desc: 'Fresh coconut water with strips of soft young coconut.',
+    venue: 5, premium: 150, category: 'drink', price: 5, difficulty: 1, patience: 36,
+    vessel: 'vessel_tall_glass', drink: { liquid: [244, 246, 226], foam: false, ice: false },
+    stages: [fill('air_kelapa', 'Coconut water', 0.75, 0.5), put('ais', 'isi_kelapa')],
+    plating: { ais: [0.11, 0.12, 0.32], isi_kelapa: [-0.04, -0.02, 0.46], limau: [0.14, -0.1, 0.2], asam_boi: [-0.16, 0.12, 0.16] },
+    mods: [
+      double('isi_lebih', 'EXTRA COCONUT', 1, 'isi_kelapa', 1),
+      remove('tak_nak_ais', 'NO ICE', 1, 'ais'),
+      add('limau', 'ADD LIME', 1, 'limau', 0.5),
+      add('asam_boi', 'ADD SOUR PLUM', 1, 'asam_boi', 0.5),
+    ],
+    decoys: ['sirap', 'santan'],
+  }),
+  dish({
+    id: 'mee_udang', name: 'Mee Udang', short: 'MEE UDANG', desc: 'Noodles in deep red prawn gravy, big prawns in the shell on top.',
+    venue: 5, premium: 350, category: 'noodle', price: 17, difficulty: 5, patience: 60,
+    vessel: 'vessel_bowl',
+    stages: [
+      pan('pot', 'mee_kuning', 'taugeh'),
+      cook('pot', 5.5, 'mi_celur', ['stir', 0.4]),
+      pan('wok', 'udang_besar'),
+      cook('wok', 6, 'udang_masak', ['toss', 0.4]),
+      put('kuah_udang', 'telur_rebus', 'kucai', 'limau'),
+    ],
+    plating: {
+      kuah_udang: [0, 0, 0.86], mi_celur: [-0.02, 0.04, 0.68], telur_rebus: [-0.13, 0.19, 0.25], cili_giling: [-0.23, 0.04, 0.16],
+      udang_masak: [0.05, -0.06, 0.62], kucai: [0.05, 0.24, 0.18], limau: [0.2, 0.19, 0.17],
+    },
+    mods: [
+      double('udang_lebih', 'EXTRA PRAWNS', 2, 'udang_besar', 6),
+      double('kuah_banjir', 'EXTRA GRAVY', 4, 'kuah_udang', 0.5),
+      add('pedas', 'SPICY', 4, 'cili_giling'),
+      remove('tak_nak_telur', 'NO EGG', 4, 'telur_rebus'),
+    ],
+    decoys: ['bawang_merah'],
   }),
 ];
 

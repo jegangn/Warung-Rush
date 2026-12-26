@@ -10,6 +10,7 @@ import './trays_b.js';
 import './trays_c.js';
 import './cooked_b.js';
 import './more_a.js';
+import './more_b.js';
 import './hatch.js';
 import './people.js';
 import './badges.js';

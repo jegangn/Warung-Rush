@@ -31,9 +31,9 @@ describe('catalogue', () => {
     }
     expect(dishes.length).toBeGreaterThanOrEqual(34);
     expect(dishes.length).toBeLessThanOrEqual(48);
-    expect(Object.keys(INGREDIENTS).length).toBeLessThanOrEqual(102);
-    expect(Object.keys(BATCHES).length).toBeLessThanOrEqual(16);
-    expect(new Set(dishes.flatMap((d) => d.stages.flatMap((s) => s.result ?? []))).size).toBeLessThanOrEqual(37);
+    expect(Object.keys(INGREDIENTS).length).toBeLessThanOrEqual(110);
+    expect(Object.keys(BATCHES).length).toBeLessThanOrEqual(18);
+    expect(new Set(dishes.flatMap((d) => d.stages.flatMap((s) => s.result ?? []))).size).toBeLessThanOrEqual(43);
     unique(dishes.map((d) => d.short));
   });
   test('batch ingredients and BATCHES are the same set', () => {

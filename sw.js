@@ -42,6 +42,7 @@ const ASSETS = [
   'js/art/painters/hatch.js',
   'js/art/painters/index.js',
   'js/art/painters/more_a.js',
+  'js/art/painters/more_b.js',
   'js/art/painters/people.js',
   'js/art/painters/props.js',
   'js/art/painters/surfaces.js',
