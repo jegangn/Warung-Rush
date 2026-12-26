@@ -19,13 +19,14 @@ const TRAY = {
   timun: 'Cucumber', taugeh: 'Bean Sprouts', kucai: 'Chives', kangkung: 'Water Spinach', kobis: 'Cabbage', bendi: 'Okra', petai: 'Petai',
   tauhu: 'Fried Tofu', jagung: 'Sweetcorn', jagung_tongkol: 'Corn Cob', pisang: 'Banana', nanas: 'Pineapple',
   daun_kari: 'Curry Leaves', daun_pudina: 'Mint', daun_pisang: 'Banana Leaf', bunga_kantan: 'Torch Ginger',
+  kacang_panjang: 'Long Beans', daun_kesum: 'Laksa Leaves',
   // Noodles, bread, dough and batter
-  mee_kuning: 'Yellow Noodles', kuey_teow: 'Flat Noodles', mee_laksa: 'Laksa Noodles', nasi_impit: 'Rice Cubes',
+  mee_kuning: 'Yellow Noodles', kuey_teow: 'Flat Noodles', mee_laksa: 'Laksa Noodles', nasi_impit: 'Rice Cubes', laksam_gulung: 'Laksam Rolls',
   roti_putih: 'Bread', roti_burger: 'Burger Bun', tepung_goreng: 'Frying Flour', adunan_apam: 'Pancake Batter', adunan_tosai: 'Tosai Batter',
   doh_pau: 'Pau Dough', keropok_lekor: 'Fish Sausage', papadom: 'Papadom',
   // Sweet things
   kacang_tumbuk: 'Peanuts', kacang_merah: 'Red Beans', cendol_hijau: 'Cendol', gula_melaka: 'Palm Sugar',
-  santan: 'Coconut Milk', kaya: 'Kaya', coklat: 'Chocolate',
+  santan: 'Coconut Milk', kaya: 'Kaya', coklat: 'Chocolate', sirap_halia: 'Ginger Syrup',
 };
 
 export const INGREDIENTS = Object.fromEntries([

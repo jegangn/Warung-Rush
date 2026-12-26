@@ -16,6 +16,8 @@ Paint food without a container: the same painting is used in a steel tray, in th
 | nasi_goreng_kampung | Nasi Goreng Kampung | 1 | 7.50 | vessel_plate | add to wok: bawang_merah, cili_padi, ikan_bilis, telur, nasi, kangkung; wok 8 s, toss, toss → nasi_goreng; add to vessel: timun, bawang_goreng |
 | pisang_goreng | Pisang Goreng | 1 | 4.00 | vessel_basket | add to fryer: pisang, tepung_goreng; fryer 7 s, turn → pisang_goreng; add to vessel: sambal_kicap |
 | cucur_udang | Cucur Udang | 1 | 6.50 (unlock 150) | vessel_plate | add to fryer: tepung_goreng, udang, kucai, taugeh; fryer 8 s, flip → cucur_udang; potong ×3; add to vessel: sos_cili, timun |
+| lontong | Lontong | 1 | 6.50 (unlock 150) | vessel_bowl | add to vessel: nasi_impit, kuah_lodeh; add to vessel: telur_rebus, sambal, bawang_goreng |
+| bubur_kacang | Bubur Kacang Hijau | 1 | 4.50 (unlock 150) | vessel_bowl | add to vessel: kacang_hijau, gula_melaka, santan; kacau ×4 → bubur_kacang |
 | satay | Satay | 2 | 9.00 | vessel_leaf_plate | add to grill: satay_ayam; grill 9 s, turn, baste → satay_masak; add to vessel: kuah_kacang, nasi_impit, timun, bawang_merah |
 | apam_balik | Apam Balik | 2 | 5.00 | vessel_paper | add to griddle: adunan_apam, mentega, gula, kacang_tumbuk, jagung; griddle 6.5 s → apam_terbuka; lipat ×2 → apam_balik |
 | burger_jalanan | Burger Jalanan | 2 | 7.50 (unlock 200) | vessel_paper | add to griddle: mentega, daging_burger, telur; griddle 7.5 s, flip → burger_telur; add to vessel: roti_burger, kobis, sos_cili, mayonis |
@@ -23,6 +25,8 @@ Paint food without a container: the same painting is used in a steel tray, in th
 | ayam_berempah | Ayam Goreng Berempah | 2 | 8.00 | vessel_basket | add to vessel: ayam_mentah, rempah, tepung_goreng; kacau ×4; fryer 9 s, turn, turn → ayam_goreng; add to vessel: daun_kari, sos_cili |
 | air_bandung | Air Bandung | 2 | 3.00 | vessel_tall_glass | add to vessel: sirap, susu_cair; fill air_sejuk; kacau ×3; add to vessel: ais |
 | jagung_bakar | Jagung Bakar | 2 | 5.00 | vessel_paper | add to grill: jagung_tongkol; grill 8.5 s, turn, baste → jagung_bakar; add to vessel: mentega, susu_pekat |
+| ayam_percik | Ayam Percik | 2 | 11.00 (unlock 300) | vessel_leaf_plate | add to grill: ayam_mentah; grill 12 s, turn, baste, baste → ayam_percik; add to vessel: kuah_percik, timun, bawang_merah |
+| laksam | Laksam | 2 | 8.00 (unlock 250) | vessel_bowl | add to vessel: laksam_gulung; potong ×4 → laksam_potong; add to vessel: kuah_laksam, kacang_panjang, taugeh, timun, daun_kesum, sambal |
 | roti_bakar | Roti Bakar & Telur Separuh Masak | 3 | 6.50 | vessel_plate | add to grill: roti_putih; grill 5.5 s, flip → roti_bakar; add to vessel: mentega, kaya; add to pot: telur; pot 5 s → telur_separuh; add to vessel: kicap, lada_putih |
 | roti_kukus | Roti Kukus | 3 | 5.00 (unlock 200) | vessel_plate | add to steamer: roti_putih; steamer 6 s → roti_kukus; add to vessel: mentega, kaya; potong ×2 |
 | kopi_ais | Kopi Ais | 3 | 3.50 | vessel_tall_glass | add to vessel: kopi_pekat, susu_pekat; fill air_panas; kacau ×3; add to vessel: ais |
@@ -32,6 +36,7 @@ Paint food without a container: the same painting is used in a steel tray, in th
 | nasi_ayam | Nasi Ayam | 3 | 9.00 | vessel_plate | add to vessel: ayam_kukus; potong ×4 → ayam_potong; add to vessel: nasi_minyak, timun, kicap, sos_cili |
 | pau | Pau Ayam | 3 | 4.50 | vessel_basket | add to vessel: doh_pau, inti_ayam; lipat ×4 → pau_mentah; steamer 7 s → pau_kukus |
 | cendol | Cendol | 3 | 6.00 (unlock 250) | vessel_dessert_bowl | fill ais_kisar; add to vessel: cendol_hijau, kacang_merah, santan, gula_melaka |
+| tau_fu_fah | Tau Fu Fah | 3 | 4.50 (unlock 200) | vessel_bowl | add to vessel: tauhu_lembut; kacau ×4 → tau_fu_fah; add to vessel: gula_melaka |
 | roti_canai | Roti Canai | 4 | 3.50 | vessel_steel_tray | tebar ×4 → roti_doh; griddle 6 s, flip → roti_canai; tepuk ×2; add to vessel: kuah_dal |
 | roti_telur | Roti Telur | 4 | 5.00 | vessel_steel_tray | tebar ×4 → roti_doh; add to vessel: telur, bawang_merah; lipat ×2; griddle 7 s, flip → roti_telur; add to vessel: kuah_dal, kuah_kari |
 | murtabak | Murtabak Daging | 4 | 10.00 | vessel_steel_tray | tebar ×4 → roti_doh; add to vessel: daging_cincang, telur, bawang_merah; lipat ×4; griddle 8.5 s, flip, flip → murtabak; potong ×3; add to vessel: kuah_kari, acar_bawang |
@@ -76,6 +81,7 @@ Raw, top-down, as they look in a steel tray.
 - `daging_burger`: Raw beef patty: a deep red-brown round with coarse mince texture and white fat flecks.
 - `daging_cincang`: Spiced minced beef: crumbly brown mince with onion bits and yellow curry oil.
 - `daun_kari`: Curry leaves: two sprigs of small, pointed, dark green leaflets on a thin stem.
+- `daun_kesum`: Laksa leaves: three sprigs of narrow, pointed green leaves with a dark mark across the middle, on reddish stems.
 - `daun_pisang`: Banana leaf: a folded rectangle, deep green with parallel veins and a waxy sheen.
 - `daun_pudina`: Mint: a small bunch of crinkled, toothed, bright green leaves.
 - `doh_pau`: Pau dough: smooth, matt white dough balls with a light dusting of flour.
@@ -89,6 +95,7 @@ Raw, top-down, as they look in a steel tray.
 - `jagung_tongkol`: Raw corn cob: one whole pale-yellow cob with neat rows and a little green husk at the end.
 - `kacang_bilis`: Fried peanuts and anchovies. (Already in exemplars.js.)
 - `kacang_merah`: Sweet red beans: glossy, dark maroon kidney beans in a little syrup.
+- `kacang_panjang`: Long beans: raw green pods sliced short, a few thin rounds showing the pale inside.
 - `kacang_tumbuk`: Crushed roasted peanuts: uneven tan crumbs with some brown skin.
 - `kangkung`: Raw water spinach: long, pointed green leaves with pale hollow stems, cut in lengths.
 - `kaya`: Coconut jam: a thick, glossy golden-green spread with a knife swirl.
@@ -101,6 +108,7 @@ Raw, top-down, as they look in a steel tray.
 - `kucai`: Chinese chives: flat, dark green strips cut in 3 cm lengths.
 - `kuey_teow`: Raw flat rice noodles: wide, slippery white ribbons, folded over each other.
 - `lada_putih`: White pepper: a small heap of fine, beige-grey powder.
+- `laksam_gulung`: Laksam rolls: four thick, smooth white rolls of rice-noodle sheet, the wound layers visible at one end.
 - `limau`: Calamansi: small round limes, two halves cut side up with orange flesh, one whole green.
 - `mayonis`: Mayonnaise: a glossy cream-white squiggle.
 - `mee_kuning`: Raw yellow noodles: thick, round, oily yellow strands in loose coils.
@@ -120,6 +128,7 @@ Raw, top-down, as they look in a steel tray.
 - `satay_ayam`: Raw chicken satay: four bamboo sticks of small turmeric-yellow cubes, moist.
 - `satay_daging`: Raw beef satay: four bamboo sticks of small dark red-brown cubes with a yellow marinade.
 - `sirap`: Rose syrup: a clear, deep red-pink glossy pool.
+- `sirap_halia`: Ginger syrup: a clear, light amber pool with slivers of ginger.
 - `sos_cili`: Chilli sauce: a smooth, bright orange-red glossy pool.
 - `sos_mee`: Mee goreng sauce: a thick, dark red-brown pool with chilli seeds and an oily edge.
 - `sotong`: Raw squid: white rings with a purple-flecked skin edge and a few tentacles, wet.
@@ -141,23 +150,30 @@ Cooked ahead. Each one is shown in a well (reacts to `o.amount`) and as one port
 
 - `ayam_goreng`: Spiced fried chicken pieces piled in a tray. Reacts to doneness as well, because it is cooked in the fryer. (Already in exemplars.js.)
 - `ayam_kukus`: Steamed chicken: whole pale-ivory pieces with smooth, shiny skin and a little clear juice. Also shown on the plate under ayam_potong.
+- `kacang_hijau`: Mung bean porridge: thick and olive green, whole and burst beans with pale yellow insides.
 - `kuah_dal`: Dal: a thick, yellow, soupy pool with split lentils, carrot bits, mustard seeds and a curry leaf.
 - `kuah_kacang`: Peanut sauce: a coarse, orange-brown pool with crushed nuts and red oil at the edge.
 - `kuah_kari`: Curry: a rich, orange-brown pool with red oil spots and a curry leaf. Also fills the whole bowl in mi kari.
 - `kuah_laksa`: Asam laksa broth: a cloudy, red-brown pool with flaked fish. Matt, almost no oil. Also fills the whole bowl; cooked in the pot.
+- `kuah_laksam`: Laksam gravy: a creamy white pool with pounded fish, black pepper and shallot. Fills the whole bowl.
+- `kuah_lodeh`: Lodeh gravy: a pale yellow coconut pool with cabbage, long beans, carrot and tofu. The vegetables lie in a ring, because the rice cakes cover the middle.
+- `kuah_percik`: Percik sauce: a thick, orange coconut pool with ground chilli and red oil. Lies under the chicken on the plate.
 - `nasi`: Rice: a mound of single white grains. (Already in exemplars.js.)
 - `nasi_minyak`: Chicken rice: a mound of glossy, pale-gold grains with a pandan leaf tip and a little fried garlic.
 - `rendang`: Beef rendang: dark brown chunks in thick, dry, oily coconut paste with daun limau purut strips.
 - `sambal`: Sambal tumis: thick, dark red chilli paste with oil at the edge. (Already in exemplars.js.)
+- `tauhu_lembut`: Silken tofu: one smooth, shiny ivory surface with shallow scoop marks.
 
 ## Cooked results
 
-Described at perfect doneness (`d` = 1), top-down. Results of taps stages (roti_doh, pau_mentah, ayam_potong, rempah_tumbuk, gunung_ais, apam_balik) do not cook further under this id.
+Described at perfect doneness (`d` = 1), top-down. Results of taps stages (roti_doh, pau_mentah, ayam_potong, rempah_tumbuk, gunung_ais, apam_balik, bubur_kacang, laksam_potong, tau_fu_fah) do not cook further under this id.
 
 - `apam_balik`: Folded apam: a golden-brown half-moon with a crisp, lacy edge; peanuts and corn spill from the open side.
 - `apam_terbuka`: Open apam in the pan: a round, honeycombed golden pancake covered in crushed peanut, sugar, corn and melting butter.
 - `ayam_goreng`: Spiced fried chicken, deep golden-brown with crisp rempah crumbs. (Already in exemplars.js.)
+- `ayam_percik`: Grilled chicken leg in split bamboo, glazed orange-red, with char bars and black edges.
 - `ayam_potong`: Chopped steamed chicken: neat slices side by side, ivory skin on top, white meat at the cuts. Must cover ayam_kukus.
+- `bubur_kacang`: Mung bean porridge browned by palm sugar, with coconut milk swirled through it. Must cover kacang_hijau, gula_melaka and santan.
 - `burger_telur`: Burger patty wrapped in a thin omelette: a square golden egg parcel, browned in spots, dark patty at the edge.
 - `char_kuey_teow`: Flat, dark-glazed noodle ribbons with charred edges, prawns, egg bits, taugeh, cockles and kucai.
 - `cucur_udang`: A round, craggy, deep golden fritter with one orange prawn on top, green kucai and crisp lace at the edge.
@@ -167,6 +183,7 @@ Described at perfect doneness (`d` = 1), top-down. Results of taps stages (roti_
 - `kangkung_belacan`: Wilted dark green leaves and stems with red chilli bits, in a thin, glossy brown sauce.
 - `keropok_goreng`: Fried keropok lekor: wrinkled, golden-brown sausages cut on the slant, grey-beige inside.
 - `laksa_rebus`: Cooked laksa noodles: a loose nest of thick, shiny, opaque white strands.
+- `laksam_potong`: Laksam rolls cut into short lengths, some on their side, some showing the wound cut face. Must cover laksam_gulung.
 - `mee_goreng`: Mee goreng as it sits in the wok or on the plate. (Already in exemplars.js.)
 - `mi_celur`: Blanched yellow noodles: a soft, wet, shiny nest with taugeh between the strands.
 - `murtabak`: A thick, square, folded parcel with crisp brown blisters; egg and meat show through the thin dough.
@@ -185,5 +202,6 @@ Described at perfect doneness (`d` = 1), top-down. Results of taps stages (roti_
 - `sambal_udang_petai`: Curled orange-pink prawns and bright green petai in thick, dark red, oily sambal.
 - `satay_masak`: Grilled satay: four sticks with caramelised yellow-brown cubes, charred corners and oily shine.
 - `sotong_goreng`: Fried squid: a pile of light golden, crisp, battered rings with a few curled tentacles.
+- `tau_fu_fah`: Thin, silky sheets of tofu pudding, scooped and overlapping. Must cover tauhu_lembut.
 - `telur_separuh`: Two soft-boiled eggs cracked in a small saucer: runny orange yolks in cloudy, half-set white.
 - `tosai`: A large, thin, round pancake with a brown spiral, crisp lacy edge and paler centre.

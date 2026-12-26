@@ -153,6 +153,36 @@ const LIST = [
     ],
     decoys: ['bawang_merah'],
   }),
+  dish({
+    id: 'lontong', name: 'Lontong', short: 'LONTONG', desc: 'Pressed rice in yellow coconut gravy, with egg and sambal.',
+    venue: 1, premium: 150, category: 'soup', price: 6.5, difficulty: 2, patience: 50,
+    vessel: 'vessel_bowl',
+    stages: [put('nasi_impit', 'kuah_lodeh'), put('telur_rebus', 'sambal', 'bawang_goreng')],
+    plating: {
+      kuah_lodeh: [0, 0, 0.86], nasi_impit: [-0.03, -0.03, 0.42], tauhu: [-0.13, 0.16, 0.24],
+      telur_rebus: [0.14, 0.1, 0.27], sambal: [0.1, -0.13, 0.22], bawang_goreng: [-0.1, -0.02, 0.17],
+    },
+    mods: [
+      double('nasi_lebih', 'EXTRA RICE CAKES', 0, 'nasi_impit', 1),
+      add('tauhu', 'ADD FRIED TOFU', 0, 'tauhu', 1),
+      double('kuah_banjir', 'EXTRA GRAVY', 0, 'kuah_lodeh', 0.5),
+      remove('tak_pedas', 'NOT SPICY', 1, 'sambal'),
+    ],
+    decoys: ['kacang_bilis', 'taugeh'],
+  }),
+  dish({
+    id: 'bubur_kacang', name: 'Bubur Kacang Hijau', short: 'BUBUR KACANG', desc: 'Warm mung bean porridge with palm sugar and coconut milk.',
+    venue: 1, premium: 150, category: 'dessert', price: 4.5, difficulty: 2, patience: 45,
+    vessel: 'vessel_bowl',
+    stages: [put('kacang_hijau', 'gula_melaka', 'santan'), taps('kacau', 'Stir until creamy', 4, 'bubur_kacang')],
+    plating: { kacang_hijau: [0, 0, 0.8], gula_melaka: [-0.15, -0.09, 0.3], santan: [0.05, 0.02, 0.32], bubur_kacang: [0, 0, 0.88], jagung: [0.15, 0.16, 0.24] },
+    mods: [
+      remove('kurang_manis', 'LESS SWEET', 0, 'gula_melaka'),
+      double('santan_lebih', 'EXTRA COCONUT MILK', 0, 'santan', 0.5),
+      add('jagung', 'ADD CORN', 0, 'jagung', 0.5),
+    ],
+    decoys: ['susu_pekat', 'halia'],
+  }),
 
   // ---------- Venue 2: Pasar Malam ----------
   dish({
@@ -277,6 +307,45 @@ const LIST = [
       remove('tak_nak_susu', 'NO MILK', 2, 'susu_pekat'),
     ],
     decoys: ['gula', 'mayonis'],
+  }),
+  dish({
+    id: 'ayam_percik', name: 'Ayam Percik', short: 'AYAM PERCIK', desc: 'Chicken over charcoal, basted again and again in spiced coconut sauce.',
+    venue: 2, premium: 300, category: 'grill', price: 11, difficulty: 4, patience: 62,
+    vessel: 'vessel_leaf_plate',
+    stages: [
+      pan('grill', 'ayam_mentah'),
+      cook('grill', 12, 'ayam_percik', ['turn', 0.18], ['baste', 0.405], ['baste', 0.63]),
+      put('kuah_percik', 'timun', 'bawang_merah'),
+    ],
+    plating: { kuah_percik: [-0.04, 0.02, 0.76], nasi: [-0.17, -0.2, 0.36], ayam_percik: [0, 0, 0.8], timun: [0.21, 0.2, 0.25], bawang_merah: [0.05, 0.28, 0.2] },
+    mods: [
+      double('ayam_lebih', 'EXTRA CHICKEN', 0, 'ayam_mentah', 5),
+      double('kuah_lebih', 'EXTRA SAUCE', 2, 'kuah_percik', 0.5),
+      remove('tak_nak_bawang', 'NO SHALLOTS', 2, 'bawang_merah'),
+      add('nasi', 'ADD RICE', 2, 'nasi', 2),
+    ],
+    decoys: ['sos_cili', 'kobis'],
+  }),
+  dish({
+    id: 'laksam', name: 'Laksam', short: 'LAKSAM', desc: 'Rolled rice noodles, sliced, in white fish gravy with raw herbs.',
+    venue: 2, premium: 250, category: 'noodle', price: 8, difficulty: 3, patience: 58,
+    vessel: 'vessel_bowl',
+    stages: [
+      put('laksam_gulung'),
+      taps('potong', 'Slice the rolls', 4, 'laksam_potong'),
+      put('kuah_laksam', 'kacang_panjang', 'taugeh', 'timun', 'daun_kesum', 'sambal'),
+    ],
+    plating: {
+      kuah_laksam: [0, 0, 0.86], laksam_gulung: [-0.02, 0.02, 0.5], laksam_potong: [-0.03, 0.04, 0.6], taugeh: [0.01, -0.22, 0.24], kacang_panjang: [-0.18, -0.15, 0.22],
+      timun: [0.18, -0.14, 0.22], telur_rebus: [-0.14, 0.18, 0.24], daun_kesum: [-0.05, -0.12, 0.2], sambal: [0.18, 0.09, 0.2],
+    },
+    mods: [
+      double('kuah_banjir', 'EXTRA GRAVY', 2, 'kuah_laksam', 0.5),
+      remove('tak_nak_taugeh', 'NO BEAN SPROUTS', 2, 'taugeh'),
+      double('sambal_lebih', 'EXTRA SAMBAL', 2, 'sambal', 0.5),
+      add('telur', 'ADD BOILED EGG', 2, 'telur_rebus', 1),
+    ],
+    decoys: ['kobis', 'limau'],
   }),
 
   // ---------- Venue 3: Kopitiam ----------
@@ -430,6 +499,20 @@ const LIST = [
       add('cincau', 'ADD GRASS JELLY', 1, 'cincau', 0.5),
     ],
     decoys: ['susu_pekat', 'sirap'],
+  }),
+  dish({
+    id: 'tau_fu_fah', name: 'Tau Fu Fah', short: 'TAU FU FAH', desc: 'Silken tofu pudding, scooped in thin layers, in palm sugar syrup.',
+    venue: 3, premium: 200, category: 'dessert', price: 4.5, difficulty: 2, patience: 45,
+    vessel: 'vessel_bowl',
+    stages: [put('tauhu_lembut'), { ...taps('kacau', 'Scoop in thin layers', 4, 'tau_fu_fah'), knob: 'SCOOP' }, put('gula_melaka')],
+    plating: { gula_melaka: [-0.02, 0.02, 0.92], sirap_halia: [0, 0, 0.88], tauhu_lembut: [0, 0, 0.6], tau_fu_fah: [0, 0, 0.7], cincau: [-0.13, 0.13, 0.24], kacang_merah: [0.14, 0.1, 0.24] },
+    mods: [
+      swap('halia', 'GINGER SYRUP', 2, 'gula_melaka', 'sirap_halia'),
+      double('tauhu_lebih', 'EXTRA TOFU', 0, 'tauhu_lembut', 1),
+      add('kacang', 'ADD RED BEANS', 2, 'kacang_merah', 0.5),
+      add('cincau', 'ADD GRASS JELLY', 2, 'cincau', 0.5),
+    ],
+    decoys: ['susu_pekat', 'santan'],
   }),
 
   // ---------- Venue 4: Mamak 24 Jam ----------

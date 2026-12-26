@@ -78,7 +78,7 @@ export function createBoard(root, layout, { hints, act }) {
     } else {
       const total = stage.count ?? stage.hits;
       const left = el('strong');
-      const button = press(knob(KNOB[stage.action], left), act.contextDown);
+      const button = press(knob(stage.knob ?? KNOB[stage.action], left), act.contextDown);
       head(stage.label);
       if (stage.type === 'timing') {
         const mark = el('i');

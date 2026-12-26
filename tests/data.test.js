@@ -30,10 +30,10 @@ describe('catalogue', () => {
       for (const [key, v] of Object.entries(table)) expect(v.id).toBe(key);
     }
     expect(dishes.length).toBeGreaterThanOrEqual(34);
-    expect(dishes.length).toBeLessThanOrEqual(38);
-    expect(Object.keys(INGREDIENTS).length).toBeLessThanOrEqual(95);
+    expect(dishes.length).toBeLessThanOrEqual(48);
+    expect(Object.keys(INGREDIENTS).length).toBeLessThanOrEqual(102);
     expect(Object.keys(BATCHES).length).toBeLessThanOrEqual(16);
-    expect(new Set(dishes.flatMap((d) => d.stages.flatMap((s) => s.result ?? []))).size).toBeLessThanOrEqual(34);
+    expect(new Set(dishes.flatMap((d) => d.stages.flatMap((s) => s.result ?? []))).size).toBeLessThanOrEqual(37);
     unique(dishes.map((d) => d.short));
   });
   test('batch ingredients and BATCHES are the same set', () => {
@@ -241,8 +241,8 @@ describe('shop, customers, techniques', () => {
     expect(Math.max(...costs)).toBe(3000);
     const total = [...costs, ...dishes.map((d) => d.premium), ...COSMETICS.map((c) => c.cost)].reduce((a, b) => a + b);
     expect(total).toBeGreaterThanOrEqual(11000);
-    expect(total).toBeLessThanOrEqual(13000);
-    for (const v of VENUES) expect([1, 2]).toContain(dishes.filter((d) => d.venue === v.id && d.premium).length);
+    expect(total).toBeLessThanOrEqual(15350);
+    for (const v of VENUES) expect([1, 2, 3, 4]).toContain(dishes.filter((d) => d.venue === v.id && d.premium).length);
   });
   test('ids are unique and cards exist', () => {
     for (const list of [UPGRADES, COSMETICS, DAYS]) unique(list.map((x) => x.id));

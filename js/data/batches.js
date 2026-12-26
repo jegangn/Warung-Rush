@@ -12,4 +12,9 @@ export const BATCHES = {
   kuah_laksa:  { id: 'kuah_laksa',  name: 'Laksa Broth',      cookAt: 'pot',     cookTime: 12, portions: 8,  freshFor: 120,
     actions: [{ kind: 'stir', at: 0.4 }] },
   rendang:     { id: 'rendang',     name: 'Beef Rendang',     cookAt: 'well',    cookTime: 15, portions: 6,  freshFor: 160 },
+  kuah_lodeh:  { id: 'kuah_lodeh',  name: 'Lodeh Gravy',      cookAt: 'well',    cookTime: 12, portions: 8,  freshFor: 130 },
+  kacang_hijau: { id: 'kacang_hijau', name: 'Mung Beans', cookAt: 'well', cookTime: 13, portions: 8, freshFor: 140 },
+  kuah_percik: { id: 'kuah_percik', name: 'Percik Sauce',     cookAt: 'well',    cookTime: 11, portions: 8,  freshFor: 130 },
+  kuah_laksam: { id: 'kuah_laksam', name: 'Laksam Gravy',     cookAt: 'well',    cookTime: 12, portions: 8,  freshFor: 120 },
+  tauhu_lembut: { id: 'tauhu_lembut', name: 'Silken Tofu',    cookAt: 'well',    cookTime: 13, portions: 8,  freshFor: 120 },
 };
