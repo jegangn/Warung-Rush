@@ -1,4 +1,4 @@
-const CACHE = 'warung-rush-2-v12';
+const CACHE = 'warung-rush-2-v13';
 // precache:start (written by tools/precache.mjs)
 const ASSETS = [
   './',
