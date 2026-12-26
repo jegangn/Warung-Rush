@@ -104,4 +104,4 @@ export const CUSTOMERS = ['Makcik Ros', 'Uncle Lim', 'Pak Samad', 'Priya'];
 export const data = { APPLIANCES, INGREDIENTS, BATCHES, DISHES, VENUES, DAYS, UPGRADES, COSMETICS, CUSTOMERS };
 
 export const newSave = (o = {}) => ({ v: 1, rm: 0, medals: {}, upgrades: {}, dishes: [], cosmetics: { counter: 'counter_wood', plates: 'classic', owned: [] },
-  endless: {}, lastMenu: {}, totals: { served: 0, happy: 0, perfect: 0, rushes: 0 }, ended: false, ...o });
+  seen: { techniques: [], intro: [] }, endless: {}, lastMenu: {}, totals: { served: 0, happy: 0, perfect: 0, rushes: 0 }, ended: false, ...o });

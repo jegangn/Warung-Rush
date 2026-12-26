@@ -1,10 +1,10 @@
 import { el, onTap, rm, canvasEl } from '../widgets.js';
 import { DAYS, DISHES, VENUES } from '../../data/index.js';
-import { dayUnlocked, medalPoints, venueUnlocked } from '../../core/progress.js';
+import { dayUnlocked, medalPoints, noteDue, venueUnlocked } from '../../core/progress.js';
 import { dishIcon } from '../../art/compose.js';
 import { paint } from '../../art/registry.js';
 import { noiseTex, rng, texture } from '../../art/paint.js';
-import { begin, medal, nav, paintSoon, tag } from '../meta/kit.js';
+import { artPic, begin, medal, nav, paintSoon, tag, tape, woodFrame } from '../meta/kit.js';
 import { peninsulaSvg } from '../meta/peninsula.js';
 
 const MAP = { x: 268, y: 66, w: 640, h: 757 };
@@ -31,18 +31,7 @@ function cork() {
     ctx.ellipse(rnd() * 1600, rnd() * 900, 1 + rnd() * 5, 1 + rnd() * 2.6, rnd() * 3.2, 0, 7);
     ctx.fill();
   }
-  // Wooden frame, shadow falling inwards from the top-left light.
-  for (const [x, y, w, h] of [[0, 0, 1600, 18], [0, 882, 1600, 18], [0, 0, 18, 900], [1582, 0, 18, 900]]) {
-    ctx.save();
-    ctx.shadowColor = 'rgba(30,14,4,.7)';
-    ctx.shadowBlur = 16;
-    ctx.shadowOffsetX = 4;
-    ctx.shadowOffsetY = 6;
-    ctx.fillStyle = '#6d4526';
-    ctx.fillRect(x, y, w, h);
-    ctx.restore();
-    texture(ctx, x, y, w, h, w > h ? noiseTex(512, 21, 256, 5, 1.3) : noiseTex(512, 24, 5, 256, 1.3), 0.5, 'overlay');
-  }
+  woodFrame(ctx, 1600, 900, 18);
   return canvas;
 }
 
@@ -60,6 +49,20 @@ function photo(venue, dishes) {
     ctx.fillRect(0, 0, 188, 92);
   });
   return canvas;
+}
+
+/** Tok Wan's note for a venue, over the map until it is answered. */
+function showNote(root, app, venue) {
+  const veil = el('div', { class: 'note-veil' }, el('article', { class: 'paper letter venue-note', role: 'dialog', 'aria-label': `A note from Tok Wan about ${venue.name}` }, tape(),
+    el('figure', { class: 'polaroid' }, artPic('person', 230, { who: 'Tok Wan', mood: 'happy' }, 1)),
+    el('div', null, el('p', null, venue.note), el('p', { class: 'signed' }, 'Tok Wan')),
+    onTap(el('button', { class: 'enamel-btn' }, 'OPEN UP'), () => {
+      const { seen } = app.save;
+      app.commit({ ...app.save, seen: { ...seen, intro: [...seen.intro, `venue${venue.id}`] } });
+      app.audio.play('page');
+      veil.remove();
+    })));
+  root.append(veil);
 }
 
 export function mount(root, params, app) {
@@ -110,6 +113,7 @@ export function mount(root, params, app) {
         () => nav(app, 'kitchen', { endless: venue.id }))
         : el('p', { class: 'endless shut' }, open ? 'A medal on day 8 opens the late shift.' : venue.blurb),
     );
+    if (noteDue(app.save, venue)) showNote(root, app, venue);
   }
 
   const strings = [];
@@ -145,7 +149,8 @@ export function mount(root, params, app) {
     el('nav', { class: 'map-tags' },
       tag('EXIT', () => nav(app, 'title'), 'back'),
       tag('RECIPE BOOK', () => nav(app, 'recipes', { from: 'map' })),
-      tag('SHOP', () => nav(app, 'shop', { from: 'map' }))),
+      tag('SHOP', () => nav(app, 'shop', { from: 'map' })),
+      tag('TROPHIES', () => nav(app, 'trophies', { from: 'map' }))),
   );
   choose(chosen);
 }

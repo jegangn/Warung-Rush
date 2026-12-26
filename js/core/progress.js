@@ -19,6 +19,10 @@ export const medalPoints = save => Object.values(save.medals ?? {}).reduce((sum,
 
 export const venueUnlocked = (save, venue) => medalPoints(save) >= venue.unlockPoints;
 
+/** Tok Wan writes once per venue, and not to someone who already has a medal there. */
+export const noteDue = (save, venue) => venueUnlocked(save, venue) && !save.seen.intro.includes(`venue${venue.id}`)
+  && !Object.entries(save.medals).some(([id, m]) => id.startsWith(`v${venue.id}d`) && m.medal > 0);
+
 export function dayUnlocked(save, day) {
   if (day.n === 1) return medalPoints(save) >= UNLOCK_POINTS[day.venue - 1];
   return (save.medals?.[`v${day.venue}d${day.n - 1}`]?.medal ?? 0) > 0;

@@ -1,7 +1,7 @@
 // Shared pieces of the menu screens: painted surfaces, pictures, tags, medals.
 import { el, onTap, canvasEl } from '../widgets.js';
 import { paint, drawSprite } from '../../art/registry.js';
-import { makeCanvas } from '../../art/paint.js';
+import { makeCanvas, noiseTex, texture } from '../../art/paint.js';
 import { dishIcon } from '../../art/compose.js';
 import { setBackdrop } from '../../app/stage.js';
 import '../../art/painters/index.js';
@@ -71,6 +71,21 @@ export function artPic(id, s, o, size = 0.92) {
   const { canvas, ctx } = canvasEl(s, s);
   paintSoon(canvas, () => drawSprite(ctx, id, s / 2, s / 2, s * size, o));
   return canvas;
+}
+
+/** Wooden frame `t` thick round a w x h board, shadow falling inwards from the top-left light. */
+export function woodFrame(ctx, w, h, t) {
+  for (const [x, y, fw, fh] of [[0, 0, w, t], [0, h - t, w, t], [0, 0, t, h], [w - t, 0, t, h]]) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(30,14,4,.7)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetX = 4;
+    ctx.shadowOffsetY = 6;
+    ctx.fillStyle = '#6d4526';
+    ctx.fillRect(x, y, fw, fh);
+    ctx.restore();
+    texture(ctx, x, y, fw, fh, fw > fh ? noiseTex(512, 21, 256, 5, 1.3) : noiseTex(512, 24, 5, 256, 1.3), 0.5, 'overlay');
+  }
 }
 
 /** A kraft-paper tag: the ordinary way to go somewhere. */

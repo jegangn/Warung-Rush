@@ -1,5 +1,5 @@
 import { test, expect } from 'bun:test';
-import { medalPoints, venueUnlocked, dayUnlocked, dishAvailable, kitchenConfig, applyDayResult, buy } from '../js/core/progress.js';
+import { medalPoints, venueUnlocked, dayUnlocked, dishAvailable, kitchenConfig, applyDayResult, buy, noteDue } from '../js/core/progress.js';
 import { data, DISHES, DAYS, VENUES, newSave } from './fixtures.js';
 
 const medal = m => ({ medal: m, rating: m / 3, santai: false });
@@ -119,4 +119,14 @@ test('the campaign ends with a medal on the last day, and stays ended', () => {
   const done = after(newSave(), 'v5d8', 1);
   expect(done.ended).toBe(true);
   expect(after(done, 'v5d8', 0).ended).toBe(true);
+});
+
+test('Tok Wan writes when a venue opens, once, and not to someone with a medal there', () => {
+  const ten = { v1d1: medal(3), v1d2: medal(3), v1d3: medal(3), v1d4: medal(1) };
+  expect(noteDue(newSave(), v1)).toBe(true);
+  expect(noteDue(newSave(), v2)).toBe(false); // still locked
+  expect(noteDue(newSave({ medals: ten }), v2)).toBe(true);
+  expect(noteDue(newSave({ medals: ten }), v1)).toBe(false);
+  expect(noteDue(newSave({ medals: { ...ten, v2d1: medal(0) } }), v2)).toBe(true); // tried, no medal yet
+  expect(noteDue(newSave({ medals: ten, seen: { techniques: [], intro: ['venue2'] } }), v2)).toBe(false);
 });

@@ -1,6 +1,6 @@
 import { el, onTap, rm } from '../widgets.js';
-import { DAYS, VENUES } from '../../data/index.js';
-import { dayUnlocked } from '../../core/progress.js';
+import { DAYS, TROPHIES, VENUES } from '../../data/index.js';
+import { dayUnlocked, noteDue } from '../../core/progress.js';
 import { artPic, begin, medal, nav, surface } from '../meta/kit.js';
 
 const PRINT_MS = 1200;
@@ -58,6 +58,12 @@ export function mount(root, params, app) {
     : el('div', { class: 'ink-stamp' }, 'NO MEDAL');
   const slip = el('div', { class: 'slip' }, lines, el('p', { class: 'mid thanks' }, 'THANK YOU, COME AGAIN'), el('p', { class: 'mid saved' }, 'GAME SAVED'), el('p', { class: 'barcode' }));
 
+  const fresh = TROPHIES.filter((t) => t.id in save.trophies && !(t.id in (before.trophies ?? {})));
+  const prizes = fresh.length > 0 && el('section', { class: 'prizes', role: 'status' },
+    el('h2', null, 'NEW TROPHY'),
+    fresh.slice(0, 3).map((t) => el('p', null, artPic('badge', 170, { emblem: t.emblem, tier: t.tier, earned: true }, 1), el('b', null, t.name))),
+    fresh.length > 3 && el('p', { class: 'more' }, `+${fresh.length - 3} more`));
+
   // Printing, then the stamp. A tap anywhere jumps to the end.
   let stamped = false;
   const stamp = () => {
@@ -71,19 +77,21 @@ export function mount(root, params, app) {
   root.addEventListener('pointerdown', stamp, { once: true });
 
   const next = !endless && DAYS[DAYS.indexOf(day) + 1];
+  // A new place opens on the map first while Tok Wan's note is still unread.
+  const toNote = next && noteDue(save, VENUES.find((v) => v.id === next.venue));
   const letter = save.ended && !save.seen.intro.includes('ending');
   const torn = (label, note, name, to, cls = '') =>
     onTap(el('button', { class: `torn ${cls}` }, el('b', null, label), note && el('span', null, note)), () => nav(app, name, to));
 
   root.append(
     surface(save.cosmetics.counter === 'venue' ? venue.counter : save.cosmetics.counter),
-    el('div', { class: 'receipt-props' }, artPic('prop_bell', 230), artPic('prop_plates', 260, { amount: 0.6 })),
+    prizes || el('div', { class: 'receipt-props' }, artPic('prop_bell', 230), artPic('prop_plates', 260, { amount: 0.6 })),
     el('div', { class: 'spike' }),
     slip,
     el('div', { class: 'verdict' }, verdict, best && el('b', { class: 'new-best' }, 'NEW BEST')),
     el('nav', { class: 'torn-tabs' },
       letter && torn('A LETTER FOR YOU', 'from Tok Wan', 'ending', {}, 'first'),
-      next && dayUnlocked(save, next) && torn(next.venue === day.venue ? 'NEXT DAY' : 'NEW PLACE', next.title, 'briefing', { dayId: next.id }, letter ? '' : 'first'),
+      next && dayUnlocked(save, next) && torn(next.venue === day.venue ? 'NEXT DAY' : 'NEW PLACE', next.title, toNote ? 'map' : 'briefing', toNote ? { venue: next.venue } : { dayId: next.id }, letter ? '' : 'first'),
       endless ? torn('TRY AGAIN', 'another late night', 'kitchen', { endless: key }) : torn('TRY AGAIN', day.title, 'briefing', { dayId: key }),
       torn('SHOP', `${rm(save.rm)} in the tin`, 'shop', { from: 'map' }),
       torn('MAP', 'back to the road map', 'map', { venue: venue.id })),

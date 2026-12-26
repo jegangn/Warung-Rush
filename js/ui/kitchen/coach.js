@@ -40,7 +40,7 @@ const path = (cls, parent) => {
 const draw = (points) => `M${points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}`;
 
 /** A loop drawn round a box by hand: a little uneven, and its ends cross. */
-function loop({ l, t, r, b }) {
+export function loop({ l, t, r, b }) {
   const cx = (l + r) / 2, cy = (t + b) / 2, pts = [];
   for (let i = 0; i <= 64; i++) {
     const a = -2.1 + (i / 60) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), k = 1 + (i / 64 - 0.5) * 0.05 + Math.sin(a * 3 + 1) * 0.012;

@@ -1,6 +1,7 @@
 // The kitchen: runs one service and connects it to the picture, the customers, the order slips, the controls and the sound.
 import { createService } from '../../core/service.js';
 import { applyDayResult, dishAvailable, kitchenConfig } from '../../core/progress.js';
+import { awardTrophies } from '../../core/trophies.js';
 import { appliancesOf } from '../../core/recipe.js';
 import { botStep } from '../../core/bot.js';
 import * as data from '../../data/index.js';
@@ -18,6 +19,7 @@ import { bindKeys, hold, press } from '../kitchen/input.js';
 import { showLoading, warmJobs } from '../kitchen/warm.js';
 import { canCoach, COACHED, createCoach, lessonSeed } from '../kitchen/coach.js';
 import { createCards, markSeen } from '../kitchen/cards.js';
+import { openGuide } from './guide.js';
 
 const { APPLIANCES, BATCHES, DAYS, DISHES, INGREDIENTS, VENUES } = data;
 const GRADE_NAMES = { sempurna: 'PERFECT', sedap: 'GOOD', bolehlah: 'OKAY', gagal: 'FAILED' };
@@ -89,7 +91,7 @@ export function mount(root, params, app) {
 
   const known = new Map(); // tickets stay here for one frame after core drops them
   let lastItems = [], cueKinds = [];
-  let frame = 0, last = 0, clock = 0, paused = null, robot = null, over = false;
+  let frame = 0, last = 0, clock = 0, paused = null, shutGuide = null, robot = null, over = false;
   let addFrom = null, closeMenu = null, coach = null, started = false;
   const later = new Set();
   const after = (ms, fn) => { const t = setTimeout(() => { later.delete(t); fn(); }, ms); later.add(t); };
@@ -209,7 +211,7 @@ export function mount(root, params, app) {
       service.binWork();
       pump();
     },
-    pause: () => (paused ? resume() : pause()),
+    pause: () => (shutGuide ? shutGuide() : paused ? resume() : pause()),
     ticket(i) { if (live() && state.tickets[i]) select(state.tickets[i].id); },
     tray(i) { const id = trays.idAt(i); if (id) addItem(id, L.trays[i]); },
   };
@@ -383,7 +385,8 @@ export function mount(root, params, app) {
     notes.banner('CLOSED', mode === 'endless' ? 'Three orders lost' : 'Time to count the till', true);
     // Saved now, not on the receipt: the app may be closed while the banner hangs.
     const before = app.save;
-    app.commit(applyDayResult(before, resultId, result, mode));
+    const ctx = { day: mode === 'endless' ? null : day, mode, result, now: Date.now() };
+    app.commit(awardTrophies(applyDayResult(before, resultId, result, mode), ctx, data).save);
     after(1700, () => app.go('receipt', { dayId: resultId, result, mode, before }));
   }
 
@@ -490,11 +493,24 @@ export function mount(root, params, app) {
     cancelAnimationFrame(frame);
     handsOff();
     audio.stopAll();
+    pauseMenu();
+  }
+  function pauseMenu() {
     paused = openPause(root, title, [
       ['Resume', 'resume', resume],
+      ['How to play', 'guide', guide],
       mode === 'practice' ? null : ['Restart day', 'restart', () => app.go('kitchen', params)],
       [mode === 'practice' ? 'Back to recipes' : 'Quit to map', 'quit', () => app.go(mode === 'practice' ? 'recipes' : 'map')],
     ].filter(Boolean));
+  }
+  // `paused` is whatever covers the stopped kitchen: the menu, or the guide in its place.
+  function guide() {
+    paused();
+    paused = openGuide(root, app, shutGuide = () => {
+      shutGuide = null;
+      paused();
+      pauseMenu();
+    });
   }
   function resume() {
     if (!paused || document.hidden || portrait.matches) return;

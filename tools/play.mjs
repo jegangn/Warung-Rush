@@ -1,6 +1,6 @@
 // Dev tool: plays the real game in a real browser, by touch, with the headless bot doing the cooking.
 // Usage: node tools/play.mjs [chromium|webkit] [--speed 20]   (no browser name = both). Exit code 0 when everything passed.
-// Pass 1: a new save through title, map, briefing, kitchen, receipt, shop, map, day 2.
+// Pass 1: a new save through title, Tok Wan's note, map, briefing, kitchen, receipt, shop, map, day 2.
 // Pass 2: a rich save, one day at each later venue.
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -89,7 +89,11 @@ async function run(name) {
     }
 
     await start({ v: 1, seen });
+    await tap('.venue-note .enamel-btn');
+    assert.ok((await savedGame()).seen.intro.includes('venue1'), 'the note was not remembered');
     await playDay('v1d1');
+    assert.ok('first_plate' in (await savedGame()).trophies, 'no trophy for the first customer');
+    await page.waitForSelector('.printed .prizes');
     await tap('.torn', { hasText: 'SHOP' });
     await screen('shop');
     assert.ok((await savedGame()).rm > 0, 'no money in the shop');

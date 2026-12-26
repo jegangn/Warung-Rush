@@ -4,6 +4,8 @@ A Malaysian cooking game for the browser. You take over your grandfather's stall
 
 Customers stand at the serving hatch and react to the wait and to the food: happy, sad or angry. Rush hours fill the queue behind them; clear one without losing or failing an order and it pays a bonus into the tips. A medal on the last day brings a letter from Tok Wan with your career totals. You can read it again from the title screen, and every day stays open for more cooking.
 
+Tok Wan also leaves a note the first time you open each place on the map. There are 24 trophies to earn, pinned on a board next to your career records (from the title screen or the map), and How to Play explains the kitchen on six cards, from the title screen or the pause menu.
+
 It is made for an iPad held sideways, and works with a mouse, a keyboard or a phone in landscape. All pictures are made in code. Most sounds are public-domain recordings, listed in [CREDITS.md](CREDITS.md); the rest are made in code. There is no build step and nothing to install.
 
 ## Run it
@@ -60,8 +62,8 @@ The table is created on first use.
 index.html, css/        page shell and styles
 js/main.js              start-up
 js/app/                 screen router, save file, 1600x900 stage scaling
-js/core/                game rules: service (one day), grading, progress, bot. No browser code, seeded random
-js/data/                dishes, ingredients, batches, venues, days, upgrades, technique cards
+js/core/                game rules: service (one day), grading, progress, trophies, bot. No browser code, seeded random
+js/data/                dishes, ingredients, batches, venues, days, upgrades, technique cards, trophies
 js/art/                 paint toolkit, registry, effects, composition; painters/ holds the pictures
 js/audio/               sound engine
 audio/                  recordings; the engine makes its own version of any that is missing

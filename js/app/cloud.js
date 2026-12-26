@@ -2,6 +2,8 @@
 // game plays from; this merges it with the copy on the server (api/save.js). Without a server it stays off and
 // nothing else changes.
 import { CODE, mergeSaves, newCode } from '../core/sync.js';
+import { awardTrophies } from '../core/trophies.js';
+import * as data from '../data/index.js';
 import { cleanSave, writeSave } from './save.js';
 
 // GitHub Pages cannot run the save server: from there the game talks to the copy of this site on Vercel.
@@ -46,7 +48,8 @@ export function createCloud(app, onPulled) {
     if (got.status !== 200 && got.status !== 404) throw new Error(`save server answered ${got.status}`);
     const theirs = got.status === 200 ? cleanSave(got.save) : null;
     if (!theirs && mustExist) return false;
-    const merged = theirs ? mergeSaves(app.save, theirs) : app.save;
+    // Two halves of a career can add up to a trophy.
+    const merged = theirs ? awardTrophies(mergeSaves(app.save, theirs), null, data).save : app.save;
     if (!same(merged, app.save)) {
       app.save = merged;
       writeSave(merged);

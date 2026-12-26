@@ -1,5 +1,5 @@
 import { el, onTap, rm, canvasEl } from '../widgets.js';
-import { DISHES } from '../../data/index.js';
+import { DISHES, TROPHIES } from '../../data/index.js';
 import { medalPoints } from '../../core/progress.js';
 import { dishIcon } from '../../art/compose.js';
 import { drawSteam } from '../../art/fx.js';
@@ -9,11 +9,11 @@ import { setBackdrop } from '../../app/stage.js';
 
 // [dish, centre x, centre y, size]
 const SPREAD = [
-  ['nasi_lemak', 250, 505, 350],
-  ['satay', 590, 440, 270],
-  ['roti_canai', 870, 505, 290],
-  ['mee_goreng', 520, 730, 310],
-  ['teh_tarik', 800, 755, 225],
+  ['nasi_lemak', 215, 505, 350],
+  ['satay', 540, 440, 270],
+  ['roti_canai', 778, 505, 268],
+  ['mee_goreng', 470, 730, 310],
+  ['teh_tarik', 760, 755, 225],
 ];
 
 function counter(ctx) {
@@ -67,9 +67,11 @@ export function mount(root, params, app) {
       el('i', { class: 'screw' }), el('i', { class: 'screw' }), el('i', { class: 'screw' }), el('i', { class: 'screw' }),
       el('h1', null, 'WARUNG RUSH'),
       el('p', null, 'Real kitchen. Real orders.')),
-    el('nav', { class: `chalkboard ${save.ended ? 'full' : ''}` },
+    el('nav', { class: 'chalkboard' },
       line('START', 'open the stall', 'map'),
       line('RECIPE BOOK', 'how every dish is made', 'recipes'),
+      line('TROPHIES', `${TROPHIES.filter((t) => t.id in save.trophies).length} of ${TROPHIES.length}`, 'trophies'),
+      line('HOW TO PLAY', 'six short cards', 'guide'),
       line('SETTINGS', 'sound and controls', 'settings'),
       save.ended && line("TOK WAN'S LETTER", 'read it again', 'ending')),
     ...(points > 0 || save.rm > 0 || served > 0 ? [el('div', { class: 'paper title-tally' },

@@ -1,4 +1,4 @@
-const CACHE = 'warung-rush-2-v10';
+const CACHE = 'warung-rush-2-v11';
 // precache:start (written by tools/precache.mjs)
 const ASSETS = [
   './',
@@ -36,6 +36,7 @@ const ASSETS = [
   'js/art/fx.js',
   'js/art/paint.js',
   'js/art/painters/appliances.js',
+  'js/art/painters/badges.js',
   'js/art/painters/cooked_a.js',
   'js/art/painters/cooked_b.js',
   'js/art/painters/exemplars.js',
@@ -58,6 +59,7 @@ const ASSETS = [
   'js/core/rng.js',
   'js/core/service.js',
   'js/core/sync.js',
+  'js/core/trophies.js',
   'js/data/appliances.js',
   'js/data/batches.js',
   'js/data/customers.js',
@@ -66,6 +68,7 @@ const ASSETS = [
   'js/data/index.js',
   'js/data/ingredients.js',
   'js/data/techniques.js',
+  'js/data/trophies.js',
   'js/data/upgrades.js',
   'js/data/venues.js',
   'js/main.js',
@@ -85,6 +88,7 @@ const ASSETS = [
   'js/ui/meta/peninsula.js',
   'js/ui/screens/briefing.js',
   'js/ui/screens/ending.js',
+  'js/ui/screens/guide.js',
   'js/ui/screens/kitchen.js',
   'js/ui/screens/map.js',
   'js/ui/screens/receipt.js',
@@ -92,6 +96,7 @@ const ASSETS = [
   'js/ui/screens/settings.js',
   'js/ui/screens/shop.js',
   'js/ui/screens/title.js',
+  'js/ui/screens/trophies.js',
   'js/ui/widgets.js',
 ];
 // precache:end

@@ -2,6 +2,8 @@ import { initStage } from './app/stage.js';
 import { loadSave, writeSave } from './app/save.js';
 import { go, initRouter, redraw, registerScreen } from './app/router.js';
 import { createCloud } from './app/cloud.js';
+import { awardTrophies } from './core/trophies.js';
+import * as data from './data/index.js';
 import { setTapSound } from './ui/widgets.js';
 import * as title from './ui/screens/title.js';
 import * as map from './ui/screens/map.js';
@@ -12,6 +14,8 @@ import * as ending from './ui/screens/ending.js';
 import * as shop from './ui/screens/shop.js';
 import * as recipes from './ui/screens/recipes.js';
 import * as settings from './ui/screens/settings.js';
+import * as trophies from './ui/screens/trophies.js';
+import * as guide from './ui/screens/guide.js';
 
 async function loadAudio() {
   try {
@@ -29,9 +33,14 @@ if (document.readyState !== 'complete') {
 }
 initStage();
 
+// A save from before the trophies gets what it already earned, without a fuss. Not commit(): that would mark this
+// device as the one played last, and its old money would win over the other device's.
+const opened = awardTrophies(loadSave(), null, data);
+if (opened.fresh.length) writeSave(opened.save);
+
 const app = {
   go,
-  save: loadSave(),
+  save: opened.save,
   commit(save) {
     app.save = { ...save, at: Date.now() };
     writeSave(app.save);
@@ -49,14 +58,14 @@ for (const type of ['pointerdown', 'pointerup', 'keydown']) {
 document.addEventListener('visibilitychange', () => app.audio.hide(document.hidden));
 
 // Online save. A game merged in from another device shows at once on the screens that list progress.
-app.cloud = createCloud(app, () => redraw(['title', 'map', 'shop']));
+app.cloud = createCloud(app, () => redraw(['title', 'map', 'shop', 'trophies']));
 app.cloud.check().then(() => app.cloud.sync());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) app.cloud.sync(); });
 window.addEventListener('online', () => app.cloud.sync());
 
 window.__app = app; // dev tools (tools/shot.mjs --eval)
 initRouter(app);
-for (const [name, screen] of Object.entries({ title, map, briefing, kitchen, receipt, ending, shop, recipes, settings })) {
+for (const [name, screen] of Object.entries({ title, map, briefing, kitchen, receipt, ending, shop, recipes, settings, trophies, guide })) {
   registerScreen(name, screen);
 }
 go('title');

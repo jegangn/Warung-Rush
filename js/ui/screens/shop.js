@@ -1,6 +1,7 @@
 import { el, onTap, rm } from '../widgets.js';
 import * as data from '../../data/index.js';
 import { buy, venueUnlocked } from '../../core/progress.js';
+import { awardTrophies } from '../../core/trophies.js';
 import { artPic, begin, dishPic, nav, ringgit, surface, tag } from '../meta/kit.js';
 
 const TABS = [['kitchen', 'KITCHEN'], ['front', 'FRONT'], ['staff', 'STAFF'], ['dishes', 'DISHES'], ['look', 'LOOK']];
@@ -27,7 +28,7 @@ export function mount(root, params, app) {
       const out = buy(app.save, kind, id, data);
       if (!out.ok) return;
       const c = kind === 'cosmetic' && data.COSMETICS.find((x) => x.id === id);
-      commit(c ? equipped(out.save, c) : out.save);
+      commit(awardTrophies(c ? equipped(out.save, c) : out.save, { now: Date.now() }, data).save);
       app.audio.play('buy');
     });
   }

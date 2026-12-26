@@ -111,7 +111,7 @@
 .medal.huge { width: 210px; height: 210px; font-size: 128px; box-shadow: inset 0 0 0 5px var(--lo), inset 0 0 0 18px var(--mid), inset 0 0 0 21px var(--lo), 6px 10px 14px rgb(20 10 0 / .55); text-shadow: 3px 3px 0 var(--hi), -1px -1px 1px var(--lo); }
 
 /* ---- title ---- */
-.title-steam { position: absolute; left: 662px; top: 510px; }
+.title-steam { position: absolute; left: 622px; top: 510px; }
 .lamp {
   position: absolute;
   inset: 0;
@@ -143,24 +143,27 @@
 .signboard .screw:nth-child(4) { right: 26px; bottom: 26px; rotate: 15deg; }
 .chalkboard {
   position: absolute;
-  left: 1072px;
-  top: 334px;
-  width: 456px;
-  padding: 30px 34px;
+  left: 912px;
+  top: 276px;
+  width: 648px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 24px;
+  padding: 12px 24px;
   rotate: 1.2deg;
   border: 20px solid #8a5a30;
   border-image: linear-gradient(135deg, #a8733f, #7a4b25 50%, #58341a) 1;
   background: radial-gradient(260px 90px at 30% 24%, rgb(255 255 255 / .1), transparent), radial-gradient(300px 120px at 75% 80%, rgb(255 255 255 / .08), transparent), var(--grain), #232a28;
   box-shadow: inset 4px 6px 12px rgb(0 0 0 / .7), 3px 4px 4px rgb(10 4 0 / .5), 16px 24px 30px rgb(10 4 0 / .6);
 }
-.chalk-line { display: block; width: 100%; min-height: 118px; color: #f3f1e8; text-shadow: 0 0 2px rgb(255 255 255 / .35); }
+/* START and the letter take a whole row; the rest go two by two */
+.chalk-line { min-height: 102px; white-space: nowrap; color: #f3f1e8; text-shadow: 0 0 2px rgb(255 255 255 / .35); }
 .chalk-line + .chalk-line { border-top: 3px dotted rgb(243 241 232 / .32); }
-.chalk-line b { display: block; font: 600 54px/1 var(--font-head); letter-spacing: .04em; }
+.chalk-line b { display: block; font: 600 48px/1 var(--font-head); letter-spacing: .04em; }
+.chalk-line:first-child, .chalk-line:nth-child(6) { grid-column: 1 / -1; }
+.chalk-line:first-child { min-height: 126px; }
 .chalk-line:first-child b { font-size: 76px; color: #ffd977; }
 .chalk-line small { font: 500 26px/1.3 var(--font-body); color: #c9cdc4; }
-.chalkboard.full { top: 306px; padding-block: 12px; }
-.full .chalk-line { min-height: 98px; padding-bottom: 6px; }
-.full .chalk-line:not(:first-child) b { font-size: 46px; }
 .title-tally { right: 44px; top: 792px; display: flex; gap: 34px; padding: 14px 28px; rotate: -1.4deg; font: 400 24px/1.2 var(--font-docket); }
 .title-tally b { display: block; font-size: 30px; }
 
@@ -247,8 +250,8 @@
 .endless b { font: 700 38px/1 var(--font-head); color: var(--red); }
 .endless span { font: 600 25px/1 var(--font-head); }
 .endless.shut { padding: 0; background: none; box-shadow: none; color: var(--pencil); font-size: 23px; line-height: 1.25; }
-.map-tags { position: absolute; left: 960px; top: 772px; display: flex; gap: 8px; }
-.map-tags .tag { padding: 0 22px 0 62px; font-size: 32px; }
+.map-tags { position: absolute; right: 26px; top: 772px; display: flex; gap: 8px; }
+.map-tags .tag { padding: 0 16px 0 56px; font-size: 32px; }
 
 /* ---- briefing ---- */
 .clipboard {
@@ -355,6 +358,14 @@
 @keyframes thud { 0% { scale: 2.4; opacity: 0; } 62% { scale: .94; opacity: 1; } 80% { scale: 1.04; } 100% { scale: 1; } }
 .medal-stamp { rotate: -11deg; }
 .ink-stamp { padding: 12px 18px; border: 7px double #a30d22; border-radius: 8px; color: #a30d22; background: rgb(250 249 244 / .8); font: 700 50px/1 var(--font-head); text-align: center; rotate: -11deg; }
+/* new trophies, pinned on a piece of the same felt as the board */
+.prizes { position: absolute; left: 36px; top: 60px; width: 384px; padding: 26px 18px 20px; rotate: -1.4deg; visibility: hidden; background: var(--grain), linear-gradient(150deg, #2c5646, #1d3f32); outline: 2px dashed rgb(230 220 180 / .45); outline-offset: -11px; box-shadow: 2px 3px 3px rgb(10 4 0 / .5), 9px 14px 22px rgb(10 4 0 / .5); }
+.printed .prizes { visibility: visible; animation: ink-on .25s both; }
+.prizes h2 { width: fit-content; margin: 0 auto 6px; padding: 5px 20px; background: var(--grain), #f4dc6b; box-shadow: 1px 3px 5px rgb(0 0 0 / .45); font-size: 38px; letter-spacing: .04em; }
+.prizes p { display: flex; align-items: center; gap: 8px; }
+.prizes canvas { flex: none; }
+.prizes b { color: #fbf3dc; font: 700 36px/1.02 var(--font-head); text-shadow: 0 2px 3px rgb(0 0 0 / .6); }
+.prizes .more { justify-content: center; margin: 4px 0 6px; color: #fbf3dc; font: 700 32px/1.1 var(--font-head); }
 .new-best { position: absolute; left: 66px; top: 256px; padding: 6px 18px; background: var(--grain), #f4dc6b; box-shadow: 2px 4px 6px rgb(20 10 0 / .4); font: 700 36px/1.1 var(--font-head); white-space: nowrap; rotate: 5deg; }
 .torn-tabs { position: absolute; left: 1156px; top: 64px; display: grid; gap: 22px; }
 .torn { position: relative; isolation: isolate; width: 380px; min-height: 124px; padding: 20px 28px 26px 34px; filter: drop-shadow(2px 2px 1px rgb(20 10 0 / .3)) drop-shadow(8px 11px 9px rgb(20 10 0 / .42)); }
@@ -382,6 +393,75 @@
 .credits { left: 1240px; top: 484px; width: 316px; padding: 22px 26px; rotate: .8deg; font-size: 24px; line-height: 1.3; }
 .credits p + p { margin-top: 12px; }
 .ending-go { position: absolute; left: 1240px; top: 752px; width: 316px; padding: 0; text-align: center; }
+
+/* ---- a note from Tok Wan, over the map ---- */
+.note-veil { position: absolute; inset: 0; z-index: 5; background: rgb(20 10 2 / .55); }
+.venue-note { left: 270px; top: 130px; width: 1060px; height: 620px; padding: 56px 60px 0 56px; display: flex; gap: 48px; rotate: -.8deg; font-size: 40px; }
+.venue-note .tape { left: 478px; }
+.venue-note p { margin: 0; }
+.venue-note .signed { margin: 14px 20px 0 0; font-size: 56px; }
+.venue-note .enamel-btn { position: absolute; left: 56px; bottom: 44px; }
+.polaroid { flex: none; align-self: flex-start; padding: 14px 14px 40px; rotate: -3deg; background: linear-gradient(140deg, #fffefa, #ece7dc); box-shadow: 2px 3px 3px rgb(30 12 0 / .35), 6px 10px 16px rgb(30 12 0 / .4); }
+.polaroid canvas { background: #b9a684; }
+
+/* ---- trophies ---- */
+.trophy-board { position: absolute; box-shadow: 3px 4px 4px rgb(10 4 0 / .5), 14px 20px 28px rgb(10 4 0 / .55); }
+/* the brass plate screwed to the frame */
+.trophy-board h1 { position: absolute; left: 50%; top: -4px; translate: -50% 0; display: flex; align-items: baseline; gap: 22px; padding: 7px 32px 8px; border-radius: 5px; background: linear-gradient(172deg, #f3dc97, #cda24a 45%, #a87a2a); color: #3b2706; font-size: 42px; letter-spacing: .08em; white-space: nowrap; text-shadow: 0 1px 0 rgb(255 245 205 / .7); box-shadow: inset 0 0 0 2px rgb(90 58 10 / .5), 2px 4px 6px rgb(10 4 0 / .6); }
+.trophy-board h1 span { font-size: 32px; letter-spacing: .02em; }
+.badges { position: absolute; display: grid; }
+.badge { display: flex; flex-direction: column; align-items: center; }
+.badge canvas { margin-top: -2px; }
+/* a paper label pasted on the felt */
+.badge span { max-width: 174px; margin-top: -4px; padding: 2px 7px 3px; background: var(--grain), #f1e8d2; box-shadow: 1px 2px 3px rgb(0 0 0 / .5); font: 600 23px/1 var(--font-head); text-align: center; text-wrap: balance; }
+.badge.locked span { background: var(--grain), #b9b6a4; color: #3d3b33; }
+.badge[aria-expanded='true'] span { background: #ffd977; }
+.trophy-tag { position: absolute; z-index: 3; isolation: isolate; padding: 24px 30px 0; pointer-events: none; filter: drop-shadow(1px 1px 0 #8d6b3f) drop-shadow(8px 12px 12px rgb(10 5 0 / .6)); }
+.trophy-tag[hidden] { display: none; }
+.trophy-tag::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--grain), linear-gradient(140deg, #f7ecd0, #ead9b2 70%, #d9c391); }
+.trophy-tag.right { padding-left: 78px; }
+.trophy-tag.left { padding-right: 78px; }
+.trophy-tag.right::before { clip-path: polygon(38px 0, 100% 0, 100% 100%, 38px 100%, 0 calc(var(--string) + 24px), 0 calc(var(--string) - 24px)); }
+.trophy-tag.left::before { clip-path: polygon(0 0, calc(100% - 38px) 0, 100% calc(var(--string) - 24px), 100% calc(var(--string) + 24px), calc(100% - 38px) 100%, 0 100%); }
+/* the eyelet, and the string from it to the badge */
+.trophy-tag::after { content: ''; position: absolute; top: calc(var(--string) - 13px); width: 26px; height: 26px; border-radius: 50%; background: #3a2515; box-shadow: 0 0 0 6px #a93226, inset 2px 3px 3px #000; }
+.trophy-tag.right::after { left: 26px; }
+.trophy-tag.left::after { right: 26px; }
+.trophy-tag h2 { font-size: 42px; line-height: 1; text-wrap: balance; }
+.trophy-tag p { margin-top: 10px; font-size: 28px; line-height: 1.2; }
+.trophy-tag b { position: absolute; bottom: 20px; padding: 2px 14px; border: 4px solid; border-radius: 5px; color: #6b6152; font: 700 32px/1.1 var(--font-head); letter-spacing: .05em; rotate: -3deg; }
+.trophy-tag b.earned { color: #2a6b36; }
+.records { left: 1208px; top: 40px; width: 360px; height: 470px; rotate: .6deg; }
+.records .row { padding: 11px 0; font-size: 27px; }
+.records .row span:first-child { white-space: nowrap; }
+.trophies-back { position: absolute; left: 1290px; top: 762px; }
+
+/* ---- how to play: laminated cards on a ring ---- */
+.guide-set { position: absolute; inset: 0; }
+.laminate { position: absolute; left: 60px; top: 24px; width: 1480px; height: 742px; padding: 20px 34px 0; border-radius: 30px; color: var(--ink);
+  background: linear-gradient(118deg, transparent 58%, rgb(255 255 255 / .5) 58.2% 64%, transparent 64.2% 66%, rgb(255 255 255 / .35) 66.2% 67.5%, transparent 67.7%), var(--grain), #f8f3e4;
+  /* the clear plastic rim */
+  box-shadow: inset 0 0 0 3px rgb(255 255 255 / .9), inset 0 0 0 12px rgb(196 208 212 / .75), inset 0 0 0 13px rgb(90 100 104 / .3), 2px 3px 3px rgb(20 10 0 / .35), 12px 18px 28px rgb(20 10 0 / .5); rotate: -.4deg; }
+.laminate header { display: flex; align-items: center; justify-content: space-between; height: 72px; margin: 0 -4px 26px; padding: 0 26px 0 88px; background: #b00d27; color: #fdfbf5; font: 700 40px/1 var(--font-head); letter-spacing: .08em; }
+.laminate header span { font-size: 32px; letter-spacing: .03em; }
+.eyelet { position: absolute; left: 52px; top: 36px; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle, #2a1a0c 0 12px, #7c8488 13px, #f3f5f6 16px, #8b9297 20px); }
+.guide-picture { position: absolute; left: 36px; top: 124px; width: 760px; height: 560px; overflow: hidden; background: #5a4430; box-shadow: 0 0 0 7px #fffdf7, 0 0 0 8px rgb(60 40 10 / .35); }
+.guide-pencil { position: absolute; inset: 0; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.guide-pencil path { stroke: #ffc531; stroke-width: 9; }
+.guide-pencil .under { stroke: rgb(30 14 0 / .6); stroke-width: 15; }
+.guide-text { position: absolute; left: 846px; top: 118px; width: 588px; }
+.guide-text h1 { font-size: 68px; }
+.guide-text p { margin-top: 20px; padding-top: 20px; border-top: 3px dotted #a99c80; font: 500 40px/1.22 var(--font-body); }
+.guide-nav { position: absolute; left: 60px; right: 60px; top: 786px; display: flex; align-items: center; gap: 24px; }
+.guide-nav .back { margin-right: auto; }
+.guide-nav .enamel-btn { min-width: 240px; text-align: center; }
+/* the kitchen's own paper, enlarged for the picture */
+.guide-rail { position: absolute; left: 0; top: 128px; scale: 1.5; transform-origin: 0 0; }
+.guide-slip { position: absolute; left: 288px; top: 60px; scale: 1.18; transform-origin: 0 0; }
+.guide-medals { position: absolute; left: 40px; top: 342px; display: flex; gap: 26px; }
+.guide-slip .work-slip { left: 0 !important; top: 0 !important; }
+.guide-set .k-note { z-index: auto; }
+.guide-set .docket-paper, .guide-set .need-pic::after { animation: none; }
 
 /* ---- shop ---- */
 .catalogue { position: absolute; left: 44px; top: 26px; width: 1172px; height: 850px; }
