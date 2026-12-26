@@ -49,6 +49,7 @@ export function mount(root, params, app) {
     if (online.isConnected) paintOnline();
   }
   function paintOnline() {
+    online.hidden = cloud.online === false && !cloud.code; // no save server on this site: nothing to offer
     if (cloud.code) {
       online.replaceChildren(
         words('Online save', note || (cloud.failed ? 'No connection. It will try again.' : 'On. Enter this code on your other device.')),
@@ -69,8 +70,6 @@ export function mount(root, params, app) {
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
       online.replaceChildren(words('Enter the code', note || 'It is in Settings on your other device.'), input,
         button('OK', go), button('CANCEL', () => { entering = false; note = ''; paintOnline(); }));
-    } else if (cloud.online === false) {
-      online.replaceChildren(words('Online save', 'Not set up on this site. Your game is saved on this device.'));
     } else {
       online.replaceChildren(
         words('Online save', note || 'Shares your game with your other devices.'),

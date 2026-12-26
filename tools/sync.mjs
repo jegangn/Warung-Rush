@@ -57,7 +57,7 @@ async function device(w, h, save) {
   await page.waitForFunction(() => window.__app?.cloud && window.__app.cloud.online !== null);
   await page.reload();
   await page.waitForFunction(() => window.__app?.cloud && window.__app.cloud.online !== null && document.querySelector('.screen-title'));
-  page.settings = async () => { await page.evaluate(() => window.__app.go('settings')); await page.waitForSelector('.online'); await page.waitForTimeout(400); };
+  page.settings = async () => { await page.evaluate(() => window.__app.go('settings')); await page.waitForSelector('.online', { state: 'attached' }); await page.waitForTimeout(400); };
   page.says = () => page.locator('.online .engraved').innerText();
   page.shot = async (name) => { if (shots) await page.screenshot({ path: path.join(shots, `${name}-${w}.png`) }); };
   // Every part of the panel must lie inside it, and the panel inside the stage.
@@ -138,9 +138,8 @@ check('phone: off', await phone.evaluate(() => !window.__app.cloud.code && local
 api = 'none';
 const plain = await device(852, 393, played);
 await plain.settings();
-await plain.waitForFunction(() => /Not set up/.test(document.querySelector('.online .engraved').textContent)).catch(() => {});
-check('no server: says the game is saved on this device', /saved on this device/.test(await plain.says()), await plain.says());
-check('no server: no buttons', await plain.locator('.online .steel-btn').count() === 0);
+await plain.waitForFunction(() => document.querySelector('.online').hidden).catch(() => {});
+check('no server: the row is not shown', !(await plain.locator('.online').isVisible()));
 await plain.shot('none');
 
 await browser.close();
